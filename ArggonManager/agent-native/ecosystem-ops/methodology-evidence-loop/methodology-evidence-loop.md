@@ -28,3 +28,7 @@ Out of scope, filed as follow-up items when the work reveals them: a friction pr
 - [ ] Wave 2 (the maker self-verification contract) merges only after the Gate A go-ahead, with the pre-registered d3 rule and its baseline numbers recorded on this story before it merges
 - [ ] Wave 3 items are `done` after merge or recorded as not run with evidence, and only after the Gate B go-ahead
 - [ ] No human-only power was used and `arggon validate` is green on `main` at every gate
+
+### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Wave 1 sub-wave 1a running: makers on s3 s5 s6 and a read-only sweep on s4 in claimed worktrees; then review, verify, merge, flip done, then s1 and s2 exclusive, core journey, Gate A report
+- branch: main
+- open questions: s1 smoke may stay red after 3 runs; s3 re-triage to risk-security if the code shows a trust boundary; s4 verdict may force a d1 brief
