@@ -81,3 +81,21 @@ rg -n 'ARGGON_STATE_DIR: ""' <ArggonManager>/cli/src/friction.test.ts; rg -n 'mi
 Attribution of a `reporterId` to a repo follows the kernel's own derivation; the first sweep's item records the formula and its script.
 
 Decision d1 is requested in the next comment, because the verdict is NULL and the trigger was never seen.
+
+### 2026-12-20 @arggon-delivery-lead
+decide: d1, the friction trigger (ADR 0024)
+
+**The question.** Should the generated agent files keep telling agents to record friction with `arggon friction` (the prose trigger), should the CLI write those records itself (a machine producer), or should nothing change?
+
+**Why it matters.** The friction channel exists to learn what is hard for adopters' agents. Two sweeps 65 days apart found zero adopter-attributable records and zero adopter agent files carrying the trigger, so today the channel teaches nothing. The prose costs bytes in two role files every adopter regenerates, and the only producer observed is a test that writes fake records into the real log.
+
+**The options.**
+- A. Retire the prose trigger from the templates and the generated agent files. Consequence: two role files get smaller and stop drifting; the explicit-observation path disappears and the prefilled report link stays the only channel.
+- B. Keep the prose and add a machine producer: kernel refusals and eval failures append one redacted record each to the local friction log, with the existing opt-out and a per-session dedup. Consequence: structured counts of what refuses, without depending on anyone following prose. Its honest cost is capture code in the write path and a volume review before it ships.
+- C. Status quo. Consequence: no change; the question stays unanswered until an adopter re-runs `arggon init` and a third sweep reads the result.
+
+**The recommendation.** B, started only after `bug-friction-test-writes-real-friction-log` is fixed. The one time records were captured by a machine, the October harness experiment with 133 records, it found the two most common refusals within days, and Wave 1 is naming the remedy for those two now. The prose found nothing in 65 days.
+
+**The strongest argument against.** The log is local to each adopter's machine and nothing flows back unless a person sends it, so a producer automates record creation but not record flow. The bottleneck may be reporting, not capture, and B adds capture code to every adopter for a signal with no named reader.
+
+**The default.** If no answer arrives by 2027-01-03, nothing changes: the trigger stays, no producer is built, and the question reopens only on new evidence, a first adopter-attributable record or a third sweep. The lead will not start A or B without a `decided:` comment.
