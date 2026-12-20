@@ -80,3 +80,20 @@ Read: the `cli/src/goal-mode.ts` and `cli/src/goal-mode.test.ts` diff, the doc a
 - Note: `ArggonManager/.convention.yml` carries 161 lines of `arggonVersion` and `generatedAt` churn written by `arggon init`. Accepted as tool output.
 
 Triage update. Still T0. The change removes two documented refusal codes of `goal`; the envelope shape and every remaining code are unchanged, and no consumer in the repository branches on either removed code. Re-triage to `risk-compatibility` if an external consumer is found.
+
+### 2026-12-20 @arggon-delivery-lead
+verdict: approve
+reviewed: e742ea8f7831346f083af10b9115fc420eb2a424
+- read: the whole branch diff against `420da5046` (15 files): `cli/src/goal-mode.ts`, `cli/src/goal-mode.test.ts`, `README.md`, `ArggonManager/docs/references/agent-runtime.md`, the skill's `json-contract.md`, three templates and their generated copies, `.github/workflows/arggon.yml` and its template, `ArggonManager/.convention.yml`. Code reviewed at `f556b69f4`; `e742ea8f7` changes 19 comment lines only (verified by the filtered diff).
+- all four change requests met: `assertClaimed` returns the item's assignee and `GoalContract.identity` is documented as the claim holder; the boundary reads "any checkout that is not the item's recorded worktree is refused"; `GOAL_IDENTITY_UNKNOWN`, `assertIdentityResolvable`, the `login` option and `GOAL_FOREIGN_CLAIM` are gone, leaving six refusal codes, each asserted in the table test; no `void` left.
+- tests: one removed with its behavior (it asserted `GOAL_IDENTITY_UNKNOWN`); one rewritten to keep the ordering property; the non-owner read is pinned (`identity` equals the assignee, `Claim holder: Someone-else`); the full boundary sentence is asserted. None loosened.
+- Lead probe, disposable fixture, CLI from source at `f556b69f4`, environment without `gh`, without `GITHUB_USER` and `GITHUB_ACTOR`, empty `HOME`:
+  - command: `goal task-probe-goal` from the item's recorded worktree / expected: the contract renders for an identity-free session / observed: exit 0, `identity: arggon-delivery-lead`, the text carries "Claim holder: arggon-delivery-lead — the goal is only valid while that identity still holds the claim." and the corrected boundary line; 4 refusal rows, none about identity / exit: 0
+  - command: `update task-probe-goal --assignee intruder` from that worktree / expected: the single-writer refusal still fires / observed: `UPDATE_FAILED`, `claim conflict: 'task-probe-goal' is claimed by 'arggon-delivery-lead' (status in_progress)...` / exit: 1
+  - command: `goal task-probe-unclaimed` / expected: a refusal with a remedy / observed: `GOAL_UNCLAIMED`, naming `arggon start task-probe-unclaimed` / exit: 1
+- Maker runs: at `f556b69f4`, `npm test` exit 1 with only the 4 pre-existing `cli/src/tui.test.ts` failures, 3794 passed; lint, lint:structure, test:structure, build, check:plugin, `context:report --strict`, `workflow:check`, `skills:sync`, `workflow:sync` exit 0. At `e742ea8f7`, the goal-mode and ci-seam-pin tests pass (57) and the same gates exit 0; `agents.md` 20,462 bytes.
+- CI pin: `ARGGON_VERSION` 0.11.0 to 0.12.0 in `.github/workflows/arggon.yml` and its template, which `ci-seam-pin.test.ts` requires once the seam stamps read 0.12.0; `tasks-validate` passes on this head.
+- Impact class: Behavioral, ADR 0016 (the command contract and the generated adapter copies change), stated in the PR body and here.
+- Triage: T0, no risk label; the CI pin bump changes no permission, dependency source or release step.
+- Acceptance row 5 (`npm test` green): on this machine the suite exits 1 with exactly the 4 failures that clean `main` also has here (`bug-tui-pty-tests-environment-dependent`); the required CI check `cli` on this head is the project's green run. The row is ticked on that evidence and with this qualification written next to it.
+- Unverified: the plugin bundle under a live OpenCode runtime.
