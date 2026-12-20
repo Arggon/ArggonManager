@@ -1,6 +1,6 @@
 ---
 type: bug
-status: todo
+status: cancelled
 id: bug-ci-seam-drift-gate-red-on-main
 title: "CI check tasks-validate is red on main: the committed seam (.opencode/agents/arggon-maker.md and arggon-delivery-lead.md) does not match what the arggon init of this build generates"
 parent: methodology-evidence-loop
