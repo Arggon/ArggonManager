@@ -33,6 +33,7 @@
     "workflow:sync": "tsx cli/src/workflow-docs.ts --write",
     "workflow:check": "tsx cli/src/workflow-docs.ts",
     "context:report": "tsx smoke/context-report.ts",
+    "loop:report": "tsx smoke/loop-report.ts",
     "smoke:opencode": "tsx smoke/opencode-smoke.ts",
     "smoke:opencode:wave": "tsx smoke/opencode-wave.ts",
     "smoke:native-start-cold": "tsx smoke/native-start-cold-smoke.ts",

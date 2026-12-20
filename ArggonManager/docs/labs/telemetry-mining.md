@@ -23,7 +23,18 @@ protocol makes the mining repeatable.
    — `git log --oneline -- ArggonManager/` for tracker-mutation patterns.
 3. **`.evidence/` dirs** in those repos — captured outputs from experiments
    (cross-check them against filed items; unfiled evidence is a miss).
-4. **CI workflow runs** (added 2026-10-13): GitHub Actions run logs and their
+4. **Methodology loop health** — `npm run loop:report [-- --since YYYY-MM-DD] [--json]`
+   (`smoke/loop-report.ts`): read-only report over the tracker's verdict
+   comments, handoffs and item files. Metrics: verdict totals and the
+   approve/request-changes split; per-item verdict sequences (`A`/`R`);
+   first-pass approval rate; items with two or more request-changes rounds and
+   the maximum; share of verdicts carrying a `reviewed:` binding; for verdicts
+   dated 2026-10-10 or later, shares carrying `expected:`/`observed:`/`exit`
+   blocks and `does not prove`; handoff count; tracker bytes, dated-comment
+   bytes and their share, largest item file; open leaves and how many carry a
+   priority. Windows by the dated comment header (`### YYYY-MM-DD @author`).
+   Runs from source through `tsx`; no build or tracker write.
+5. **CI workflow runs** (added 2026-10-13): GitHub Actions run logs and their
    check-run annotations — the only event-level surface for merge-time kernel
    refusals, which are ephemeral by design. Method and traps:
    [CI workflow logs](#ci-workflow-logs) below.
