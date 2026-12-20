@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-kernel-refusals-name-the-remedy
 title: "Kernel refusals name the remedy: the todo to done transition refusal and the in_progress assignee refusal"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [cli, kernel, dx]
 created: "2026-12-20"
 updated: "2026-12-20"
-claimed_at: "2026-12-20T19:55:18.840Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-kernel-refusals-name-the-remedy
 ---
 <!--
