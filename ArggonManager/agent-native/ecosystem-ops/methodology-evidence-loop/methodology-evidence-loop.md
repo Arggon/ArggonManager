@@ -52,3 +52,7 @@ Wave 1, sub-wave 1a status, 2026-12-20.
 - Priority recommendations (the lead does not set priority): p1 `bug-ci-seam-drift-gate-red-on-main`, a CI check is red on every pull request; p1 the Wave 1 leaves, because Gate B depends on them; p2 `bug-friction-test-writes-real-friction-log`, every test run writes fake records into the real log; p2 `bug-doctor-missing-docs-unnamed`; p3 `task-refusal-remedy-sweep-ui-mirrors`.
 - Two numbers that disagree with the 2026-12-20 brief, both explained: `reviewed:` bindings on real items are 0 (the brief's 1 is the documentation example at `ArggonManager/docs/engineering.md:189`); handoffs are 387 through the kernel's comment heading (the brief's 389 came from a looser pattern).
 - The friction log under the current user now exists with 6 records because this wave's test runs wrote them (TEST_NOT_HERMETIC). It did not exist when the brief was measured.
+
+### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: 1a fix rounds for s3 s5 s6 against their request-changes verdicts; close s4 (tick on branch, PR, merge, auto-done); then s1 and s2 exclusive; core journey; Gate A report
+- branch: main
+- open questions: is npm test green on main when run alone here (4 tui pty failures reported); opencode-go worker quota exhausted, workers now inherit or use the free flash tier
