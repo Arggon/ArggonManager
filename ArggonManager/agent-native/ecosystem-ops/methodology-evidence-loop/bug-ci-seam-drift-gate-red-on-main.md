@@ -28,3 +28,11 @@ Reported problem: CI check tasks-validate is red on main: the committed seam \(.
 - [ ] A comment on this item says why the committed seam drifted, naming the change that left the committed copies behind
 
 ## Notes
+
+### 2026-12-20 @arggon-delivery-lead
+Context. Found while reviewing PR #888.
+- The `arggon` workflow's `tasks-validate` job fails in its step "Committed seam is current (drift gate)" on PR #888 (run 50674004263) and on the untouched dependabot PRs #885, #886 and #887, so the committed seam on `main` does not match what this build's `arggon init` generates.
+- Files named by the gate: `.opencode/agents/arggon-delivery-lead.md` and `.opencode/agents/arggon-maker.md`.
+- Corroboration: the second compliance sweep reads `triggerVersion=0.11.0` in those files while the CLI is 0.12.0.
+- Impact today: the check is not in the branch protection's required list (only `cli` is), so it blocks no merge, but it is red on every PR and hides future drift.
+- Recommended priority: p1.
