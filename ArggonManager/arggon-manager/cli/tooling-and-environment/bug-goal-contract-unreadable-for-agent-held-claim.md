@@ -1,14 +1,17 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-goal-contract-unreadable-for-agent-held-claim
 title: "`arggon goal <id>` refuses when the claim is held by an agent id and the invoking session differs, so a maker dispatched by the delivery lead cannot read the goal contract for the very item it was handed"
+assignee: arggon-delivery-lead
+branch: fix/bug-goal-contract-unreadable-for-agent-held-claim
 parent: tooling-and-environment
 labels: [goal-mode, native-seam, orchestration]
 created: "2026-10-11"
-updated: "2026-10-11"
+updated: "2026-12-20"
+claimed_at: "2026-12-20T19:54:53.789Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-goal-contract-unreadable-for-agent-held-claim
 ---
-
 <!--
   Placement (v0): ArggonManager/arggon-manager/cli/tooling-and-environment/bug-goal-contract-unreadable-for-agent-held-claim.md
   Leaves live only under a story. id is the filename stem: bug-goal-contract-unreadable-for-agent-held-claim.
