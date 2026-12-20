@@ -28,3 +28,35 @@ Out of scope, filed as follow-up items when the work reveals them: a friction pr
 - [ ] Wave 2 (the maker self-verification contract) merges only after the Gate A go-ahead, with the pre-registered d3 rule and its baseline numbers recorded on this story before it merges
 - [ ] Wave 3 items are `done` after merge or recorded as not run with evidence, and only after the Gate B go-ahead
 - [ ] No human-only power was used and `arggon validate` is green on `main` at every gate
+
+### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Wave 1 sub-wave 1a running: makers on s3 s5 s6 and a read-only sweep on s4 in claimed worktrees; then review, verify, merge, flip done, then s1 and s2 exclusive, core journey, Gate A report
+- branch: main
+- open questions: s1 smoke may stay red after 3 runs; s3 re-triage to risk-security if the code shows a trust boundary; s4 verdict may force a d1 brief
+
+### 2026-12-20 @arggon-delivery-lead
+Pre-registered d3 rule, recorded before Wave 2 starts. Baseline numbers are confirmed against `task-loop-health-report` at Gate A; this rule is not edited afterwards.
+
+Cohort: the first 30 items whose earliest verdict is dated after `s7` (the maker self-verification contract) merges. Measured with `npm run loop:report -- --since <s7 merge date>`, which must count per-item sequences, first-pass results and rounds over each item's complete history.
+
+- 2 or fewer first-pass request-changes (baseline 15.1 percent) and 1 or fewer item with two or more request-changes rounds (baseline 4.2 percent): keep the contract.
+- 3 or 4 first-pass request-changes: extend to 60 items; keep if 6 or fewer of 60, revert if 10 or more of 60. 7 to 9 of 60 is the band the order leaves open: there the lead writes a `decide:` brief for d3 with the measured numbers instead of choosing.
+- 5 or more first-pass request-changes of 30, or 3 or more multi-round items: write the `decide:` brief for d3 recommending revert.
+
+30 items is a tripwire, not proof.
+
+### 2026-12-20 @arggon-delivery-lead
+Wave 1, sub-wave 1a status, 2026-12-20.
+- `s3` PR #889, `s5` PR #890, `s6` PR #888: each carries a `verdict: request-changes` bound to its head on its item. Fix rounds pending.
+- `s4`: sweep record, verdict and the `decide:` brief for d1 are on the item. It closes once its claim reaches `main`.
+- Follow-ups filed under this story: `bug-friction-test-writes-real-friction-log`, `bug-doctor-missing-docs-unnamed`, `bug-ci-seam-drift-gate-red-on-main`, `task-refusal-remedy-sweep-ui-mirrors`.
+- Priority recommendations (the lead does not set priority): p1 `bug-ci-seam-drift-gate-red-on-main`, a CI check is red on every pull request; p1 the Wave 1 leaves, because Gate B depends on them; p2 `bug-friction-test-writes-real-friction-log`, every test run writes fake records into the real log; p2 `bug-doctor-missing-docs-unnamed`; p3 `task-refusal-remedy-sweep-ui-mirrors`.
+- Two numbers that disagree with the 2026-12-20 brief, both explained: `reviewed:` bindings on real items are 0 (the brief's 1 is the documentation example at `ArggonManager/docs/engineering.md:189`); handoffs are 387 through the kernel's comment heading (the brief's 389 came from a looser pattern).
+- The friction log under the current user now exists with 6 records because this wave's test runs wrote them (TEST_NOT_HERMETIC). It did not exist when the brief was measured.
+
+### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: 1a fix rounds for s3 s5 s6 against their request-changes verdicts; close s4 (tick on branch, PR, merge, auto-done); then s1 and s2 exclusive; core journey; Gate A report
+- branch: main
+- open questions: is npm test green on main when run alone here (4 tui pty failures reported); opencode-go worker quota exhausted, workers now inherit or use the free flash tier
+
+### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: merge 1a: refresh each PR with update-branch while BEHIND (strict cli check), squash auto-merge, verify MERGED, let auto-done flip, then tick any item the bot skipped; then claim s1, run alone, then …
+- branch: main
+- open questions: opencode-go weekly quota exhausted; both smoke harnesses pin opencode-go/deepseek-v4.1-flash, so s1 needs OPENCODE_SMOKE_MODEL=opencode/deepseek-v4.1-flash-free and the baseline must record the model
