@@ -56,3 +56,36 @@ reviewed: e6915fc3f51c7aa265bcdbd3657ede03d0d79aa6
 - R6 (lines 35 to 43): unknown arguments are ignored, so a mistyped `--json` prints the human table with exit 0. Reject unknown arguments with a usage line and exit 1.
 - optional: `reviewed::` double colon (line 350); the `sinceMs` wrapper (lines 45 to 47); with `--since` the dated-comment share divides windowed bytes by all tracker bytes, label it.
 - gates: lint, lint:structure, test:structure exit 0 (maker run); `npm test` exit 1 with 6 failures in `cli/src/tui.test.ts` and prose-format timing tests, reported pre-existing; to be confirmed by an independent base run before any approve.
+
+### 2026-12-20 @arggon-delivery-lead
+Baseline table for the d3 rule (acceptance row 3). Measured with `npm run loop:report` at `4b7635b5d`, whose tracker snapshot is `main` at `420da5046` plus the claim commit. Every rate is over its named cohort.
+
+All verdicts, no window
+- verdicts 229: approve 190, request-changes 39
+- cohort (items with a verdict) 188; sequences A 148, AA 11, RA 10, R 8, RR 5, RRA 2, AAA 1, RAA 1, RRAA 1, RRRRA 1
+- first pass: approve 160 (85.1 percent), request-changes 28 (14.9 percent)
+- items with two or more request-changes rounds: 9 (4.8 percent), maximum 4
+- verdicts carrying `reviewed:` 0 of 229
+- handoffs 387; tracker bytes 5,759,163; dated-comment bytes 3,050,161 (53.0 percent); largest item `task-zcode-goal-mode`, 134,081 bytes
+- open leaves 57, 2 with a priority
+
+Verdicts dated 2026-10-10 or later, the reviewer and verifier split
+- verdicts 120: approve 111, request-changes 9; cohort 102
+- first pass: approve 94 (92.2 percent), request-changes 8 (7.8 percent)
+- items with two or more request-changes rounds: 1 (1.0 percent), maximum 2
+- evidence tokens on those 120 verdicts: `expected:` 9 (7.5 percent), `observed:` 5 (4.2 percent), `exit:` 0, all three 0, `does not prove` 0
+- handoffs 126
+
+Against the 2026-12-20 brief, where two numbers disagree
+- first-pass request-changes 28 of 188 (14.9 percent) against 29 of 192 (15.1 percent); items with two or more rounds 9 of 188 (4.8 percent) against 8 of 192 (4.2 percent). The brief counted `verdict:` lines loosely and total rounds; the script counts through the kernel grammar and request-changes rounds.
+- `reviewed:` bindings 0 on real items. The brief's 1 is the documentation example at `ArggonManager/docs/engineering.md:189`.
+- `does not prove` 0 on recent verdicts. The brief's 16 counts every occurrence anywhere, in any comment, at any date.
+- `exit:` 0. The brief did not measure it. The first version of this script matched the bare word and reported 26, so 26 recent verdicts mention an exit in prose and none uses the `exit:` token.
+- The recent-window first-pass rate (7.8 percent) is half the all-time rate the d3 rule quotes (15.1 percent). The rule stays as pre-registered; the product owner can read both numbers here.
+
+What merged `main` should read once this wave closes, for the Gate A core-journey run
+- 5 more items (the follow-ups filed today), so 697 loaded items
+- 7 more verdicts: sequence RA on this item, on `task-kernel-refusals-name-the-remedy` and on `bug-goal-contract-unreadable-for-agent-held-claim`, and A on `task-friction-trigger-compliance-resweep`; so 236 verdicts (approve 194, request-changes 42), cohort 192, first pass approve 161 and request-changes 31, still 9 multi-round items, 7 `reviewed:` bindings
+- 3 more handoffs on the story, so 390
+- open leaves 62 before the flips and 58 after `s3` to `s6` read `done`
+A difference from these numbers at Gate A is drift to explain, not noise to ignore.
