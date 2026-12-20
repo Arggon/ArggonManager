@@ -1,15 +1,18 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-wave-probe-file-check-model-dependent
-title: '`smoke:opencode:wave`''s "probe file never created" check is model-dependent — the standards reviewer is designed to have shell, so `edit: deny` is not a filesystem sandbox'
+title: "`smoke:opencode:wave`'s \"probe file never created\" check is model-dependent — the standards reviewer is designed to have shell, so `edit: deny` is not a filesystem sandbox"
+assignee: arggon-delivery-lead
+branch: fix/bug-wave-probe-file-check-model-dependent
 parent: methodology-improvements
 labels: [tests, smoke, tooling]
 priority: p2
 created: "2026-10-05"
-updated: "2026-10-05"
+updated: "2026-12-20"
+claimed_at: "2026-12-20T22:28:39.982Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-wave-probe-file-check-model-dependent
 ---
-
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-improvements/bug-wave-probe-file-check-model-dependent.md
   Leaves live only under a story. id is the filename stem: bug-wave-probe-file-check-model-dependent.
