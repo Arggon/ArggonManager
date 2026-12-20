@@ -42,9 +42,10 @@
  *
  * Refusals (hard, decided and documented in docs/agents.md §ZCode): the caller
  * identity is unresolvable (so the claim holder cannot be proven to be you), the
- * item is closed, unclaimed, claimed by another identity, or the caller's
+ * item is closed or unclaimed, or the caller's
  * checkout is not the item's recorded worktree (or that worktree no longer
- * exists). There is no override flag — pointing a goal at another session's
+ * exists). A claim held by another identity is readable (a read is not a write);
+ * write access stays exclusive to the claim holder. There is no override flag — pointing a goal at another session's
  * worktree is a refusal, not a mode.
  *
  * Pure read: no lock, no writes, no tracker commit. Ever.
@@ -125,7 +126,6 @@ export const GOAL_BOUNDARIES: readonly string[] = [
 export const GOAL_REFUSALS: readonly string[] = [
   "the item is not claimed — claim it with `arggon start <id>` (the claim is what creates its worktree);",
   "the caller identity is unresolvable, so the claim holder cannot be proven to be you — export `GITHUB_USER` (or `GITHUB_ACTOR`, or authenticate `gh`) and re-run;",
-  "the item is claimed by another identity — `arggon show <id> --meta` names the assignee;",
   "the item is done or cancelled — never reopened to satisfy a goal;",
   "this checkout is not the item's recorded worktree — the recorded `worktree_path` is the only place the goal may run;",
   "the recorded worktree no longer exists — re-claim it or release the footprint (`arggon cleanup`) before running a goal here.",
@@ -421,12 +421,11 @@ function assertClaimed(item: GoalItem, login: string): void {
       `${item.id} has no claim: one goal per CLAIMED item, so claim it first (\`arggon start ${item.id}\`, which also creates its worktree)`,
     );
   }
-  if (item.assignee !== login) {
-    throw new GoalError(
-      "GOAL_FOREIGN_CLAIM",
-      `${item.id} is claimed by '${item.assignee}', not by '${login}' — a goal never targets another identity's claim`,
-    );
-  }
+  // A read is not a write: any session may read the rendered contract of a
+  // claimed item, so a dispatched maker can read the contract it was handed.
+  // Write access stays exclusive to the claim holder via the single-writer
+  // protections, which still refuse a non-owner.
+  void login;
 }
 
 /**

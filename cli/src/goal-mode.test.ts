@@ -601,6 +601,16 @@ describe("runGoal (rendered contract from a real item)", () => {
     expect(result.contract.endsWith("not from the template file.\n")).toBe(true);
   });
 
+  it("a non-owner read returns the contract (a read is not a write)", () => {
+    const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Someone-else" });
+    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    expect(result.goal.objective).toBe("one goal");
+    expect(result.goal.gateUnchecked).toBe(true);
+    expect(result.contract).toContain("## Boundaries (hard)");
+    expect(result.contract).toContain("Never another item's worktree");
+    expect(result.contract).toContain("## Refusals (stop and report");
+  });
+
   it("falls back to the packaged template when the adopter copy is absent", () => {
     const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Arggon" });
     rmSync(join(dir, ...GOAL_TEMPLATE_REL.split("/")));
@@ -629,10 +639,6 @@ describe("refusals: every documented code is asserted", () => {
         runUpdate({ cwd: dir, id, status: "done", now: NOW });
         return { dir, id };
       },
-    },
-    {
-      code: "GOAL_FOREIGN_CLAIM",
-      arrange: () => treeWithTask("- [ ] one goal", { assignee: "Someone-else" }),
     },
     {
       // B2: an unresolvable identity must REFUSE, not render the goal anyway.

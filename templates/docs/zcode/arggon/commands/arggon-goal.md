@@ -14,7 +14,7 @@ Start a ZCode Goal Mode loop on $ARGUMENTS, following the ArggonManager rules.
    result names (never a `../<repo>-<id>` guess).
 3. From that worktree, render the contract with the headless bin
    (`arggon goal <item-id>`; `arggon goal <item-id> --json` for the structured
-   form). It refuses an unresolvable caller identity, a foreign claim, a closed
+   form). It refuses an unresolvable caller identity, a closed
    item and any run outside the item's own worktree — read the refusal, never
    route around it.
 4. Feed the rendered contract to Goal Mode as the loop's objective and
