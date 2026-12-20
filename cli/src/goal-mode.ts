@@ -40,13 +40,12 @@
  *      backstop in `hooks/gate.mjs`. The kernel (`arggon validate`, the claim
  *      lease, the done gate) stays the enforcement of record; this is a prompt.
  *
- * Refusals (hard, decided and documented in docs/agents.md §ZCode): the caller
- * identity is unresolvable (so the claim holder cannot be proven to be you), the
- * item is closed or unclaimed, or the caller's
- * checkout is not the item's recorded worktree (or that worktree no longer
- * exists). A claim held by another identity is readable (a read is not a write);
- * write access stays exclusive to the claim holder. There is no override flag — pointing a goal at another session's
- * worktree is a refusal, not a mode.
+ * Refusals (hard, decided and documented in docs/agents.md §ZCode): the item is
+ * closed or unclaimed, or the caller's checkout is not the item's recorded
+ * worktree (or that worktree no longer exists). A claim held by another identity
+ * is readable (a read is not a write, and a read requires no identity); write
+ * access stays exclusive to the claim holder. There is no override flag —
+ * pointing a goal at another session's worktree is a refusal, not a mode.
  *
  * Pure read: no lock, no writes, no tracker commit. Ever.
  */
@@ -61,7 +60,6 @@ import {
   liveAcceptanceUnchecked,
   readConventionVersion,
   repoRootFromTasks,
-  resolveCurrentLogin,
   runShow,
   successEnvelope,
   toContractWorkItem,
@@ -96,9 +94,9 @@ export const MAX_GOAL_TEMPLATE_BYTES = 8 * 1024;
 /**
  * Hard cap on the whole rendered contract (ADR 0006 context budget). SOFT in one
  * corner: the appended boundary block is never clipped, so if that block alone
- * ever grew past ~11,262 B the 1 KiB floor for the filled template would push
- * the contract past this constant. Measured block: 1,974 B (the envelope test's
- * byte cap catches growth), i.e. ~9.3 KB of headroom.
+ * ever grew past ~10,150 B the 1 KiB floor for the filled template would push
+ * the contract past this constant. Measured block: 2,069 B (the envelope test's
+ * byte cap catches growth), i.e. ~10 KB of headroom.
  */
 export const MAX_GOAL_CONTRACT_BYTES = 12 * 1024;
 
@@ -115,7 +113,7 @@ const ELLIPSIS_BYTES = Buffer.byteLength(ELLIPSIS, "utf8");
 export const GOAL_BOUNDARIES: readonly string[] = [
   "One goal, one CLAIMED item: this contract covers exactly this item; it never becomes a second goal for a sibling item.",
   "One worktree per item: every command, edit, build and commit runs inside the item's recorded worktree, on its branch. An item that records no worktree at all (no `start --worktree`) is scoped to the repo root you are standing in — the boundary is the item's own scope, never a sibling's.",
-  "Never another item's worktree: no sibling checkout, and no worktree whose claim belongs to another identity — `arggon goal` refuses both.",
+  "Never another item's worktree: any checkout that is not the item's recorded worktree is refused — the goal runs inside `worktree_path` and nowhere else.",
   "State in git: the claim, the branch and the checklist travel in the tracker; a goal that lives only in the session is not a goal.",
   "Never steal, never reopen: a claim held by another assignee is a refusal, not an invitation (`--force`/`--steal` are human-only, and a `done`/`cancelled` item stays closed).",
   "A reviewer dispatch in flight is read-only: no write, no tracker mutation and no git history command while the plugin's gate denies them (post the verdict with `arggon comment`).",
@@ -125,7 +123,6 @@ export const GOAL_BOUNDARIES: readonly string[] = [
 /** The refusal cases, spelled out where the loop reads them. */
 export const GOAL_REFUSALS: readonly string[] = [
   "the item is not claimed — claim it with `arggon start <id>` (the claim is what creates its worktree);",
-  "the caller identity is unresolvable, so the claim holder cannot be proven to be you — export `GITHUB_USER` (or `GITHUB_ACTOR`, or authenticate `gh`) and re-run;",
   "the item is done or cancelled — never reopened to satisfy a goal;",
   "this checkout is not the item's recorded worktree — the recorded `worktree_path` is the only place the goal may run;",
   "the recorded worktree no longer exists — re-claim it or release the footprint (`arggon cleanup`) before running a goal here.",
@@ -135,9 +132,7 @@ export const GOAL_REFUSALS: readonly string[] = [
 export type GoalErrorCode =
   | "GOAL_FAILED"
   | "GOAL_ITEM_CLOSED"
-  | "GOAL_IDENTITY_UNKNOWN"
   | "GOAL_UNCLAIMED"
-  | "GOAL_FOREIGN_CLAIM"
   | "GOAL_WORKTREE_MISSING"
   | "GOAL_WORKTREE_MISMATCH"
   | "GOAL_TEMPLATE_UNAVAILABLE";
@@ -181,7 +176,7 @@ export type GoalContract = {
   worktree: { path: string; recorded: boolean };
   /** Which template copy rendered it: the adopter's, or the packaged one. */
   template: "adopter" | "package";
-  /** Caller identity that holds the claim; a goal always has one (or refuses). */
+  /** The item's claim holder — its `assignee` — whoever reads the contract. */
   identity: string;
 };
 
@@ -199,8 +194,6 @@ export type GoalResult = {
 export type GoalOptions = {
   cwd: string;
   id: string;
-  /** Caller login override (tests); defaults to @me resolution. */
-  login?: string | undefined;
   /**
    * Templates root override (tests only): same injection point as
    * `currentGeneratedTemplatesFrom` in cli/src/docs.ts, so the
@@ -402,8 +395,8 @@ function realpathOrSelf(path: string): string {
 
 /**
  * A closed item never has a goal, whoever asks. Reported FIRST so the refusal
- * names the intrinsic cause ("it is done") instead of an environmental one
- * ("set GITHUB_USER") that would send an agent down the wrong path.
+ * names the intrinsic cause ("it is done") before a fixable-looking claim or
+ * checkout refusal sends an agent down the wrong path.
  */
 function assertNotClosed(item: GoalItem): void {
   if (item.status === "done" || item.status === "cancelled") {
@@ -414,33 +407,15 @@ function assertNotClosed(item: GoalItem): void {
   }
 }
 
-function assertClaimed(item: GoalItem, login: string): void {
+function assertClaimed(item: GoalItem): string {
   if (!item.assignee) {
     throw new GoalError(
       "GOAL_UNCLAIMED",
       `${item.id} has no claim: one goal per CLAIMED item, so claim it first (\`arggon start ${item.id}\`, which also creates its worktree)`,
     );
   }
-  // A read is not a write: any session may read the rendered contract of a
-  // claimed item, so a dispatched maker can read the contract it was handed.
-  // Write access stays exclusive to the claim holder via the single-writer
-  // protections, which still refuse a non-owner.
-  void login;
-}
-
-/**
- * The claim-lease proof (B2): the invariant "a goal never targets an item
- * claimed by another identity" can only be enforced if the caller's identity is
- * known. An unresolvable identity therefore REFUSES — it never downgrades to
- * "render it and trust the agent to check", which is how a goal could be pointed
- * at another session's claim.
- */
-function assertIdentityResolvable(item: GoalItem, login: string | null): string {
-  if (login !== null) return login;
-  throw new GoalError(
-    "GOAL_IDENTITY_UNKNOWN",
-    `cannot resolve the caller identity for ${item.id}, so the claim holder cannot be proven: set GITHUB_USER (or GITHUB_ACTOR), or authenticate \`gh api user\`, and re-run — a goal never renders for an unproven identity`,
-  );
+  // A read is not a write; writes stay exclusive to the claim holder.
+  return item.assignee;
 }
 
 /**
@@ -494,16 +469,11 @@ export function runGoal(opts: GoalOptions): GoalResult {
   const root = repoRootFromTasks(findTasksDir(opts.cwd));
   const shown = runShow({ cwd: opts.cwd, id });
   const item = shown.item;
-  const login = opts.login !== undefined ? opts.login : (resolveCurrentLogin(process.env) ?? null);
-  // An explicitly empty login means "unresolved", never "matches nobody".
-  const identity = login && login.length > 0 ? login : null;
 
   // Order matters: each refusal names its most specific cause — a closed item
-  // first (intrinsic), then the identity that proves the claim lease, then the
-  // claim itself, then the checkout. An unproven identity never renders.
+  // first (intrinsic), then the claim itself, then the checkout.
   assertNotClosed(item);
-  const caller = assertIdentityResolvable(item, identity);
-  assertClaimed(item, caller);
+  const claimHolder = assertClaimed(item);
   assertWorktree(root, item);
 
   const template = loadGoalTemplate(root, opts.templatesDir);
@@ -534,7 +504,7 @@ export function runGoal(opts: GoalOptions): GoalResult {
     refusals: [...GOAL_REFUSALS],
     worktree: { path: worktreePath, recorded: Boolean(item.worktreePath) },
     template: template.source,
-    identity: caller,
+    identity: claimHolder,
   };
 
   const verification = goal.verification.map((line, i) => `${i + 1}. ${line}`).join("\n");

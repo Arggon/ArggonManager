@@ -400,7 +400,7 @@ describe("runGoal (rendered contract from a real item)", () => {
       "- [ ] template generation test\n- [ ] goal contract parses the checklist\n- [x] already done",
       { assignee: "Arggon" },
     );
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.objective).toBe("template generation test");
     expect(result.goal.verification).toEqual([
       "template generation test",
@@ -424,8 +424,8 @@ describe("runGoal (rendered contract from a real item)", () => {
     const preRenameRole = /\bcoordinators?\b/i;
     const open = treeWithTask("- [ ] open criterion", { assignee: "Arggon" });
     const done = treeWithTask("- [x] shipped", { assignee: "Arggon" });
-    const openContract = runGoal({ cwd: open.dir, id: open.id, login: "Arggon" }).contract;
-    const doneResult = runGoal({ cwd: done.dir, id: done.id, login: "Arggon" });
+    const openContract = runGoal({ cwd: open.dir, id: open.id }).contract;
+    const doneResult = runGoal({ cwd: done.dir, id: done.id });
     // Precondition: this IS the done-gate-satisfied shape whose objective
     // carries the flip sentence — a drift here would make the positive pin
     // below vacuous.
@@ -448,7 +448,7 @@ describe("runGoal (rendered contract from a real item)", () => {
       acceptanceComplete(raw.slice(raw.indexOf(FRONTMATTER_END) + FRONTMATTER_END.length)),
     ).toBe(false);
     // ...and the goal therefore offers work, with readable text.
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.hasGoal).toBe(true);
     expect(result.goal.objective).toBe("crlf criterion");
   });
@@ -459,7 +459,7 @@ describe("runGoal (rendered contract from a real item)", () => {
     // bound is on the rendered ROWS, as the kernel documents for consumers.
     const many = Array.from({ length: 30 }, (_, i) => `- [ ] criterion ${i}`).join("\n");
     const { dir, id } = treeWithTask(many, { assignee: "Arggon" });
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.objective).toBe("criterion 0");
     expect(result.goal.verification).toHaveLength(MAX_GOAL_VERIFICATION_LINES);
     expect(result.goal.verificationOmitted).toBe(30 - MAX_GOAL_VERIFICATION_LINES);
@@ -476,7 +476,7 @@ describe("runGoal (rendered contract from a real item)", () => {
     const unit = "filler line\n";
     const filler = unit.repeat(Math.ceil((512 * 1024) / Buffer.byteLength(unit, "utf8")));
     writeFileSync(path, `${raw.slice(0, sep)}\n${filler}\n${raw.slice(sep)}`, "utf8");
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     // No input cap, so a criterion past any old budget is still found.
     expect(result.goal.gateUnchecked).toBe(true);
     expect(result.goal.objective).toBe("buried criterion");
@@ -487,7 +487,7 @@ describe("runGoal (rendered contract from a real item)", () => {
     const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Arggon" });
     // No worktree_path recorded: rendering is allowed here and the scope is the
     // repo root — the boundary text must say exactly that.
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.worktree.recorded).toBe(false);
     expect(result.goal.worktree.path).toBe(result.root);
     expect(result.goal.boundaries.join("\n")).toMatch(
@@ -500,7 +500,7 @@ describe("runGoal (rendered contract from a real item)", () => {
     const { dir, id } = treeWithTask(`- [ ] ${long}\n- [ ] short one`, {
       assignee: "Arggon",
     });
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.truncated).toBe(true);
     for (const line of result.goal.verification) {
       expect(Buffer.byteLength(line, "utf8")).toBeLessThanOrEqual(200);
@@ -529,7 +529,7 @@ describe("runGoal (rendered contract from a real item)", () => {
     expect(acceptanceComplete(item.body), "whole-body question: history still counts").toBe(false);
     // …and the gate's own verdict refuses because nothing is published live.
     expect(acceptanceGate(item.body)).toEqual({ gated: true, reason: "no-live-contract" });
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.gateUnchecked).toBe(true);
     expect(result.goal.hasGoal).toBe(false);
     expect(result.goal.objective).toMatch(/^DEFINE THE GOAL FIRST: this item's live/);
@@ -550,7 +550,7 @@ describe("runGoal (rendered contract from a real item)", () => {
     });
     const item = runShow({ cwd: dir, id }).item;
     expect(acceptanceGate(item.body)).toEqual({ gated: true, reason: "unchecked-live-criteria" });
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.gateUnchecked).toBe(true);
     expect(result.goal.objective).toBe("live criterion");
     expect(result.goal.verification).toEqual(["live criterion"]);
@@ -562,10 +562,14 @@ describe("runGoal (rendered contract from a real item)", () => {
 
   it("states the one-item / one-worktree boundaries in the rendered contract", () => {
     const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Arggon" });
-    const { contract, goal } = runGoal({ cwd: dir, id, login: "Arggon" });
+    const { contract, goal } = runGoal({ cwd: dir, id });
     expect(goal.boundaries.join("\n")).toMatch(/One goal, one CLAIMED item/);
     expect(goal.boundaries.join("\n")).toMatch(/One worktree per item/);
-    expect(goal.boundaries.join("\n")).toMatch(/Never another item's worktree/);
+    // The whole sentence, not a prefix: the second half of the old text claimed
+    // a foreign-claim refusal that no longer exists (R2).
+    expect(goal.boundaries.join("\n")).toContain(
+      "Never another item's worktree: any checkout that is not the item's recorded worktree is refused — the goal runs inside `worktree_path` and nowhere else.",
+    );
     expect(contract).toContain("## Boundaries (hard)");
     expect(contract).toContain("## Refusals (stop and report");
     expect(contract).toContain("The kernel is the enforcement of record");
@@ -581,7 +585,7 @@ describe("runGoal (rendered contract from a real item)", () => {
       "---\ndescription: mine\n---\ndo {{GOAL_OBJECTIVE}}\n",
       "utf8",
     );
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.contract).toContain("One goal, one CLAIMED item");
     expect(result.contract).toContain("Never another item's worktree");
   });
@@ -593,7 +597,7 @@ describe("runGoal (rendered contract from a real item)", () => {
       `${"#".repeat(MAX_GOAL_TEMPLATE_BYTES * 2)}\n{{GOAL_OBJECTIVE}}`,
       "utf8",
     );
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(Buffer.byteLength(result.contract, "utf8")).toBeLessThanOrEqual(MAX_GOAL_CONTRACT_BYTES);
     // The cap shrinks adopter prose, never the appended hard rules.
     expect(result.contract).toContain("## Boundaries (hard)");
@@ -603,9 +607,13 @@ describe("runGoal (rendered contract from a real item)", () => {
 
   it("a non-owner read returns the contract (a read is not a write)", () => {
     const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Someone-else" });
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.objective).toBe("one goal");
     expect(result.goal.gateUnchecked).toBe(true);
+    // R1: identity is the item's CLAIM HOLDER (its assignee), never the
+    // reader's — a non-owner read renders the real holder, not a false one.
+    expect(result.goal.identity).toBe("Someone-else");
+    expect(result.contract).toContain("Claim holder: Someone-else");
     expect(result.contract).toContain("## Boundaries (hard)");
     expect(result.contract).toContain("Never another item's worktree");
     expect(result.contract).toContain("## Refusals (stop and report");
@@ -614,7 +622,7 @@ describe("runGoal (rendered contract from a real item)", () => {
   it("falls back to the packaged template when the adopter copy is absent", () => {
     const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Arggon" });
     rmSync(join(dir, ...GOAL_TEMPLATE_REL.split("/")));
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.template).toBe("package");
     expect(result.contract).toContain("## Objective (exactly one)");
     expect(result.contract).toContain("one goal");
@@ -625,7 +633,7 @@ describe("refusals: every documented code is asserted", () => {
   /** Each case: arrange a tree, return the invocation that must refuse. */
   const refusals: Array<{
     code: string;
-    arrange: () => { dir: string; id: string; login?: string; templatesDir?: string };
+    arrange: () => { dir: string; id: string; templatesDir?: string };
   }> = [
     {
       code: "GOAL_UNCLAIMED",
@@ -641,19 +649,11 @@ describe("refusals: every documented code is asserted", () => {
       },
     },
     {
-      // B2: an unresolvable identity must REFUSE, not render the goal anyway.
-      code: "GOAL_IDENTITY_UNKNOWN",
-      arrange: () => {
-        const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Arggon" });
-        return { dir, id, login: "" };
-      },
-    },
-    {
       code: "GOAL_WORKTREE_MISMATCH",
       arrange: () => {
         const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Arggon" });
         writeWorktreePath(dir, id, mkdtempSync(join(tmpdir(), "arggon-goal-other-")));
-        return { dir, id, login: "Arggon" };
+        return { dir, id };
       },
     },
     {
@@ -663,7 +663,7 @@ describe("refusals: every documented code is asserted", () => {
         const gone = mkdtempSync(join(tmpdir(), "arggon-goal-gone-"));
         writeWorktreePath(dir, id, gone);
         rmSync(gone, { recursive: true, force: true });
-        return { dir, id, login: "Arggon" };
+        return { dir, id };
       },
     },
     {
@@ -674,7 +674,7 @@ describe("refusals: every documented code is asserted", () => {
         // An empty templates dir removes the packaged fallback too.
         const empty = mkdtempSync(join(tmpdir(), "arggon-goal-templates-"));
         mkdirSync(join(empty, "docs/zcode/arggon/templates"), { recursive: true });
-        return { dir, id, templatesDir: empty, login: "Arggon" };
+        return { dir, id, templatesDir: empty };
       },
     },
     {
@@ -688,8 +688,8 @@ describe("refusals: every documented code is asserted", () => {
 
   for (const refusal of refusals) {
     it(`refuses with ${refusal.code}`, () => {
-      const { dir, id, login, templatesDir } = refusal.arrange();
-      const outcome = goalOperation({ cwd: dir, id, login, templatesDir });
+      const { dir, id, templatesDir } = refusal.arrange();
+      const outcome = goalOperation({ cwd: dir, id, templatesDir });
       expect(outcome.ok, refusal.code).toBe(false);
       expect(outcome.exitCode).toBe(1);
       const envelope = outcome.envelope as unknown as Record<string, unknown>;
@@ -710,22 +710,19 @@ describe("refusals: every documented code is asserted", () => {
     expect((outcome.envelope as unknown as Record<string, unknown>).conventionVersion).toBe(5);
   });
 
-  it("reports the closed item before the environment (no misleading remedy)", () => {
+  it("reports the closed item before a fixable-looking refusal (no misleading remedy)", () => {
+    // The ordering property `assertNotClosed` documents, kept after the identity
+    // refusal left (R3): a closed item must beat the claim/worktree refusals
+    // that an agent could otherwise "fix" instead of stopping.
     const { dir, id } = treeWithTask("- [x] shipped", { assignee: "Arggon" });
     satisfyAcceptance(dir, id);
     runUpdate({ cwd: dir, id, status: "done", now: NOW });
-    // Identity ALSO unresolvable: the intrinsic cause must still win.
-    const outcome = goalOperation({ cwd: dir, id, login: "" });
+    // A closed item ALSO parked outside its recorded worktree: the intrinsic
+    // cause must still win.
+    writeWorktreePath(dir, id, mkdtempSync(join(tmpdir(), "arggon-goal-other-")));
+    const outcome = goalOperation({ cwd: dir, id });
     expect((outcome.envelope as unknown as Record<string, unknown>).error).toMatchObject({
       code: "GOAL_ITEM_CLOSED",
-    });
-  });
-
-  it("still refuses an unclaimed item when the identity is also unknown", () => {
-    const { dir, id } = treeWithTask("- [ ] one goal");
-    const outcome = goalOperation({ cwd: dir, id, login: "" });
-    expect((outcome.envelope as unknown as Record<string, unknown>).error).toMatchObject({
-      code: "GOAL_IDENTITY_UNKNOWN",
     });
   });
 });
@@ -733,7 +730,7 @@ describe("refusals: every documented code is asserted", () => {
 describe("goalOperation (json envelope)", () => {
   it("emits the documented success shape with bounded fields", () => {
     const { dir, id } = treeWithTask("- [ ] one goal\n- [ ] two goals", { assignee: "Arggon" });
-    const outcome = goalOperation({ cwd: dir, id, login: "Arggon" });
+    const outcome = goalOperation({ cwd: dir, id });
     expect(outcome.ok).toBe(true);
     expect(outcome.exitCode).toBe(0);
     const envelope = outcome.envelope as unknown as Record<string, unknown>;
@@ -752,7 +749,7 @@ describe("goalOperation (json envelope)", () => {
   it("turns a fully ticked checklist into the define-the-goal-first shape", () => {
     const { dir, id } = treeWithTask("- [ ] one goal\n- [ ] two goals", { assignee: "Arggon" });
     satisfyAcceptance(dir, id);
-    const result = runGoal({ cwd: dir, id, login: "Arggon" });
+    const result = runGoal({ cwd: dir, id });
     expect(result.goal.gateUnchecked).toBe(false);
     expect(result.goal.objective).toMatch(/DEFINE THE GOAL FIRST/);
     expect(result.goal.verificationOmitted).toBe(0);
