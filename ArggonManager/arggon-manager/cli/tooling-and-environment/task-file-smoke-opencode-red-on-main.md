@@ -54,3 +54,11 @@ Acceptance:
 - [ ] If it cannot be brought green in one session, record the KNOWN-GOOD subset explicitly, so a future run can distinguish new breakage from the standing baseline
 - [ ] State whether the smoke should be a blocking CI gate in its current state — if it cannot pass reliably, its blocking status is theatre, and the honest move is to say so and scope it
 - [ ] Note `agents.md` requires it run alone: document how CI (or a developer) is expected to honour that
+
+### 2026-12-20 @arggon-delivery-lead
+Work order (Wave 1, sub-wave 1b, s1) and risk triage at claim.
+Goal: one baseline of `npm run smoke:opencode` alone on the merged `main`, every failure class classified, real ones fixed, limits recorded with evidence, and a committed baseline the harness consumes so a later run reports new breakage separately from the standing one.
+Facts read from source by a read-only worker: the harness pins `opencode-go/deepseek-v4.1-flash` (`smoke/opencode-model.ts:21`) and that provider's weekly quota is exhausted today; `OPENCODE_SMOKE_MODEL` overrides it and the hermetic home is seeded per the model's provider id (`smoke/opencode-smoke.ts:2286-2291`); no baseline mechanism exists in `smoke/*.ts`; the repo's precedent is `spec analyze --save-baseline` (`cli/src/spec.ts:1254-1269`); CI never runs this harness and has no model credential (`.github/workflows/ci.yml:151-152`).
+Decision taken by the lead: run with the same model through the free tier using the harness's own override (`OPENCODE_SMOKE_MODEL=opencode/deepseek-v4.1-flash-free`), with `zai-coding-plan/glm-5.3-flash` as fallback; the baseline artifact records the model; the default pin is not changed by this item.
+Cap: at most 3 full runs, each alone.
+Risk triage: no risk trigger, T0. One harness file, one committed JSON artifact, one doc note; no CI config, permission or dependency change.
