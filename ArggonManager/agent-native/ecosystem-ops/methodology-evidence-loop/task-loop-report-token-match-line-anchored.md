@@ -1,0 +1,30 @@
+---
+type: task
+status: todo
+id: task-loop-report-token-match-line-anchored
+title: "loop:report counts a verdict as carrying an evidence block when its prose merely mentions the token: expected: and observed: hit 2 of 15 recent verdicts that only talk about the tokens"
+parent: methodology-evidence-loop
+labels: [telemetry, tooling]
+created: "2026-12-20"
+updated: "2026-12-20"
+---
+<!--
+  Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-loop-report-token-match-line-anchored.md
+  Leaves live only under a story. id is the filename stem: task-loop-report-token-match-line-anchored.
+  CLI `arggon create task loop-report-token-match-line-anchored` adds the task- prefix (do not pass it twice).
+  parent MUST be the story id. Omit assignee when unassigned. Omit blocked_reason unless status is blocked.
+-->
+
+# loop:report counts a verdict as carrying an evidence block when its prose merely mentions the token: expected: and observed: hit 2 of 15 recent verdicts that only talk about the tokens
+
+## Context
+
+Requested work: loop:report counts a verdict as carrying an evidence block when its prose merely mentions the token: expected: and observed: hit 2 of 15 recent verdicts that only talk about the tokens.
+
+## Acceptance
+
+- [ ] The evidence-token match is anchored to a line that starts with the token (expected:, observed:, exit:), so prose that mentions a token does not count
+- [ ] A test pins it: a verdict whose only occurrence of expected: is inside a sentence is not counted, and one with an expected: line is
+- [ ] The measured value on this tracker is recorded before and after the change, with the two verdict blocks on task-loop-health-report named as the before-case
+
+## Notes
