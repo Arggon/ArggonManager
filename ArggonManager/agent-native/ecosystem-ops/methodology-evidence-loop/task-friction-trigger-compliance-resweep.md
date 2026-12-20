@@ -27,10 +27,10 @@ Requested work: Second compliance sweep of the friction trigger: re-measure NEVE
 
 ## Acceptance
 
-- [ ] Numbers with denominators are recorded on this item: checkouts swept, repos swept, per-file triggerPresent and triggerVersion, friction-log records found, adopter-attributable records
-- [ ] The pre-registered decision rule recorded on task-spike-friction-trigger-compliance is applied and the verdict is recorded as NEVER-SEEN, SEEN-AND-IGNORED or NULL
-- [ ] The rerunnable sweep commands are recorded on this item or in ArggonManager/docs/labs/telemetry-mining.md
-- [ ] The two defects the first sweep left unfiled (TEST_NOT_HERMETIC in cli/src/friction.test.ts and the DOCTOR_ one) are each confirmed already filed or fixed, or filed as bugs under story methodology-evidence-loop
-- [ ] If the verdict is NULL or NEVER-SEEN, a decide: brief for decision d1 is written on this item: retire the prose trigger from the generated agent files versus install a machine producer into the local friction log, with 2-3 options, consequences, a recommendation, the strongest argument against it, and a default with an absolute date
+- [x] Numbers with denominators are recorded on this item: checkouts swept, repos swept, per-file triggerPresent and triggerVersion, friction-log records found, adopter-attributable records
+- [x] The pre-registered decision rule recorded on task-spike-friction-trigger-compliance is applied and the verdict is recorded as NEVER-SEEN, SEEN-AND-IGNORED or NULL
+- [x] The rerunnable sweep commands are recorded on this item or in ArggonManager/docs/labs/telemetry-mining.md
+- [x] The two defects the first sweep left unfiled (TEST_NOT_HERMETIC in cli/src/friction.test.ts and the DOCTOR_ one) are each confirmed already filed or fixed, or filed as bugs under story methodology-evidence-loop
+- [x] If the verdict is NULL or NEVER-SEEN, a decide: brief for decision d1 is written on this item: retire the prose trigger from the generated agent files versus install a machine producer into the local friction log, with 2-3 options, consequences, a recommendation, the strongest argument against it, and a default with an absolute date
 
 ## Notes
