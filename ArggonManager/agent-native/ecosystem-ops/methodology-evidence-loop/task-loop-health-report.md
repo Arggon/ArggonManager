@@ -92,3 +92,16 @@ A difference from these numbers at Gate A is drift to explain, not noise to igno
 
 ### 2026-12-20 @arggon-delivery-lead
 Correction to the prediction above, written the same day: a sixth follow-up was filed after that table (`bug-merge-recovery-doc-prescribes-merge-commit`). On merged `main` expect 698 loaded items, open leaves 63 before the flips and 59 after `s3` to `s6` read `done`. Every other predicted number stands.
+
+### 2026-12-20 @arggon-delivery-lead
+verdict: approve
+reviewed: 931bbc780a1a8f6b147afb860e43ed8125bdbe9f
+- read: `smoke/loop-report.ts` in full at `4b7635b5d` (cohort logic lines 162 to 186, recent-verdict detection 260 to 290, argument parsing 44 to 62), `smoke/loop-report.test.ts` (6 tests), the one-keyword change in `lib/src/verdict.ts`, the lab doc entry, PR #888. `897212bf5` and `931bbc780` change comment lines, two `describe` titles and lab doc lines only (verified by the filtered diffs).
+- all six change requests met, and the three optional ones: no `void` imports; the kernel `COMMENT_HEADING` is exported and imported, not copied; a block is a verdict when `parseVerdicts` says so; `exit:` is a token like `expected:` and `observed:`; per-item metrics use each item's complete history for the cohort whose earliest verdict is in the window; a leaf is type `task` or `bug`; an unknown argument prints one usage line and exits 1.
+- Lead runs at `4b7635b5d`, worktree root: `npm run loop:report` exit 0; `-- --json` exit 0; `-- --since 2026-10-10 --json` exit 0; `-- --jsn` exit 1 with `unknown argument '--jsn'; usage: npm run loop:report -- [--json] [--since YYYY-MM-DD]`.
+- Lead independent counts with plain rg and find against the JSON: largest leaf file 134,081 bytes `task-zcode-goal-mode.md` (exact); open leaves 57 by frontmatter over `type: task|bug` (exact); handoff headings 389 by raw rg against 387 in the script, because 2 headings sit in files the kernel loader does not load; loose `^verdict:` lines 193 approve and 43 request-changes by raw rg against 190 and 39 in the script, because raw rg also counts fenced examples (2 in `ArggonManager/docs/engineering.md`) and values the kernel does not classify as verdicts.
+- Maker runs: at `4b7635b5d`, `npm test` exit 1 with the 4 pre-existing `cli/src/tui.test.ts` failures and one `prose-format` timing test that passed alone (7 of 7); lint, lint:structure, test:structure, build, check:plugin exit 0. At the two later heads the loop-report tests (6) and lint exit 0.
+- Surface: no CLI command, MCP or native tool, and no schema change. The kernel change is one `export` keyword; the plugin bundle carries its 3-line ripple.
+- Comment review: a read-only pass flagged the reviewer-addressed tokens (`R1` to `R6`, `PR #888`, `review round`) and one false doc claim ("No retyped patterns anywhere"); all are gone. Findings on pre-existing comments outside this PR's lines were left alone.
+- Acceptance: rows 1, 2, 4 and 5 met by the above; row 3 met by the baseline table comment.
+- Unverified: the `--since` labels were read, not diffed.
