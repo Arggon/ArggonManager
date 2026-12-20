@@ -326,3 +326,22 @@ npm test -- pack-contents      # tarball allowlist + prepare + executable bin
 `cli/src/pack-contents.test.ts` pins what the tarball ships (production
 `dist/**` without tests, `templates/`, `skills/`, `opencode/`, README/LICENSE),
 and `npm run check:plugin` in CI gates the committed vendored plugin bundle.
+
+## Model-driven smokes are not CI jobs
+
+`npm run smoke:opencode` (and its sibling model-driven smokes) never run in CI:
+CI has no model credential, providers are quota-bound, and every scenario is
+timing-sensitive — a shared runner turns provider stalls into false failures.
+A maintainer runs each one **alone** in an otherwise idle checkout (no test
+suite, no second harness beside it), as `smoke/opencode-smoke.ts` states and
+[`docs/playbooks/opencode.md`](./playbooks/opencode.md) requires.
+
+The committed `smoke/opencode-smoke-baseline.json` is how a red run is read:
+the harness compares the checks failing now against that snapshot and reports
+three groups — **new breakage** (exits 1, this is what a maintainer must
+triage), **standing baseline** (the KNOWN-GOOD debt the snapshot already
+holds, reported with its count so a red suite never reads green) and **fixed
+since baseline**. `--baseline <file>` overrides the path and `--no-baseline`
+restores raw behavior. Refresh the snapshot only from an alone run on `main`
+(`--save-baseline <file>`), with the model and commit it was measured with
+recorded inside.
