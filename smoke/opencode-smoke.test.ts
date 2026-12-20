@@ -377,7 +377,7 @@ describe("opencode-smoke: reviewer catalog expectations", () => {
   // W5+: a new native tool must be classified here consciously — the reviewer
   // frontmatter denies every mutating tool, so the catalog sets are the
   // permission contract the scenario asserts.
-  it("partitions the fifteen native tools into allowed and denied", () => {
+  it("partitions the sixteen native tools into allowed and denied", () => {
     const reviewer = [...REVIEWER_CATALOG_TOOLS, ...REVIEWER_DENIED_TOOLS].sort();
     expect(reviewer).toEqual([...NATIVE_TOOL_NAMES].sort());
     expect(new Set(reviewer).size).toBe(reviewer.length);
@@ -389,7 +389,7 @@ describe("opencode-smoke: verifier catalog expectations", () => {
   // grants the read-only tools explicitly and denies every tracker write, so
   // these two sets are its permission contract — a new native tool must be
   // classified here consciously, and `comment` must stay on the denied side.
-  it("partitions the fifteen native tools into granted reads and denied writes", () => {
+  it("partitions the sixteen native tools into granted reads and denied writes", () => {
     const verifier = [...VERIFIER_CATALOG_TOOLS, ...VERIFIER_DENIED_TOOLS].sort();
     expect(verifier).toEqual([...NATIVE_TOOL_NAMES].sort());
     expect(new Set(verifier).size).toBe(verifier.length);
