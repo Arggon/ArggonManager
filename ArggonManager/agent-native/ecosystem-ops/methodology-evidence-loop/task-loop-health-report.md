@@ -89,3 +89,6 @@ What merged `main` should read once this wave closes, for the Gate A core-journe
 - 3 more handoffs on the story, so 390
 - open leaves 62 before the flips and 58 after `s3` to `s6` read `done`
 A difference from these numbers at Gate A is drift to explain, not noise to ignore.
+
+### 2026-12-20 @arggon-delivery-lead
+Correction to the prediction above, written the same day: a sixth follow-up was filed after that table (`bug-merge-recovery-doc-prescribes-merge-commit`). On merged `main` expect 698 loaded items, open leaves 63 before the flips and 59 after `s3` to `s6` read `done`. Every other predicted number stands.
