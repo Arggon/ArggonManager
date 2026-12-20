@@ -69,3 +69,7 @@ Wave 1, sub-wave 1a closed, 2026-12-20.
 - `tasks-validate` has been green since the pin bump in #889; `bug-ci-seam-drift-gate-red-on-main` was cancelled as fixed before it was claimed, with the cause on the item.
 - Follow-ups filed under this story so far (8): `bug-friction-test-writes-real-friction-log`, `bug-doctor-missing-docs-unnamed`, `bug-ci-seam-drift-gate-red-on-main` (cancelled), `task-refusal-remedy-sweep-ui-mirrors`, `bug-tui-pty-tests-environment-dependent`, `bug-merge-recovery-doc-prescribes-merge-commit`, `bug-cancel-commit-message-says-done`, `bug-auto-done-misses-pr-without-item-id`.
 - Sub-wave 1b: `s1` claimed from `dd7472576` and running alone now; `s2` follows it.
+
+### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: s1 running alone (baseline, at most 3 runs, model override); review, merge, flip; then claim s2 and run it alone; core journey on merged main; Gate A report
+- branch: main
+- open questions: pinned smoke model quota exhausted, run uses OPENCODE_SMOKE_MODEL override and the baseline records the model; 8 follow-ups filed
