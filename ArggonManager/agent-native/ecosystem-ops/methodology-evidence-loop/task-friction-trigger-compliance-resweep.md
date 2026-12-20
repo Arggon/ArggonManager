@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-friction-trigger-compliance-resweep
 title: "Second compliance sweep of the friction trigger: re-measure NEVER-SEEN vs SEEN-AND-IGNORED with denominators"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [friction, telemetry, methodology]
 created: "2026-12-20"
 updated: "2026-12-20"
-claimed_at: "2026-12-20T19:55:12.066Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-friction-trigger-compliance-resweep
 ---
 <!--
