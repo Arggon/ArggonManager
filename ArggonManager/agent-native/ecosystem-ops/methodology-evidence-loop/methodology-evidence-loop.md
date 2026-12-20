@@ -80,3 +80,7 @@ Wave 1 closed, 2026-12-20. `s1` to `s6` are merged and read `done` on `main` at 
 - `s2`'s merge needed one local conflict resolution in its item file (`850fa5da6`): the lead's restore of a quoted acceptance copy on the branch and the lead's verdict comment on `main` touched adjacent lines. Resolved as `main`'s content plus the claim frontmatter and the five live ticks; the comment record stayed byte-identical to `main`.
 - `arggon validate` is green on `main` at every commit.
 - The Gate A core-journey run on a clean clone at `1afb09445` is in progress; its result goes into the Gate A report.
+
+### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate A reached: report to the product manager and wait; Stage 2 (s7, maker self-verification contract) starts only on the go-ahead; confirm the d3 rule's numbers against loop:report first
+- branch: main
+- open questions: d1 brief open on task-friction-trigger-compliance-resweep, hold default 2027-01-03; pinned smoke models out of weekly quota, free tier walls intermittently; 8 follow-ups open under this story
