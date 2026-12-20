@@ -99,3 +99,11 @@ decide: d1, the friction trigger (ADR 0024)
 **The strongest argument against.** The log is local to each adopter's machine and nothing flows back unless a person sends it, so a producer automates record creation but not record flow. The bottleneck may be reporting, not capture, and B adds capture code to every adopter for a signal with no named reader.
 
 **The default.** If no answer arrives by 2027-01-03, nothing changes: the trigger stays, no producer is built, and the question reopens only on new evidence, a first adopter-attributable record or a third sweep. The lead will not start A or B without a `decided:` comment.
+
+### 2026-12-20 @arggon-delivery-lead
+verdict: approve (tracker-only close-out; the sweep record is complete)
+reviewed: 6ff8eb9f5
+- read: the sweep report, the lead's own spot-checks (trigger marker in 10 maintainer files, arggon-cv history 0, friction log 6 records and all six test noise), and the first sweep's registered rule at `cf2a88bc`
+- the five live acceptance rows are ticked on the item branch at `6ff8eb9f5`; `arggon validate` exit 0 there
+- no source file changes: the item's pull request carries the claim commit and the tick commit only
+- nothing executed beyond read-only commands; nothing left unverified inside this machine and user home; adopters elsewhere are unobserved, as the record says
