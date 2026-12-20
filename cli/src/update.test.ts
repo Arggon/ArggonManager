@@ -109,7 +109,7 @@ describe("update", () => {
   it("requires assignee when claiming a leaf", () => {
     const { dir, id } = primedTask();
     expect(() => runUpdate({ cwd: dir, id, status: "in_progress", now: NOW })).toThrow(
-      /requires --assignee/,
+      /task with status in_progress requires --assignee <role-id or login> \(agents stamp their role id, never the product owner's login\)/,
     );
   });
 
