@@ -27,10 +27,10 @@ Requested work: Loop health numbers, rerunnable: npm run loop:report over the tr
 
 ## Acceptance
 
-- [ ] npm run loop:report -- --json prints every metric listed in the work-order comment, from the repository root
-- [ ] An independent spot-check with plain rg and wc reproduces at least 3 metrics, and any drift from the 2026-12-20 reference values (approve 191, request-changes 40, items with a verdict 192) is explained by the window
-- [ ] The baseline table for the d3 rule is recorded on this item
-- [ ] The script is documented as a source in ArggonManager/docs/labs/telemetry-mining.md, not in agents.md
-- [ ] No new CLI command, MCP or native tool surface, or schema change ships with it
+- [x] npm run loop:report -- --json prints every metric listed in the work-order comment, from the repository root
+- [x] An independent spot-check with plain rg and wc reproduces at least 3 metrics, and any drift from the 2026-12-20 reference values (approve 191, request-changes 40, items with a verdict 192) is explained by the window
+- [x] The baseline table for the d3 rule is recorded on this item
+- [x] The script is documented as a source in ArggonManager/docs/labs/telemetry-mining.md, not in agents.md
+- [x] No new CLI command, MCP or native tool surface, or schema change ships with it
 
 ## Notes
