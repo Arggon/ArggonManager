@@ -37,17 +37,17 @@ directly — which works, but loses the goal-mode framing and leaves the behavio
 
 ## Acceptance
 
-- [ ] Reproduce the read path: an agent-claimed item plus a different invoking session, and the
+- [x] Reproduce the read path: an agent-claimed item plus a different invoking session, and the
       exact refusal, recorded in the issue body
-- [ ] Decide and record which surface is correct — either `goal` is readable by any session for
+- [x] Decide and record which surface is correct — either `goal` is readable by any session for
       a claimed item (a read is not a write; the single-writer protections constrain writes), or
       the claim-owner check is intended behaviour and is documented as such with its reason
-- [ ] If `goal` becomes readable by the dispatched maker, nothing else weakens: it stays
+- [x] If `goal` becomes readable by the dispatched maker, nothing else weakens: it stays
       read-only, still mutates nothing, and the claim / steal / reopen invariants are untouched
       (there is no `--as-claim-owner` write path, and none is added)
-- [ ] `ArggonManager/docs/opencode2.md` and `ArggonManager/docs/json-output.md` state the
+- [x] `ArggonManager/docs/opencode2.md` and `ArggonManager/docs/json-output.md` state the
       behaviour, and the goal-mode suite pins it — without regressing the hermeticity that
       `bug-goal-mode-refusal-tests-not-hermetic` is about
-- [ ] `npm test` green, `npm run build` ok, `arggon validate` ok
+- [x] `npm test` green, `npm run build` ok, `arggon validate` ok
 
 ## Notes
