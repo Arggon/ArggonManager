@@ -22,7 +22,7 @@
  * no kernel parser; they are matched as literal tokens (colon included) — see
  * ArggonManager/docs/labs/telemetry-mining.md §Methodology loop health.
  *
- * Window rule (`--since D`, R4): per-item metrics (sequences, first-pass
+ * Window rule (`--since D`): per-item metrics (sequences, first-pass
  * approvals and request-changes with their rates, items with two or more
  * request-changes rounds, the maximum) are computed over each item's COMPLETE
  * verdict history, for the cohort of items whose earliest verdict is dated on
@@ -44,7 +44,7 @@ import { parseSince } from "../lib/src/trend.js";
 const USAGE = "usage: npm run loop:report -- [--json] [--since YYYY-MM-DD]";
 
 /**
- * Strict CLI parsing (R6): only `--json` and `--since <date>` are known;
+ * Only `--json` and `--since <date>` are known; anything else is rejected;
  * anything else (including a mistyped flag) rejects with a one-line usage.
  */
 export function parseCliArgs(argv: readonly string[]): { json: boolean; since?: string } {
@@ -69,8 +69,8 @@ type DatedBlock = { date: string; text: string; bytes: number; isHandoff: boolea
 
 /**
  * Split a body into dated comment blocks. The plain dated heading is the
- * kernel's own `COMMENT_HEADING` (R2: no retyped grammar); handoff headings
- * have no kernel constant, so that one pattern stays here.
+ * kernel's own `COMMENT_HEADING`; handoff headings have no kernel constant
+ * and stay local to the report.
  */
 function datedBlocks(body: string): DatedBlock[] {
   const lines = body.split("\n");
@@ -131,9 +131,8 @@ function round(value: number): number {
 }
 
 /**
- * Verdict metrics over item bodies, one body per item (R4's window rule —
- * see the file header). Pure: no fs, no cwd, so tests can pin the rule
- * directly.
+ * Verdict metrics over item bodies, one body per item, under the file
+ * header's window rule. Pure: no fs, no cwd, so tests pin the rule directly.
  */
 export function verdictMetrics(
   bodies: readonly string[],
@@ -256,7 +255,7 @@ function measure(since: string | undefined): LoopReport {
   const threshold = parseSince(since);
   const inWindow = (d: string): boolean => Date.parse(`${d}T00:00:00Z`) >= threshold;
 
-  // Dated blocks, computed once per item and shared by every section below (R2).
+  // Dated blocks, computed once per item and shared by every section below.
   const itemBlocks = items.map((item) => ({ item, blocks: datedBlocks(item.body) }));
 
   const verdicts = verdictMetrics(
@@ -264,9 +263,8 @@ function measure(since: string | undefined): LoopReport {
     since,
   );
 
-  // recent verdict blocks (dated >= cutoff 2026-10-10 and window); detection
-  // is the kernel parser (R2), evidence tokens are literal (R3: exit: with
-  // colon, like expected:/observed:).
+  // Evidence tokens are literal and include the colon (`exit:`, like
+  // `expected:`/`observed:`); verdict detection is the kernel parser.
   const cutoff = "2026-10-10";
   let recentTotal = 0;
   let expCount = 0;
@@ -317,7 +315,7 @@ function measure(since: string | undefined): LoopReport {
     }
   }
 
-  // open leaves: a leaf is a task or bug (R5), open = todo | in_progress | blocked
+  // open leaves: a leaf is a task or bug, open = todo | in_progress | blocked
   let openLeaves = 0;
   let openLeavesWithPriority = 0;
   for (const item of items) {

@@ -36,11 +36,11 @@ protocol makes the mining repeatable.
    Runs from source through `tsx`; no build or tracker write. Unknown CLI
    arguments are rejected with a one-line usage and exit 1.
 
-   Definitions (PR #888 review round):
+   Definitions:
    - **One grammar**: a dated block counts as a verdict only if the kernel's
      `parseVerdicts` finds a verdict in it; plain dated headings use the
-     kernel's own `COMMENT_HEADING` (`lib/src/verdict.ts`). No retyped
-     patterns anywhere in the report.
+     kernel's own `COMMENT_HEADING` (`lib/src/verdict.ts`); only the handoff
+     heading has no kernel constant and stays local to the report.
    - **Evidence tokens** are matched anywhere in a verdict block as literal,
      case-insensitive tokens: `expected:`, `observed:`, `exit:` — the colon
      included, so prose like "exit code" or "exit status" does not count —

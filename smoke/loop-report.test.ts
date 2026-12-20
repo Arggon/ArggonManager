@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseCliArgs, verdictMetrics } from "./loop-report.js";
 
-// task-loop-health-report (PR #888 fix round, R4/R6): pin the --since window
-// rule on minimal fixtures — per-item metrics come from each item's COMPLETE
-// verdict history for the cohort whose earliest verdict is in the window;
-// verdict totals keep counting in-window verdicts. vitest.config.ts includes
-// smoke/**/*.test.ts; importing loop-report.ts runs nothing (main is behind
-// the direct-run guard). No model calls, no tracker on disk.
+// Pins the --since window rule on minimal fixtures: per-item metrics come
+// from each item's COMPLETE verdict history for the cohort whose earliest
+// verdict is in the window; verdict totals keep counting in-window verdicts.
+// Importing loop-report.ts runs nothing (main is behind the direct-run guard).
 
 const RRA = [
   "### 2026-10-11 @alice",
@@ -28,7 +26,7 @@ const R_BEFORE_A_AFTER = [
   "verdict: approve",
 ].join("\n");
 
-describe("loop-report: --since cohort rule (R4)", () => {
+describe("loop-report: --since cohort rule", () => {
   it("an R before the window and an A inside is not a first-pass approval: no cohort, window totals only", () => {
     const m = verdictMetrics([R_BEFORE_A_AFTER], "2026-10-10");
     expect(m.cohortItems).toBe(0);
@@ -98,7 +96,7 @@ describe("loop-report: --since cohort rule (R4)", () => {
   });
 });
 
-describe("loop-report: CLI arguments (R6)", () => {
+describe("loop-report: CLI arguments", () => {
   it("accepts --json and --since <date>", () => {
     expect(parseCliArgs(["--json", "--since", "2026-10-10"])).toEqual({
       json: true,
