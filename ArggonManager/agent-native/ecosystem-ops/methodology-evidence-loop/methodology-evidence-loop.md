@@ -60,3 +60,12 @@ Wave 1, sub-wave 1a status, 2026-12-20.
 ### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: merge 1a: refresh each PR with update-branch while BEHIND (strict cli check), squash auto-merge, verify MERGED, let auto-done flip, then tick any item the bot skipped; then claim s1, run alone, then …
 - branch: main
 - open questions: opencode-go weekly quota exhausted; both smoke harnesses pin opencode-go/deepseek-v4.1-flash, so s1 needs OPENCODE_SMOKE_MODEL=opencode/deepseek-v4.1-flash-free and the baseline must record the model
+
+### 2026-12-20 @arggon-delivery-lead
+Wave 1, sub-wave 1a closed, 2026-12-20.
+- `s3` PR #889 merged `6e644bddc`, bot flip #894. `s4` PR #891 merged `c00bd4669`, bot flip #892. `s5` PR #890 merged `b406fe28f`, bot flip #893. `s6` PR #888 merged `dd7472576`, flipped by the lead in `19490ed73` because the rewritten PR body had lost the item id and auto-done had nothing to match (`bug-auto-done-misses-pr-without-item-id`).
+- `arggon validate` green on `main` at every commit; `main` in sync with origin.
+- Merging under the strict `cli` check took two server-side refreshes per PR, because the bot's flip lands between them: about 17 minutes per PR.
+- `tasks-validate` has been green since the pin bump in #889; `bug-ci-seam-drift-gate-red-on-main` was cancelled as fixed before it was claimed, with the cause on the item.
+- Follow-ups filed under this story so far (8): `bug-friction-test-writes-real-friction-log`, `bug-doctor-missing-docs-unnamed`, `bug-ci-seam-drift-gate-red-on-main` (cancelled), `task-refusal-remedy-sweep-ui-mirrors`, `bug-tui-pty-tests-environment-dependent`, `bug-merge-recovery-doc-prescribes-merge-commit`, `bug-cancel-commit-message-says-done`, `bug-auto-done-misses-pr-without-item-id`.
+- Sub-wave 1b: `s1` claimed from `dd7472576` and running alone now; `s2` follows it.
