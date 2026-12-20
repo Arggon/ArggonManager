@@ -1073,7 +1073,22 @@ function scenarioCoordinatorLaunch(
     );
     return;
   }
-  check(`coordinator session ran (${agent})`, last?.status === 0, last ? runTail(last) : "no run");
+  // Run 2 (2026-12-20): the probe succeeded on the attempt, then the wall cut
+  // the session's tail — the verdicts above stand, the exit is inconclusive.
+  const lastQuota = last !== undefined ? quotaOf(last) : undefined;
+  if (lastQuota !== undefined) {
+    inconclusive(
+      `coordinator session ran (${agent}) — cut by the provider quota wall`,
+      `${lastQuota} — the probe verdicts above stand; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+  } else {
+    check(
+      `coordinator session ran (${agent})`,
+      last?.status === 0,
+      last ? runTail(last) : "no run",
+    );
+  }
   check(
     `coordinator issued a subagent call for ${agent}`,
     allCalls.some((call) => call.agent === agent),
