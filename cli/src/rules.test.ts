@@ -66,7 +66,9 @@ describe("assertUpdateRules", () => {
         { id: "x", type: "task", currentStatus: "todo", requestedStatus: "done" },
         "human",
       ),
-    ).toThrow(/cannot transition status todo -> done \(allowed: in_progress, cancelled\)/);
+    ).toThrow(
+      /cannot transition status todo -> done: claim the item first \(arggon start x\), then flip after merge — allowed from todo: in_progress, cancelled/,
+    );
   });
 
   it("keeps the CLI claim-conflict error text for humans without force", () => {
