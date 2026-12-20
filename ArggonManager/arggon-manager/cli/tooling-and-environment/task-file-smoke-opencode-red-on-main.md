@@ -1,14 +1,17 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-file-smoke-opencode-red-on-main
 title: "`npm run smoke:opencode` fails with 47 failures on a clean `main` checkout — a red model-driven smoke on main should be tracked, not left as a comment"
+assignee: arggon-delivery-lead
+branch: feat/task-file-smoke-opencode-red-on-main
 parent: tooling-and-environment
 labels: [ci, smoke]
 created: "2026-10-03"
-updated: "2026-10-03"
+updated: "2026-12-20"
+claimed_at: "2026-12-20T21:54:40.754Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-file-smoke-opencode-red-on-main
 ---
-
 <!--
   Placement (v0): ArggonManager/arggon-manager/cli/tooling-and-environment/task-file-smoke-opencode-red-on-main.md
   Leaves live only under a story. id is the filename stem: task-file-smoke-opencode-red-on-main.
