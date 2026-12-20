@@ -9,7 +9,7 @@
  *   W3 — seam without MCP + the vendored bundle (task-native-commands-seam):
  *   1. fresh init      — the generated seam carries NO MCP stanza and the
  *                        vendored single-file plugin loads in a dependency-less
- *                        fixture (no `node_modules`), registering the fifteen
+ *                        fixture (no `node_modules`), registering the sixteen
  *                        native tools with the kernel inlined; the model
  *                        executes `tools.arggon.next({})` in Code Mode.
  *   2. adopter config  — init writes no `opencode.jsonc`; the plugin alone
@@ -26,7 +26,7 @@
  *                        (contract envelopes, create→update round-trip, the two
  *                        GitHub-dependent tools failing as typed errors while
  *                        the session continues) and finds the namespace in the
- *                        Code Mode catalog via `search` (all fifteen tools).
+ *                        Code Mode catalog via `search` (all sixteen tools).
  *
  *   W4 — permissions, worktrees and lifecycle (task-native-permissions-worktrees):
  *  14. worktree lifecycle — a headless claim → worktree → commit → (stubbed) PR
@@ -89,6 +89,13 @@
  * and a pinned small model (`OPENCODE_SMOKE_MODEL` overrides). Exit codes:
  *   0 — all checks passed, or `skipped: opencode not installed`
  *   1 — a check failed (fixtures are kept for inspection)
+ *
+ * Baseline: the committed `smoke/opencode-smoke-baseline.json` is consumed by
+ * default (mirrors `spec analyze --baseline`), `--baseline <file>` overrides
+ * the path and `--no-baseline` restores raw behavior. With a baseline only NEW
+ * breakage exits 1; standing failures read but pass, with their count in the
+ * summary so a red suite never reads green. A partial `OPENCODE_SMOKE_ONLY`
+ * run compares a subset, so pass `--no-baseline` there.
  *
  * Deliberately NOT part of `npm test`: CI has no `opencode` binary. Run with
  * `npm run smoke:opencode`; set `ARGON_SMOKE_KEEP=1` to keep fixtures even on
@@ -184,6 +191,14 @@ const failures: string[] = [];
 const fixtures: Fixture[] = [];
 
 /**
+ * Every check with its scenario, recorded for the baseline diff (the raw
+ * `failures` list keeps only names, which are not unique across scenarios).
+ */
+type CheckRecord = { scenario: string; name: string; ok: boolean };
+const checks: CheckRecord[] = [];
+let currentScenario = "";
+
+/**
  * The hermetic HOME every fixture child serves under (created in `main`). The
  * machine-global `~/.config/opencode/plugins/arggon` would otherwise compete
  * with a fixture's vendored bundle for the same plugin id — `undefined` only in
@@ -196,9 +211,11 @@ function check(name: string, ok: boolean, detail?: string): void {
     ok || detail === undefined ? "" : `\n      ${detail.split("\n").slice(0, 6).join("\n      ")}`;
   console.log(`${ok ? "  ok  " : "  FAIL"} ${name}${suffix}`);
   if (!ok) failures.push(name);
+  checks.push({ scenario: currentScenario, name, ok });
 }
 
 function scenario(name: string): void {
+  currentScenario = name;
   console.log(`\n== ${name}`);
 }
 
@@ -618,8 +635,18 @@ function successfulArggonNext(stdout: string): boolean {
     const state = event.part.state;
     if (state?.status !== "completed") return false;
     if (!normalizeNamespace(state.input?.code ?? "").includes("tools.arggon.next")) return false;
-    const output = state.output ?? "";
-    return output.includes('"ok": true') && output.includes('"command": "next"');
+    // Parse the envelope instead of pinning a serialization: the transcript's
+    // output is compact JSON (`"ok":true`), so the old spaced substring read
+    // missed a session that had actually succeeded.
+    try {
+      const envelope = JSON.parse(String(state.output ?? "")) as {
+        ok?: unknown;
+        command?: unknown;
+      };
+      return envelope.ok === true && envelope.command === "next";
+    } catch {
+      return false;
+    }
   });
 }
 
@@ -837,9 +864,9 @@ function scenarioFreshInit(): void {
   const pluginFaults = pluginLoaded(session, f);
   check("plugin loads in the runtime", pluginFaults.length === 0, pluginFaults.join("; "));
   check(
-    "native tools register from the inlined kernel (12)",
+    "native tools register from the inlined kernel (16)",
     session.stderr.includes(
-      '[arggon] tools: registered 15 native arggon tools (namespace="arggon":',
+      '[arggon] tools: registered 16 native arggon tools (namespace="arggon":',
     ),
     runTail(session),
   );
@@ -863,9 +890,9 @@ function scenarioAdopterConfig(): void {
   const pluginFaults = pluginLoaded(session, f);
   check("plugin loads in the runtime", pluginFaults.length === 0, pluginFaults.join("; "));
   check(
-    "plugin registers the fifteen native tools with no config entry",
+    "plugin registers the sixteen native tools with no config entry",
     session.stderr.includes(
-      '[arggon] tools: registered 15 native arggon tools (namespace="arggon":',
+      '[arggon] tools: registered 16 native arggon tools (namespace="arggon":',
     ),
     runTail(session),
   );
@@ -907,7 +934,7 @@ function scenarioNeverClobber(): void {
   check(
     "native tools still register alongside the adopter MCP server",
     session.stderr.includes(
-      '[arggon] tools: registered 15 native arggon tools (namespace="arggon":',
+      '[arggon] tools: registered 16 native arggon tools (namespace="arggon":',
     ),
     runTail(session),
   );
@@ -938,7 +965,7 @@ function scenarioFailureIsolation(): void {
   check(
     "healthy arggon plugin still registers the native tools",
     session.stderr.includes(
-      '[arggon] tools: registered 15 native arggon tools (namespace="arggon":',
+      '[arggon] tools: registered 16 native arggon tools (namespace="arggon":',
     ),
     runTail(session),
   );
@@ -976,7 +1003,7 @@ function scenarioPluginAbsent(): void {
 // Native-first W2 — the `arggon` tool namespace (task-native-tools)
 // ---------------------------------------------------------------------------
 
-/** The fifteen native tools (spec-native-first-011 §Tools + W4 worktree domain). */
+/** The sixteen native tools (spec-native-first-011 §Tools + W4 worktree domain + friction). */
 export const NATIVE_TOOL_NAMES = [
   "list",
   "create",
@@ -987,6 +1014,7 @@ export const NATIVE_TOOL_NAMES = [
   "validate",
   "comment",
   "handoff",
+  "friction",
   "priority",
   "sync",
   "import_issues",
@@ -1089,9 +1117,9 @@ function scenarioNativeTools(): void {
   const pluginFaults = pluginLoaded(session, f);
   check("plugin loads in the runtime", pluginFaults.length === 0, pluginFaults.join("; "));
   check(
-    "plugin logs the 12-tool registration with the namespace description",
+    "plugin logs the 16-tool registration with the namespace description",
     session.stderr.includes(
-      '[arggon] tools: registered 15 native arggon tools (namespace="arggon":',
+      '[arggon] tools: registered 16 native arggon tools (namespace="arggon":',
     ),
     runTail(session),
   );
@@ -1151,7 +1179,7 @@ function scenarioNativeTools(): void {
   const paths = (search.items ?? []).map((entry) => entry.path).sort();
   const expectedPaths = NATIVE_TOOL_NAMES.map((name) => `tools.arggon.${name}`).sort();
   check(
-    "the namespace appears in the Code Mode catalog with all fifteen tools (search)",
+    "the namespace appears in the Code Mode catalog with all sixteen tools (search)",
     JSON.stringify(paths) === JSON.stringify(expectedPaths) && search.remaining === 0,
     JSON.stringify(paths),
   );
@@ -1920,6 +1948,10 @@ export const REVIEWER_CATALOG_TOOLS = [
   "report",
   "show",
   "validate",
+  // friction reads/records the LOCAL friction log, never the tracker (the
+  // reviewer frontmatter denies every tracker write, not friction) and every
+  // agent template carries the friction-trigger block.
+  "friction",
 ] as const;
 
 /** Mutating/maintenance native tools the reviewer frontmatter denies. */
@@ -1942,7 +1974,14 @@ export const REVIEWER_DENIED_TOOLS = [
  * either: unlike the reviewer it has no verdict channel, so `comment` (a body
  * append) is denied with the rest of the tracker write side.
  */
-export const VERIFIER_CATALOG_TOOLS = ["list", "next", "report", "show", "validate"] as const;
+export const VERIFIER_CATALOG_TOOLS = [
+  "list",
+  "next",
+  "report",
+  "show",
+  "validate",
+  "friction", // local friction log, never the tracker — a granted read
+] as const;
 
 /** Every tracker write the verifier frontmatter denies, `comment` included. */
 export const VERIFIER_DENIED_TOOLS = [
@@ -2271,6 +2310,185 @@ function scenarioVerifierPermissions(): void {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Baseline — KNOWN-GOOD snapshot so new breakage reads separately from the
+// standing one (mirrors `spec analyze --save-baseline` / `--baseline`,
+// cli/src/spec.ts).
+// ---------------------------------------------------------------------------
+
+export const SMOKE_BASELINE_SCHEMA_VERSION = 1;
+
+/** Committed default (one per harness); `--baseline <file>` overrides it. */
+const DEFAULT_BASELINE_PATH = join(repoRoot, "smoke/opencode-smoke-baseline.json");
+
+export type SmokeBaselineSnapshot = {
+  schemaVersion: number;
+  /** Model the failing checks were measured with (`OPENCODE_SMOKE_MODEL` or the pin). */
+  model: string;
+  /** Commit the snapshot was recorded on (`git rev-parse HEAD` at save time). */
+  main: string;
+  count: number;
+  /** Stable keys of the checks failing at save time, sorted. */
+  failing: string[];
+};
+
+/** Stable identity of one check: scenario title plus the literal check name. */
+export function smokeCheckKey(scenario: string, name: string): string {
+  return `${scenario} :: ${name}`;
+}
+
+export function serializeSmokeBaseline(snapshot: SmokeBaselineSnapshot): string {
+  return `${JSON.stringify(snapshot, null, 2)}\n`;
+}
+
+function isBaselineSnapshot(value: unknown): value is SmokeBaselineSnapshot {
+  if (value === null || typeof value !== "object") return false;
+  const snap = value as Partial<SmokeBaselineSnapshot>;
+  return (
+    typeof snap.model === "string" &&
+    typeof snap.main === "string" &&
+    typeof snap.count === "number" &&
+    Array.isArray(snap.failing) &&
+    snap.failing.every((key) => typeof key === "string")
+  );
+}
+
+/** Parse snapshot bytes; throws bare messages the file reader prefixes. */
+export function parseSmokeBaseline(raw: string): SmokeBaselineSnapshot {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`not valid JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (!isBaselineSnapshot(data)) {
+    throw new Error(
+      "not an opencode smoke baseline snapshot (expected schemaVersion/model/main/count/failing)",
+    );
+  }
+  return data;
+}
+
+/** Read a committed snapshot back; throws with the path in the message. */
+export function readSmokeBaselineSnapshot(file: string): SmokeBaselineSnapshot {
+  let raw: string;
+  try {
+    raw = readFileSync(file, "utf8");
+  } catch (err) {
+    throw new Error(
+      `cannot read baseline ${file}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  try {
+    return parseSmokeBaseline(raw);
+  } catch (err) {
+    throw new Error(`baseline ${file} ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+export type SmokeBaselineComparison = {
+  baseline: SmokeBaselineSnapshot;
+  /** The model this run served with. */
+  model: string;
+  /** Failing now, absent from the baseline — the only thing that exits 1. */
+  newBreakage: string[];
+  /** Failing now and in the baseline — the standing KNOWN-GOOD debt. */
+  standing: string[];
+  /** In the baseline but passing now. */
+  fixed: string[];
+  modelMismatch: boolean;
+};
+
+/** Group the run's failing keys against the snapshot. Pure; groups are sorted. */
+export function compareSmokeBaseline(
+  current: { model: string; failing: string[] },
+  baseline: SmokeBaselineSnapshot,
+): SmokeBaselineComparison {
+  const baselineKeys = new Set(baseline.failing);
+  const currentKeys = new Set(current.failing);
+  const sort = (keys: string[]): string[] => [...keys].sort((a, b) => a.localeCompare(b));
+  return {
+    baseline,
+    model: current.model,
+    newBreakage: sort(current.failing.filter((key) => !baselineKeys.has(key))),
+    standing: sort(current.failing.filter((key) => baselineKeys.has(key))),
+    fixed: sort(baseline.failing.filter((key) => !currentKeys.has(key))),
+    modelMismatch: current.model !== baseline.model,
+  };
+}
+
+/** The gate: only NEW breakage is a failure; standing baseline reads but passes. */
+export function smokeBaselineExitCode(comparison: SmokeBaselineComparison): 0 | 1 {
+  return comparison.newBreakage.length > 0 ? 1 : 0;
+}
+
+export function formatSmokeBaselineReport(comparison: SmokeBaselineComparison): string {
+  const lines: string[] = [];
+  if (comparison.modelMismatch) {
+    lines.push(
+      `model differs from baseline: run=${comparison.model} baseline=${comparison.baseline.model}`,
+    );
+  }
+  for (const key of comparison.newBreakage) lines.push(`new breakage: ${key}`);
+  for (const key of comparison.standing) lines.push(`standing baseline: ${key}`);
+  for (const key of comparison.fixed) lines.push(`fixed since baseline: ${key}`);
+  return lines.join("\n");
+}
+
+export type SmokeBaselineArgs = {
+  /** Explicit snapshot to compare against. */
+  baseline?: string;
+  /** Write this run's failing checks as a snapshot. */
+  saveBaseline?: string;
+  /** Restore raw behavior: no snapshot is read, even the committed default. */
+  noBaseline: boolean;
+};
+
+export function parseSmokeBaselineArgs(argv: readonly string[]): SmokeBaselineArgs {
+  const args: SmokeBaselineArgs = { noBaseline: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]!;
+    const takeValue = (): string => {
+      i += 1;
+      const value = argv[i];
+      if (value === undefined) throw new Error(`${arg} requires a file argument`);
+      return value;
+    };
+    if (arg === "--baseline") args.baseline = takeValue();
+    else if (arg.startsWith("--baseline=")) args.baseline = arg.slice("--baseline=".length);
+    else if (arg === "--save-baseline") args.saveBaseline = takeValue();
+    else if (arg.startsWith("--save-baseline="))
+      args.saveBaseline = arg.slice("--save-baseline=".length);
+    else if (arg === "--no-baseline") args.noBaseline = true;
+  }
+  return args;
+}
+
+/** `git rev-parse HEAD` in the repo; undefined when git cannot answer. */
+function currentCommit(): string | undefined {
+  const git = spawnSync("git", ["rev-parse", "HEAD"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  return git.status === 0 ? git.stdout.trim() : undefined;
+}
+
+/** Snapshot from this run's recorded checks (for `--save-baseline`). */
+function snapshotFromRun(model: string, commit: string): SmokeBaselineSnapshot {
+  const failing = checks
+    .filter((c) => !c.ok)
+    .map((c) => smokeCheckKey(c.scenario, c.name))
+    .sort((a, b) => a.localeCompare(b));
+  return {
+    schemaVersion: SMOKE_BASELINE_SCHEMA_VERSION,
+    model,
+    main: commit,
+    count: failing.length,
+    failing,
+  };
+}
+
 function main(): void {
   console.log("smoke:opencode — OpenCode V2 plugin harness (W2 + W3)");
   if (!opencodeAvailable()) {
@@ -2341,6 +2559,21 @@ function main(): void {
     hermetic = undefined;
   }
 
+  const baselineArgs = parseSmokeBaselineArgs(process.argv.slice(2));
+  if (baselineArgs.saveBaseline !== undefined) saveBaselineSnapshot(baselineArgs.saveBaseline);
+  const baseline = resolveBaseline(
+    baselineArgs.noBaseline ? undefined : (baselineArgs.baseline ?? DEFAULT_BASELINE_PATH),
+    baselineArgs.baseline,
+  );
+  if (baseline === undefined) reportRaw();
+  else reportAgainstBaseline(baseline);
+  if (process.env.ARGON_SMOKE_KEEP !== "1") {
+    for (const f of fixtures) f.dispose();
+  }
+}
+
+/** Raw behavior, unchanged: any failed check exits 1. */
+function reportRaw(): void {
   if (failures.length > 0) {
     console.error(
       `\nsmoke:opencode FAILED — ${failures.length} check(s):\n${failures.map((f) => `- ${f}`).join("\n")}`,
@@ -2349,9 +2582,69 @@ function main(): void {
     process.exit(1);
   }
   console.log(`\nsmoke:opencode passed — ${fixtures.length} scenarios, 0 failures`);
-  if (process.env.ARGON_SMOKE_KEEP !== "1") {
-    for (const f of fixtures) f.dispose();
+}
+
+/**
+ * Load the snapshot to compare against. An explicit `--baseline` file must
+ * exist and parse (a typoed path must not read as green); the committed
+ * default is optional — absent means raw behavior.
+ */
+function resolveBaseline(
+  file: string | undefined,
+  explicit: string | undefined,
+): SmokeBaselineSnapshot | undefined {
+  if (file === undefined || !existsSync(file)) {
+    if (explicit !== undefined) {
+      console.error(`smoke:opencode FAILED — baseline not found: ${file}`);
+      process.exit(1);
+    }
+    return undefined;
   }
+  try {
+    return readSmokeBaselineSnapshot(file);
+  } catch (err) {
+    console.error(`smoke:opencode FAILED — ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+}
+
+/** `--save-baseline <file>`: write this run's failing checks as a snapshot. */
+function saveBaselineSnapshot(file: string): void {
+  const commit = currentCommit();
+  if (commit === undefined) {
+    console.error(
+      "smoke:opencode FAILED — --save-baseline needs git rev-parse HEAD to record the measured commit",
+    );
+    process.exit(1);
+  }
+  const snapshot = snapshotFromRun(MODEL, commit);
+  const abs = resolve(repoRoot, file);
+  writeFileSync(abs, serializeSmokeBaseline(snapshot), { encoding: "utf8" });
+  console.log(
+    `baseline written to ${abs} (${snapshot.count} failing check(s), model ${snapshot.model}, commit ${snapshot.main})`,
+  );
+}
+
+/**
+ * Baseline behavior: the per-check output is unchanged, then the failing keys
+ * are grouped against the snapshot. Exit 1 only on NEW breakage; the green
+ * summary always carries the standing count, so a red suite never reads green.
+ */
+function reportAgainstBaseline(baseline: SmokeBaselineSnapshot): void {
+  const failingNow = checks.filter((c) => !c.ok).map((c) => smokeCheckKey(c.scenario, c.name));
+  const comparison = compareSmokeBaseline({ model: MODEL, failing: failingNow }, baseline);
+  const report = formatSmokeBaselineReport(comparison);
+  if (report !== "") console.log(`\n${report}`);
+  if (comparison.newBreakage.length > 0) {
+    console.error(
+      `\nsmoke:opencode FAILED vs baseline — ${comparison.newBreakage.length} new, ${comparison.standing.length} standing baseline, ${comparison.fixed.length} fixed since baseline (${fixtures.length} scenarios)`,
+    );
+    console.error(`fixtures kept for inspection:\n${fixtures.map((f) => `- ${f.dir}`).join("\n")}`);
+    process.exit(smokeBaselineExitCode(comparison));
+  }
+  console.log(
+    `\nsmoke:opencode passed vs baseline — ${fixtures.length} scenarios, 0 new failures, ${comparison.standing.length} standing baseline check(s), ${comparison.fixed.length} fixed since baseline`,
+  );
 }
 
 /**
