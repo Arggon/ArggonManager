@@ -67,7 +67,7 @@ describe("assertUpdateRules", () => {
         "human",
       ),
     ).toThrow(
-      /cannot transition status todo -> done: claim the item first \(arggon start <id>\), then flip after merge — allowed from todo: in_progress, cancelled/,
+      /cannot transition status todo -> done: claim the item first \(arggon start x\), then flip after merge — allowed from todo: in_progress, cancelled/,
     );
   });
 
