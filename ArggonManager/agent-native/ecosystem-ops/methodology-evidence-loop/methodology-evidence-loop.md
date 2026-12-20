@@ -56,3 +56,7 @@ Wave 1, sub-wave 1a status, 2026-12-20.
 ### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: 1a fix rounds for s3 s5 s6 against their request-changes verdicts; close s4 (tick on branch, PR, merge, auto-done); then s1 and s2 exclusive; core journey; Gate A report
 - branch: main
 - open questions: is npm test green on main when run alone here (4 tui pty failures reported); opencode-go worker quota exhausted, workers now inherit or use the free flash tier
+
+### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: merge 1a: refresh each PR with update-branch while BEHIND (strict cli check), squash auto-merge, verify MERGED, let auto-done flip, then tick any item the bot skipped; then claim s1, run alone, then …
+- branch: main
+- open questions: opencode-go weekly quota exhausted; both smoke harnesses pin opencode-go/deepseek-v4.1-flash, so s1 needs OPENCODE_SMOKE_MODEL=opencode/deepseek-v4.1-flash-free and the baseline must record the model
