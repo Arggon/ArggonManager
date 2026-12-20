@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-file-smoke-opencode-red-on-main
 title: "`npm run smoke:opencode` fails with 47 failures on a clean `main` checkout — a red model-driven smoke on main should be tracked, not left as a comment"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: tooling-and-environment
 labels: [ci, smoke]
 created: "2026-10-03"
 updated: "2026-12-20"
-claimed_at: "2026-12-20T21:54:40.754Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-file-smoke-opencode-red-on-main
 ---
 <!--
