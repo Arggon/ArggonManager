@@ -8541,10 +8541,11 @@ function formatValidateHuman(result) {
 __arggonModules.set("lib/src/verdict.ts", (exports, require, module) => {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.COMMENT_HEADING = void 0;
 exports.parseVerdicts = parseVerdicts;
 exports.latestVerdict = latestVerdict;
 exports.classifyVerdicts = classifyVerdicts;
-const COMMENT_HEADING = /^###\s+(\d{4}-\d{2}-\d{2})\s+@/;
+exports.COMMENT_HEADING = /^###\s+(\d{4}-\d{2}-\d{2})\s+@/;
 const VERDICT_LINE = /^[ \t]*verdict:[ \t]*(approve|request-changes)(?=$|[ \t(])/i;
 const REVIEWED_LINE = /^[ \t]*reviewed:[ \t]*([0-9a-f]{7,40})(?=$|[ \t])/i;
 function parseVerdicts(body) {
@@ -8558,7 +8559,7 @@ function parseVerdicts(body) {
     for (const line of body.split("\n")) {
         if (/^###\s/.test(line)) {
             order++;
-            const heading = COMMENT_HEADING.exec(line);
+            const heading = exports.COMMENT_HEADING.exec(line);
             currentDate = heading ? heading[1] : null;
             seenVerdictInComment = false;
             seenReviewedInComment = false;
