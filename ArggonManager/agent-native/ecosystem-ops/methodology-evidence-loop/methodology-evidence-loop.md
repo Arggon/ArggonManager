@@ -73,3 +73,10 @@ Wave 1, sub-wave 1a closed, 2026-12-20.
 ### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: s1 running alone (baseline, at most 3 runs, model override); review, merge, flip; then claim s2 and run it alone; core journey on merged main; Gate A report
 - branch: main
 - open questions: pinned smoke model quota exhausted, run uses OPENCODE_SMOKE_MODEL override and the baseline records the model; 8 follow-ups filed
+
+### 2026-12-20 @arggon-delivery-lead
+Wave 1 closed, 2026-12-20. `s1` to `s6` are merged and read `done` on `main` at `1afb09445`.
+- `s1` PR #895 merged `bb59e4c3e`, bot flip #897. `s2` PR #896 merged `4ef31c785`, bot flip #898. Sub-wave 1a closed earlier in this record.
+- `s2`'s merge needed one local conflict resolution in its item file (`850fa5da6`): the lead's restore of a quoted acceptance copy on the branch and the lead's verdict comment on `main` touched adjacent lines. Resolved as `main`'s content plus the claim frontmatter and the five live ticks; the comment record stayed byte-identical to `main`.
+- `arggon validate` is green on `main` at every commit.
+- The Gate A core-journey run on a clean clone at `1afb09445` is in progress; its result goes into the Gate A report.
