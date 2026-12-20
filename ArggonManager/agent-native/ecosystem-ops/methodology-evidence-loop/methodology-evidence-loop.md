@@ -1,0 +1,30 @@
+---
+type: story
+status: todo
+id: methodology-evidence-loop
+title: "Methodology evidence loop: make the loop measurable, then prune only what a measurement shows dead"
+parent: ecosystem-ops
+labels: [methodology, evidence-loop]
+created: "2026-12-20"
+updated: "2026-12-20"
+---
+## Context
+
+The methodology loop has run long enough to measure itself, and three readings say its evidence loop is open. All numbers below were measured read-only on 2026-12-20.
+
+Review record. 231 verdicts on 192 items: 191 approve, 40 request-changes. 160 items passed first time, 29 took changes at least once, 8 took two rounds or more. One `reviewed:` binding line exists on a feature that shipped days earlier (PR #880).
+
+Friction channel (ADR 0024). The compliance spike of 2026-10-15/16 (`task-spike-friction-trigger-compliance`) returned NULL across 27 checkouts and 16 repos: no adopter-attributable record and no adopter repo carrying the trigger. Its handoff asked for a re-measurement after 14 days. 65 days later no friction log exists under the current user.
+
+Model-driven smoke. `npm run smoke:opencode` recorded 47 failures on a clean `main` on 2026-10-03. The five acceptance boxes of `task-file-smoke-opencode-red-on-main` are still unticked.
+
+This story runs the approved plan in three stage-gated waves. Wave 1 makes the evidence loop measurable: a smoke baseline a later run can diff against, a wave probe independent of the reviewer model, a goal contract the dispatched maker can read, a second friction-trigger compliance sweep, kernel refusals that name their remedy, and a rerunnable loop-health report. Wave 2 adds the maker self-verification contract with a pre-registered keep, extend or revert rule. Wave 3 prunes agent-directed text only where a paired measurement shows it dead. A wave starts only on the product-owner go-ahead at its gate. Product-owner decisions travel as `decide:` briefs and are never answered inside this story.
+
+Out of scope, filed as follow-up items when the work reveals them: a friction producer or trigger removal (decision d1), a write permission for the verifier (decision d2), comment-record compaction, dependency upgrades, CI permission changes and releases.
+
+## Acceptance
+
+- [ ] Wave 1 items s1 to s6 are `done` after their PR merges, or stopped with a named blocker on the item and a `decide:` brief where a product-owner decision is needed
+- [ ] Wave 2 (the maker self-verification contract) merges only after the Gate A go-ahead, with the pre-registered d3 rule and its baseline numbers recorded on this story before it merges
+- [ ] Wave 3 items are `done` after merge or recorded as not run with evidence, and only after the Gate B go-ahead
+- [ ] No human-only power was used and `arggon validate` is green on `main` at every gate
