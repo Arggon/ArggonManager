@@ -28,3 +28,8 @@ Reported problem: arggon doctor reports docs.missing as a bare count with no pat
 - [ ] ArggonManager/docs/json-output.md documents the additive field in the same PR
 
 ## Notes
+
+### 2026-12-20 @arggon-delivery-lead
+Context. Found by the first compliance sweep (`task-spike-friction-trigger-compliance`) as DOCTOR_MISSING_UNNAMED, left unfiled there, confirmed still present by the second sweep.
+- `cli/src/doctor.ts:1225` increments `missing` and continues without recording the destination path; no `missingDocs` array exists in the output.
+- Effect: a doctor report can say how many generated docs are missing but not which, so the reader cannot fix them from the report.
