@@ -30,3 +30,14 @@ Requested work: Second compliance sweep of the friction trigger: re-measure NEVE
 - [ ] If the verdict is NULL or NEVER-SEEN, a decide: brief for decision d1 is written on this item: retire the prose trigger from the generated agent files versus install a machine producer into the local friction log, with 2-3 options, consequences, a recommendation, the strongest argument against it, and a default with an absolute date
 
 ## Notes
+
+### 2026-12-20 @arggon-delivery-lead
+Work order (Wave 1, s4) and risk triage at claim.
+
+Goal: replicate the method of `task-spike-friction-trigger-compliance` and apply its pre-registered decision rule, read-only across the machine. The sweep is run by a read-only worker; the lead posts the numbers, the verdict and the sweep commands on this item.
+
+Method: per-file `triggerPresent` and `triggerVersion` across checkouts, friction logs under the current user and any `ARGGON_STATE_DIR` or `XDG_STATE_HOME` override, a `git log --all --grep` and `-S "arggon friction"` sweep per repo, a tracked-file grep in sibling repos, `arggon doctor --json` per checkout as the first sweep did. No `arggon friction` call inside the sweep except as the first sweep did, counted separately.
+
+Limits to state in the record: the first sweep ran under a different user home, so its per-user state paths and any file it read there may not be readable or may no longer exist.
+
+Risk triage: no risk trigger, T0. The item writes nothing to any repo and prints or stores no secrets.
