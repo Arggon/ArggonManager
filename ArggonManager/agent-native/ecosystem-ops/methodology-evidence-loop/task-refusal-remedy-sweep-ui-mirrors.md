@@ -1,0 +1,30 @@
+---
+type: task
+status: todo
+id: task-refusal-remedy-sweep-ui-mirrors
+title: "Refusal remedy sweep: the board and TUI claim mirrors recommend a bare arggon update --assignee claim, and the remaining enforcement points are not checked for a named remedy"
+parent: methodology-evidence-loop
+labels: [cli, dx]
+created: "2026-12-20"
+updated: "2026-12-20"
+---
+<!--
+  Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-refusal-remedy-sweep-ui-mirrors.md
+  Leaves live only under a story. id is the filename stem: task-refusal-remedy-sweep-ui-mirrors.
+  CLI `arggon create task refusal-remedy-sweep-ui-mirrors` adds the task- prefix (do not pass it twice).
+  parent MUST be the story id. Omit assignee when unassigned. Omit blocked_reason unless status is blocked.
+-->
+
+# Refusal remedy sweep: the board and TUI claim mirrors recommend a bare arggon update --assignee claim, and the remaining enforcement points are not checked for a named remedy
+
+## Context
+
+Requested work: Refusal remedy sweep: the board and TUI claim mirrors recommend a bare arggon update --assignee claim, and the remaining enforcement points are not checked for a named remedy.
+
+## Acceptance
+
+- [ ] cli/src/board.ts and cli/src/tui.ts name the canonical agent claim (arggon start <id> --worktree --assignee <role-id>) in their in_progress requires --assignee reasons, or state that the bare update claim is for single-checkout humans
+- [ ] Every throw site in lib/src and cli/src that refuses an agent action is listed on this item with yes or no for naming a remedy, and each one without gets a remedy or a recorded reason to stay bare
+- [ ] Board and TUI tests keep matching on the stable part of the kernel message, not on the remedy text
+
+## Notes
