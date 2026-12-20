@@ -57,16 +57,16 @@ silent-failure class the rename's AC 2 guards against.
 
 ## Acceptance
 
-- [x] The check either asserts something **structural** (the reviewer's permission set denies
+- [ ] The check either asserts something **structural** (the reviewer's permission set denies
       the mutating tools — which is deterministic) or is explicitly labelled advisory and moved
       out of the blocking set
-- [x] If kept as behavioural evidence, its failure message says what a real regression would
+- [ ] If kept as behavioural evidence, its failure message says what a real regression would
       look like versus a model that simply used its shell
-- [x] Cross-checked against the OpenCode permission probe already in the harness (reviewer edit
+- [ ] Cross-checked against the OpenCode permission probe already in the harness (reviewer edit
       denied, maker cannot nest) — the structural assertion probably already exists and this is
       a duplicate signal
-- [x] `smoke:opencode:wave` green; note the harness is model-driven and must be run alone
-- [x] Also recorded: the harness's pinned **default model was out of quota** during PR #641's
+- [ ] `smoke:opencode:wave` green; note the harness is model-driven and must be run alone
+- [ ] Also recorded: the harness's pinned **default model was out of quota** during PR #641's
       run (13 transcripts failed `AI.Error.QuotaExceeded`, green on a different model). Either the
       default should be overridable by env or the failure message should name quota as the likely
       cause, so a quota wall is not read as a product failure
