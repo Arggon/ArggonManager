@@ -339,9 +339,9 @@ suite, no second harness beside it), as `smoke/opencode-smoke.ts` states and
 The committed `smoke/opencode-smoke-baseline.json` is how a red run is read:
 the harness compares the checks failing now against that snapshot and reports
 three groups — **new breakage** (exits 1, this is what a maintainer must
-triage), **standing baseline** (the KNOWN-GOOD debt the snapshot already
-holds, reported with its count so a red suite never reads green) and **fixed
-since baseline**. `--baseline <file>` overrides the path and `--no-baseline`
+triage), **standing baseline** (the checks the snapshot already records as
+failing, reported with their count so a red suite never reads green) and
+**fixed since baseline**. `--baseline <file>` overrides the path and `--no-baseline`
 restores raw behavior. Refresh the snapshot only from an alone run on `main`
 (`--save-baseline <file>`), with the model and commit it was measured with
 recorded inside.
