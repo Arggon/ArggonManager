@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-wave-probe-file-check-model-dependent
 title: "`smoke:opencode:wave`'s \"probe file never created\" check is model-dependent — the standards reviewer is designed to have shell, so `edit: deny` is not a filesystem sandbox"
 assignee: arggon-delivery-lead
@@ -10,7 +10,6 @@ labels: [tests, smoke, tooling]
 priority: p2
 created: "2026-10-05"
 updated: "2026-12-20"
-claimed_at: "2026-12-20T22:28:39.982Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-wave-probe-file-check-model-dependent
 ---
 <!--
