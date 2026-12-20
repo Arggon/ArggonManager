@@ -28,3 +28,10 @@ Reported problem: cli/src/friction.test.ts writes real records into the real fri
 - [ ] The test file docstring matches the code, and a comment on this item records how many records earlier runs left behind and how a human clears them
 
 ## Notes
+
+### 2026-12-20 @arggon-delivery-lead
+Context. Found by the first compliance sweep (`task-spike-friction-trigger-compliance`), left unfiled there, and confirmed live by the second sweep (`task-friction-trigger-compliance-resweep`).
+- `cli/src/friction.test.ts:147` passes `{ ARGGON_STATE_DIR: "" }`, so that test path falls back to the platform state base and appends a real record to `~/.local/state/arggon/friction.jsonl` on every run.
+- Observed 2026-12-20: the file did not exist before this wave and held 6 records after six `npm test` runs, all `commandShape: validate`, `harness: unknown`, `narrative: no override`.
+- The test file docstring (around line 26) still says every run passes `ARGGON_STATE_DIR`.
+- Effect: any friction measurement on the maintainer's machine reads test noise as records. The 6 records are left in place as evidence; a human decides whether to clear them.
