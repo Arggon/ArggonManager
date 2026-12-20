@@ -28,3 +28,14 @@ Reported problem: Four PTY tests in cli/src/tui.test.ts pass in CI and fail on a
 - [ ] The tests set what they depend on instead of reading the ambient environment
 
 ## Notes
+
+### 2026-12-20 @arggon-delivery-lead
+Context. Found by the independent base run before sub-wave 1a's fix rounds.
+- Worktree at `bce7628aa` (a claim commit over `main` `420da5046`), nothing else running, load average 0.25 at start: `npm test` exit 1, 4 failed, 3791 passed, 6 skipped of 3801, 156 seconds.
+- Failing, all in `cli/src/tui.test.ts`: "pages with PgDn/End (CSI keys) and keeps the window valid across a resize"; "a PgDn split across chunks scrolls instead of clearing the filter"; "repaints a tracker change without a keypress and preserves the selection"; "a watcher that cannot open (null or throwing) degrades to keypress reads". Each expects rendered text such as the selected row marker that the screen does not contain.
+- The file fails the same 4 when run alone, and one of them fails in isolation.
+- CI is green on the same code: the `cli` check passed on PR #888 and PR #890, which change no TUI code. The items that introduced these tests (`bug-tui-selection-offscreen`, `task-tui-live-refresh`) are `done`.
+- Environment: Omarchy (Arch), Hyprland, node through mise, a headless agent session. `cli/src/headless-ci.test.ts` also fails in a fresh worktree until `npm run build` has run there; that one says so itself and is by design.
+- Evidence logs: `/tmp/opencode/arggon-evidence/base-test/` (not committed).
+- Effect on this wave: every maker's `npm test` exits 1 here; the failing-test names are compared with this list instead of trusting exit codes.
+- Recommended priority: p2.
