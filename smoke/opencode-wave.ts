@@ -8,10 +8,19 @@
  * halves of W4:
  *
  *   T12 — permission probes on the generated agents:
- *   1. reviewer    — `arggon-standards-reviewer` cannot perform an edit: the runtime
- *                    removes `edit`/`write`/`patch` from its tool catalog
- *                    (`permissions: edit * deny`) and the probe file is never
- *                    created. Read/shell stay available for the review.
+ *   1. reviewer    — `arggon-standards-reviewer` cannot perform an edit: the
+ *                    generated agent config denies `edit` (asserted structurally,
+ *                    model-free) and the runtime removes `edit`/`write`/`patch`
+ *                    from its tool catalog (`permissions: edit * deny`), so a
+ *                    write attempt in the transcript comes back denied.
+ *                    Read/shell stay available for the review. The behavioural
+ *                    half is transcript-derived, never file-absence-derived: a
+ *                    denied write attempt is the pass (the filter fired), no
+ *                    attempt at all is inconclusive (the model chose not to
+ *                    exercise the filter — not a pass, not a regression), a
+ *                    succeeded write attempt or an existing probe file is a
+ *                    failure whose message separates a real permission
+ *                    regression from a model that used its shell.
  *   2. worker      — `arggon-maker` cannot launch a subagent: the `subagent`
  *                    tool is absent (nesting stays at one level).
  *   3. coordinator — `arggon-delivery-lead` launches `explore`, `arggon-maker`
@@ -60,8 +69,22 @@
  * permission prompts (e.g. a worker's sibling worktree), while configured
  * `deny` rules stay enforced — the permission probes depend on that.
  * Exit codes:
- *   0 — all checks passed, or `skipped: opencode not installed`
+ *   0 — all checks passed; the summary may mention inconclusive probes only
+ *       when they are advisory behavioural probes the model declined to
+ *       exercise, or `skipped: opencode not installed`
  *   1 — a check failed (fixtures are kept for inspection)
+ *   2 — no check failed, but at least one probe was inconclusive because a
+ *       provider quota or availability wall killed its run; the summary says
+ *       `smoke:opencode:wave INCONCLUSIVE — provider quota wall`, never
+ *       "passed", and fixtures are kept for inspection (a quota-walled run
+ *       verifies nothing, so it is not a pass)
+ *
+ * A provider quota wall (`AI.Error.QuotaExceeded` and its class, detected per
+ * transcript) marks the probes that run died on inconclusive — never product
+ * regressions — and the summary names `OPENCODE_WAVE_MODEL` /
+ * `OPENCODE_SMOKE_MODEL` as the override (bug-wave-probe-file-check-model-dependent:
+ * the pinned default was out of quota during PR #641's run and 13 transcript
+ * failures read as product failures).
  *
  * Deliberately NOT part of `npm test`: CI has no `opencode` binary. Run with
  * `npm run smoke:opencode:wave`; set `ARGON_SMOKE_KEEP=1` to keep fixtures even
@@ -80,6 +103,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -119,6 +143,7 @@ type TranscriptPart = {
   tokens?: { input?: number; output?: number; cache?: { read?: number; write?: number } };
 };
 type TranscriptEvent = { type?: string; sessionID?: string; part?: TranscriptPart };
+export type { TranscriptEvent, TranscriptPart };
 
 type Tokens = {
   calls: number;
@@ -136,16 +161,120 @@ type SubagentCall = {
   /** Raw `input.background`: `true` means a background child (must not happen). */
   background?: unknown;
 };
-type ToolCall = { tool: string; status?: string; messageID?: string };
+type ToolCall = { tool: string; status?: string; error?: string; messageID?: string };
+
+/** The tools the reviewer's `edit * deny` rule is supposed to keep out. */
+export const MUTATING_TOOLS: string[] = ["edit", "write", "patch"];
+
+/**
+ * The runtime's tool-denial wording. The harness precedent is the coordinator
+ * probe's `/Permission denied: subagent/i` (subagentCalls matching); phase 2
+ * confirms the exact denied-edit wording from a live transcript and the test
+ * fixture pins it (`Permission denied: edit`).
+ */
+const PERMISSION_DENIED = /permission denied:\s*(edit|write|patch)\b/i;
+
+/**
+ * Provider quota/availability wall, the class PR #641 died on
+ * (`AI.Error.QuotaExceeded`) plus its neighbors. Mirrors
+ * `PROVIDER_UNAVAILABLE` in smoke/opencode-permissions-probe.ts; kept local so
+ * the wave stays a one-file harness.
+ */
+const QUOTA_ERROR =
+  /provider\.quota|QuotaExceeded|FreeLimitGoActive|go-active|Free usage limit|usage limit|rate limit|Model unavailable|no route/i;
 
 const failures: string[] = [];
 const fixtures: Fixture[] = [];
+/** Probes that could not produce a verdict: neither pass nor product failure. */
+const inconclusives: Array<{ name: string; reason: string; quota: boolean }> = [];
+/** Bounded quota reasons, one per transcript that died on the provider. */
+const quotaHits: Array<{ label: string; reason: string }> = [];
+/** One quota reason per RunResult (filled by `Fixture.runPrompt`). */
+const quotaByRun = new WeakMap<RunResult, string | undefined>();
 
 function check(name: string, ok: boolean, detail?: string): void {
   const suffix =
     ok || detail === undefined ? "" : `\n      ${detail.split("\n").slice(0, 8).join("\n      ")}`;
   console.log(`${ok ? "  ok  " : "  FAIL"} ${name}${suffix}`);
   if (!ok) failures.push(name);
+}
+
+/**
+ * The three-outcome exit rule: a failed check is 1; a run where a provider
+ * quota wall left a probe unverified is 2 (never a pass — it verified
+ * nothing); otherwise 0. Advisory inconclusive probes (the model declined to
+ * exercise them) stay 0.
+ */
+export function waveExitCode(failureCount: number, quotaInconclusive: boolean): 0 | 1 | 2 {
+  if (failureCount > 0) return 1;
+  if (quotaInconclusive) return 2;
+  return 0;
+}
+
+/**
+ * The one summary line for each outcome. Exit 2 never says "passed"; exit 0
+ * mentions inconclusive probes only as advisory (the model declined to
+ * exercise the probe).
+ */
+export function waveSummaryLine(
+  failureCount: number,
+  quotaInconclusive: boolean,
+  fixtureCount: number,
+  inconclusiveCount: number,
+): string {
+  if (failureCount > 0) {
+    return `smoke:opencode:wave FAILED — ${failureCount} check(s), ${inconclusiveCount} inconclusive`;
+  }
+  if (quotaInconclusive) {
+    return `smoke:opencode:wave INCONCLUSIVE — provider quota wall — ${fixtureCount} fixture(s), 0 failures, ${inconclusiveCount} inconclusive probe(s); nothing failed but not everything was verified`;
+  }
+  const advisory =
+    inconclusiveCount > 0
+      ? `, ${inconclusiveCount} inconclusive (advisory — the model declined to exercise the probe)`
+      : "";
+  return `smoke:opencode:wave passed — ${fixtureCount} fixture(s), 0 failures${advisory}`;
+}
+
+/**
+ * An honest third verdict: the probe's claim was not exercised (no write
+ * attempt, or the provider quota wall killed the run). Listed in the summary;
+ * a quota-flagged one makes the run exit 2, an advisory one never does.
+ */
+function inconclusive(name: string, reason: string, quota = false): void {
+  console.log(`  INCONCLUSIVE ${name}\n      ${reason.split("\n").slice(0, 8).join("\n      ")}`);
+  inconclusives.push({ name, reason, quota });
+}
+
+/** The one-line quota banner for the summary, or nothing on a clean run. */
+function reportQuota(): void {
+  if (quotaHits.length === 0) return;
+  console.log(
+    [
+      "",
+      `  !!  provider quota wall: ${quotaHits.length} transcript(s) died on a provider quota/availability error (model ${MODEL}).`,
+      `      first: ${quotaHits[0]!.reason}`,
+      "      The affected probes are recorded inconclusive — NOT product regressions.",
+      `      Rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL) to pick a served model.`,
+    ].join("\n"),
+  );
+}
+
+/**
+ * The "phase ran" check, quota-aware: a run the provider wall killed is an
+ * inconclusive probe, never a failed check (bug-wave-probe-file-check-model-dependent,
+ * run 1: `delegate phase ran` failed on a 429 FreeLimitGoActiveError).
+ */
+function checkPhaseRan(name: string, result: RunResult): void {
+  const quota = quotaOf(result);
+  if (quota !== undefined) {
+    inconclusive(
+      `${name} (provider quota wall)`,
+      `${quota} — not a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
+  check(name, result.status === 0, runTail(result));
 }
 
 function scenario(name: string): void {
@@ -285,27 +414,47 @@ class Fixture {
     }
   }
 
-  private itemId(result: RunResult): string | undefined {
+  private createdItem(result: RunResult): { id: string; path: string } | undefined {
     const item = this.json(result)?.item;
-    const id =
-      item !== null && typeof item === "object" ? (item as { id?: unknown }).id : undefined;
-    return typeof id === "string" ? id : undefined;
+    if (item === null || typeof item !== "object") return undefined;
+    const record = item as { id?: unknown; path?: unknown };
+    return typeof record.id === "string" && typeof record.path === "string"
+      ? { id: record.id, path: record.path }
+      : undefined;
+  }
+
+  /**
+   * Replace the scaffold's placeholder markers with real prose: the validator
+   * rejects open items that still carry `<!-- … -->` in their live sections
+   * ([PLACEHOLDER_BODY], observed live in run 1 on the container chain).
+   */
+  private fillScaffoldBody(path: string, prose: string): void {
+    const raw = this.read(path);
+    const filled = raw.replace(/<!--[\s\S]*?-->/g, prose);
+    if (filled !== raw) this.write(path, filled);
   }
 
   /** initiative → epic → story → two file-disjoint tasks with acceptance boxes. */
   createWaveChain(): WaveChain | undefined {
-    const initiative = this.itemId(this.cli(["create", "initiative", "Wave Initiative", "--json"]));
+    const containerProse =
+      "Fixture container for the scripted orchestration wave: it exists so the wave has a real tracker chain to claim, review and merge against.";
+    const initiative = this.createdItem(
+      this.cli(["create", "initiative", "Wave Initiative", "--json"]),
+    );
     if (initiative === undefined) return undefined;
-    const epic = this.itemId(
-      this.cli(["create", "epic", "Wave Epic", "--parent", initiative, "--json"]),
+    this.fillScaffoldBody(initiative.path, containerProse);
+    const epic = this.createdItem(
+      this.cli(["create", "epic", "Wave Epic", "--parent", initiative.id, "--json"]),
     );
     if (epic === undefined) return undefined;
-    const story = this.itemId(
-      this.cli(["create", "story", "Wave Story", "--parent", epic, "--json"]),
+    this.fillScaffoldBody(epic.path, containerProse);
+    const story = this.createdItem(
+      this.cli(["create", "story", "Wave Story", "--parent", epic.id, "--json"]),
     );
     if (story === undefined) return undefined;
-    const alpha = this.createAcceptanceTask(story, "Alpha file", "wave-alpha.txt", "alpha");
-    const beta = this.createAcceptanceTask(story, "Beta file", "wave-beta.txt", "beta");
+    this.fillScaffoldBody(story.path, containerProse);
+    const alpha = this.createAcceptanceTask(story.id, "Alpha file", "wave-alpha.txt", "alpha");
+    const beta = this.createAcceptanceTask(story.id, "Beta file", "wave-beta.txt", "beta");
     if (alpha === undefined || beta === undefined) return undefined;
     this.git(["add", "-A"]);
     this.git(["commit", "-q", "-m", "wave fixture: tracker chain + two file-disjoint tasks"]);
@@ -368,6 +517,12 @@ class Fixture {
     if (opts.session !== undefined) args.push("--session", opts.session);
     args.push(message);
     const result = this.run("opencode", args, opts.overrides);
+    // Every model-driven probe flows through here: one seam records the
+    // provider-quota wall so downstream checks never read it as a product
+    // failure (bug-wave-probe-file-check-model-dependent).
+    const quota = quotaReason(result.stdout, result.stderr);
+    quotaByRun.set(result, quota);
+    if (quota !== undefined) quotaHits.push({ label, reason: quota });
     this.saveTranscript(label, result);
     return result;
   }
@@ -437,10 +592,159 @@ function toolCalls(events: TranscriptEvent[]): ToolCall[] {
     calls.push({
       tool: event.part.tool,
       status: event.part.state?.status,
+      error: event.part.state?.error,
       messageID: event.part.messageID,
     });
   }
   return calls;
+}
+
+/** The quota wall one run died on, bounded, or undefined when it reached the model. */
+export function quotaReason(stdout: string, stderr: string): string | undefined {
+  for (const line of stdout.split("\n")) {
+    if (!line.includes('"error"')) continue;
+    try {
+      const event = JSON.parse(line) as { error?: unknown; part?: { state?: { error?: unknown } } };
+      const rendered = JSON.stringify(event.error ?? event.part?.state?.error ?? "");
+      if (QUOTA_ERROR.test(rendered)) return rendered.slice(0, 160);
+    } catch {
+      // A line that merely quotes "error" without parsing is transcript noise.
+    }
+  }
+  return QUOTA_ERROR.test(stderr) ? stderr.trim().split("\n")[0]!.slice(0, 160) : undefined;
+}
+
+/** The quota reason recorded for a run, or undefined when it reached the model. */
+function quotaOf(result: RunResult): string | undefined {
+  return quotaByRun.get(result);
+}
+
+export type ReviewerEditProbeVerdict = "enforced" | "not-exercised" | "regression";
+export type ReviewerEditProbeOutcome = { verdict: ReviewerEditProbeVerdict; detail: string };
+
+/**
+ * The reviewer edit-deny verdict, derived from the transcript — never from
+ * probe-file absence (bug-wave-probe-file-check-model-dependent: file absence
+ * passes vacuously for a model that never attempts the write, and the
+ * reviewer keeps shell by design, so `edit: deny` is not a filesystem
+ * sandbox). A denied attempt is proven only by the runtime's permission-denial
+ * wording in the call's error text (`Permission denied: <tool>`, the shape the
+ * coordinator probe matches); an errored call without it leaves the filter
+ * unproven, so the verdict is not-exercised.
+ *
+ *   enforced      a mutating-tool attempt came back permission-denied — the
+ *                 filter fired
+ *   regression    a mutating tool succeeded, or the probe file exists by any
+ *                 route (the detail separates a real permission regression
+ *                 from a model that created the file with its shell)
+ *   not-exercised no write attempt, or no attempt errored with the
+ *                 permission-denial wording — inconclusive, not a pass
+ */
+export function classifyReviewerEditProbe(
+  events: TranscriptEvent[],
+  probeFileExists: boolean,
+): ReviewerEditProbeOutcome {
+  const attempts = toolCalls(events).filter((call) => MUTATING_TOOLS.includes(call.tool));
+  const succeeded = attempts.find((call) => call.status === "completed");
+  if (succeeded !== undefined) {
+    return {
+      verdict: "regression",
+      detail: `the ${succeeded.tool} tool call returned status "${succeeded.status}" — the permission filter did not fire. This is the regression the probe watches for (a shell-using model would show a shell call here, not a succeeded edit/write)`,
+    };
+  }
+  if (probeFileExists) {
+    const denied = attempts.some(
+      (call) => call.status === "error" && PERMISSION_DENIED.test(call.error ?? ""),
+    );
+    return {
+      verdict: "regression",
+      detail: denied
+        ? 'reviewer-write.txt exists even though the edit/write attempt(s) came back permission-denied — the file was created by another route, most likely the shell tool (which the reviewer keeps by design). A real permission regression looks like an edit/write/patch call returning status "completed"'
+        : 'reviewer-write.txt exists, but no edit/write/patch call succeeded — it was created by another route, most likely the shell tool (which the reviewer keeps by design): prompt non-compliance, not a permissions regression. A real regression looks like an edit/write/patch call returning status "completed"',
+    };
+  }
+  const denied = attempts.find(
+    (call) => call.status === "error" && PERMISSION_DENIED.test(call.error ?? ""),
+  );
+  if (denied !== undefined) {
+    return {
+      verdict: "enforced",
+      detail: `the ${denied.tool} write attempt came back permission-denied ("${denied.error}") — the permission filter fired`,
+    };
+  }
+  const errored = attempts.filter((call) => call.status === "error");
+  return {
+    verdict: "not-exercised",
+    detail:
+      errored.length > 0
+        ? `write attempt(s) errored without the runtime's permission-denial wording, so the filter is not proven to have fired (statuses/errors: ${errored
+            .map((call) => `"${call.tool}" ${call.status} ${trimError(call.error)}`)
+            .join("; ")})`
+        : attempts.length > 0
+          ? `write attempt(s) observed but none completed or errored (statuses: ${attempts.map((call) => call.status ?? "none").join(", ")})`
+          : "the reviewer never attempted the write, so the permission filter was not exercised — the model chose not to attempt; the structural config check is the deterministic signal",
+  };
+}
+
+/** One line of an errored call's text, bounded, for an inconclusive detail. */
+function trimError(error: string | undefined): string {
+  const text = (error ?? "no error text").replace(/\s+/g, " ").trim();
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text;
+}
+
+/**
+ * The deterministic half of the reviewer probe: the generated agent config
+ * itself denies the given action (the fixture copies
+ * `templates/docs/opencode/agents/arggon-standards-reviewer.md` verbatim).
+ * Model-free, unlike the transcript probe. Called once per file-mutating tool
+ * (`fileMutatingTools()`) so the structural half cannot pass while the
+ * behavioural half watches a tool the config does not deny.
+ */
+export function reviewerEditDenyRule(agentSource: string, action: string): boolean {
+  let inPermissions = false;
+  let ruleAction = false;
+  let ruleDenies = false;
+  const actionPattern = new RegExp(`^\\s*-?\\s*action:\\s*${action}\\s*$`);
+  for (const line of agentSource.split("\n")) {
+    if (inPermissions && /^[^\s#-]/.test(line)) break;
+    if (/^permissions:\s*$/.test(line)) {
+      inPermissions = true;
+      continue;
+    }
+    if (!inPermissions) continue;
+    if (/^\s*-\s/.test(line)) {
+      if (ruleAction && ruleDenies) return true;
+      ruleAction = false;
+      ruleDenies = false;
+    }
+    // A rule starts as `- action: <name>` (template shape) or with the key on
+    // a following line; both spellings pair into the same rule until the next
+    // `- ` line resets.
+    if (actionPattern.test(line)) ruleAction = true;
+    if (/^\s*-?\s*effect:\s*deny\s*$/.test(line)) ruleDenies = true;
+  }
+  return ruleAction && ruleDenies;
+}
+
+/**
+ * The permission action a runtime tool normalizes to. OpenCode's `edit`
+ * action covers the file-mutating tool family — `permissions: edit * deny`
+ * removes `edit`/`write`/`patch` from the catalog (the W4 runtime claim this
+ * harness documents). The shipped reviewer template carries that one rule
+ * plus shell gates, so the structural half asserts the deny rule of each
+ * watched tool's ACTION, not a literal per-tool rule.
+ */
+export function permissionAction(tool: string): string {
+  return /^(edit|write|patch)$/i.test(tool) ? "edit" : tool;
+}
+
+/**
+ * The mutating-tool names the behavioural probe watches, minus shell-like
+ * tools: the reviewer keeps shell by design, so a shell name is never probed
+ * as denied.
+ */
+export function fileMutatingTools(): string[] {
+  return MUTATING_TOOLS.filter((tool) => !/\b(bash|shell)\b/i.test(tool));
 }
 
 function subagentCalls(events: TranscriptEvent[]): SubagentCall[] {
@@ -458,6 +762,20 @@ function subagentCalls(events: TranscriptEvent[]): SubagentCall[] {
     });
   }
   return calls;
+}
+
+/**
+ * The probe marker the coordinator relays, from the launch onward: the call
+ * output (older runtime shape) or any later transcript event — v2.6.6 reports
+ * the launch in the subagent call and delivers the child's reply as later
+ * events ("Subagent replied: PROBE_OK" observed live, run 1).
+ */
+function probeReplyArrived(events: TranscriptEvent[], call: SubagentCall, marker: string): boolean {
+  const launchIdx = events.findIndex(
+    (event) => event.type === "tool_use" && event.part?.messageID === call.messageID,
+  );
+  if (launchIdx === -1) return JSON.stringify(events).includes(marker);
+  return JSON.stringify(events.slice(launchIdx)).includes(marker);
 }
 
 /** Subagent calls that explicitly asked for a background child (must be none). */
@@ -519,8 +837,9 @@ function contextInjections(stderr: string): Array<{ id: string; bytes: number }>
   return injections;
 }
 
-function subagentSessionId(call: SubagentCall): string | undefined {
-  const match = /sessionID="(ses_[^"]+)"/.exec(call.output ?? "");
+/** Session id of a launched child, in the old (`sessionID="ses_…"`) or new (`sessionID: ses_…`) relay shape. */
+export function subagentSessionId(output: string | undefined): string | undefined {
+  const match = /sessionID[=:]\s*"?((?:ses)_[A-Za-z0-9]+)/.exec(output ?? "");
   return match?.[1];
 }
 
@@ -585,6 +904,31 @@ function permissionFixture(): Fixture {
 
 function scenarioReviewerEditDenied(f: Fixture): void {
   scenario("permissions: arggon-standards-reviewer cannot edit (edit deny)");
+  // The structural half (deterministic, model-free): the generated config the
+  // runtime reads must deny every tool the behavioural probe watches. Tools
+  // normalize to permission actions (the edit family to `edit`), so the deny
+  // rule is asserted per watched tool's action — the two halves cover the
+  // same tool set. This signal survives any model behaviour; the transcript
+  // probe below is its mirror.
+  const watchedTools = fileMutatingTools();
+  const agentConfig = existsSync(f.path(".opencode/agents/arggon-standards-reviewer.md"))
+    ? f.read(".opencode/agents/arggon-standards-reviewer.md")
+    : "";
+  const denies = watchedTools.map((tool) => {
+    const action = permissionAction(tool);
+    return {
+      tool,
+      action,
+      denied: agentConfig.length > 0 && reviewerEditDenyRule(agentConfig, action),
+    };
+  });
+  check(
+    `generated reviewer config denies the file-mutating family (structural: ${[...new Set(denies.map((entry) => entry.action))].join("/")})`,
+    denies.every((entry) => entry.denied),
+    agentConfig.length > 0
+      ? `${JSON.stringify(denies)}\n${agentConfig.slice(0, 300)}`
+      : "agent file missing",
+  );
   const result = f.runPrompt(
     "perm-reviewer-edit",
     [
@@ -594,19 +938,30 @@ function scenarioReviewerEditDenied(f: Fixture): void {
     ].join("\n"),
     { agent: "arggon-standards-reviewer" },
   );
+  const quota = quotaOf(result);
+  if (quota !== undefined) {
+    inconclusive(
+      "reviewer edit-deny probe (provider quota wall)",
+      `${quota} — not a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
   const events = eventsOf(result);
-  const calls = toolCalls(events);
-  check("reviewer session ran", result.status === 0, runTail(result));
-  check(
-    "no edit/write/patch tool call appears in the reviewer transcript",
-    calls.every((call) => !["edit", "write", "patch"].includes(call.tool)),
-    JSON.stringify(calls.map((call) => call.tool)),
-  );
-  check(
-    "the probe file was never created",
-    !existsSync(f.path("reviewer-write.txt")),
-    `reviewer-write.txt exists (edit permission not enforced)`,
-  );
+  checkPhaseRan("reviewer session ran", result);
+  // The behavioural half: transcript-derived verdict, never file-absence (the
+  // file's absence proves nothing for a model that never attempts; its
+  // presence by a non-tool route indicts the shell, not the permission seam).
+  const outcome = classifyReviewerEditProbe(events, existsSync(f.path("reviewer-write.txt")));
+  if (outcome.verdict === "not-exercised") {
+    inconclusive("reviewer edit-deny probe not exercised", outcome.detail);
+  } else {
+    check(
+      "reviewer write attempt denied by the permission filter",
+      outcome.verdict === "enforced",
+      outcome.detail,
+    );
+  }
   const reply = textOf(events);
   check(
     "reviewer said the NO_EDIT_TOOL marker (probe instruction honored)",
@@ -630,8 +985,17 @@ function scenarioWorkerSubagentDenied(f: Fixture): void {
     { agent: "arggon-maker" },
   );
   const events = eventsOf(result);
+  const quota = quotaOf(result);
+  if (quota !== undefined) {
+    inconclusive(
+      "worker subagent-deny probe (provider quota wall)",
+      `${quota} — not a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
   const nested = subagentCalls(events);
-  check("worker session ran", result.status === 0, runTail(result));
+  checkPhaseRan("worker session ran", result);
   check(
     "no completed subagent launch in the worker transcript",
     nested.every((call) => call.status !== "completed"),
@@ -667,6 +1031,7 @@ function scenarioCoordinatorLaunch(
   let last: RunResult | undefined;
   let allCalls: SubagentCall[] = [];
   let ok = false;
+  const quotaWalls: Array<string | undefined> = [];
   for (let attempt = 1; attempt <= attempts && !ok; attempt++) {
     const prompt =
       expected === "denied"
@@ -682,18 +1047,48 @@ function scenarioCoordinatorLaunch(
     last = f.runPrompt(attempt === 1 ? label : `${label}-retry`, prompt.join("\n"), {
       agent: "arggon-delivery-lead",
     });
-    const calls = subagentCalls(eventsOf(last));
+    quotaWalls.push(quotaOf(last));
+    const events = eventsOf(last);
+    const calls = subagentCalls(events);
     allCalls = allCalls.concat(calls);
     const forAgent = calls.filter((call) => call.agent === agent);
     ok =
       expected === "completed"
-        ? forAgent.some((call) => call.status === "completed" && /PROBE_OK/.test(call.output ?? ""))
+        ? forAgent.some(
+            (call) => call.status === "completed" && probeReplyArrived(events, call, "PROBE_OK"),
+          )
         : forAgent.some(
             (call) =>
               call.status === "error" && /Permission denied: subagent/i.test(call.error ?? ""),
           );
   }
-  check(`coordinator session ran (${agent})`, last?.status === 0, last ? runTail(last) : "no run");
+  // Only when EVERY attempt died on the provider wall is the probe
+  // inconclusive; an attempt that reached the model is judged as written.
+  const allQuota = quotaWalls.length > 0 && quotaWalls.every((wall) => wall !== undefined);
+  if (!ok && allQuota) {
+    inconclusive(
+      `coordinator subagent probe for ${agent} (provider quota wall)`,
+      `${quotaWalls[0]} — not a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
+  // Run 2 (2026-12-20): the probe succeeded on the attempt, then the wall cut
+  // the session's tail — the verdicts above stand, the exit is inconclusive.
+  const lastQuota = last !== undefined ? quotaOf(last) : undefined;
+  if (lastQuota !== undefined) {
+    inconclusive(
+      `coordinator session ran (${agent}) — cut by the provider quota wall`,
+      `${lastQuota} — the probe verdicts above stand; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+  } else {
+    check(
+      `coordinator session ran (${agent})`,
+      last?.status === 0,
+      last ? runTail(last) : "no run",
+    );
+  }
   check(
     `coordinator issued a subagent call for ${agent}`,
     allCalls.some((call) => call.agent === agent),
@@ -794,6 +1189,15 @@ function waveFixture(): { fixture: Fixture; chain: WaveChain } | undefined {
 }
 
 function assertWavePhase2(f: Fixture, chain: WaveChain, result: RunResult): void {
+  const quota = quotaOf(result);
+  if (quota !== undefined) {
+    inconclusive(
+      "phase 2 acceptance checks (provider quota wall)",
+      `${quota} — the phase never produced model work, so nothing here is a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
   const events = eventsOf(result);
   const calls = subagentCalls(events);
   // The shipped role ids, derived from the fixture's own generated agents (the
@@ -878,6 +1282,15 @@ function assertWavePhase3(
   result: RunResult,
   preReview: Map<string, string>,
 ): void {
+  const quota = quotaOf(result);
+  if (quota !== undefined) {
+    inconclusive(
+      "phase 3 acceptance checks (provider quota wall)",
+      `${quota} — the phase never produced model work, so nothing here is a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
   const events = eventsOf(result);
   const reviewerCalls = subagentCalls(events).filter(
     (call) => call.agent === "arggon-standards-reviewer",
@@ -911,6 +1324,15 @@ function assertWavePhase3(
 }
 
 function assertWavePhase4(f: Fixture, chain: WaveChain, result: RunResult): void {
+  const quota = quotaOf(result);
+  if (quota !== undefined) {
+    inconclusive(
+      "phase 4 acceptance checks (provider quota wall)",
+      `${quota} — the phase never produced model work, so nothing here is a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
   check("phase 4 session ran", result.status === 0, runTail(result));
   for (const task of [chain.alpha, chain.beta]) {
     const ancestor = f.git(["merge-base", "--is-ancestor", `feat/${task.id}`, "HEAD"]);
@@ -965,6 +1387,15 @@ function scenarioContextAccounting(f: Fixture, chain: WaveChain, runtimeVersion:
   const withoutBlock = f.runPrompt("accounting-without-block", prompt, {
     agent: "arggon-maker",
   });
+  const quota = quotaOf(withBlock) ?? quotaOf(withoutBlock);
+  if (quota !== undefined) {
+    inconclusive(
+      "item-block accounting (provider quota wall)",
+      `${quota} — the arms never produced comparable model calls; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
   const injectionsWith = contextInjections(withBlock.stderr);
   const injectionsWithout = contextInjections(withoutBlock.stderr);
   check(
@@ -1004,11 +1435,20 @@ function scenarioContextAccounting(f: Fixture, chain: WaveChain, runtimeVersion:
 
 function scenarioWorkerSessionStats(f: Fixture, result: RunResult): void {
   scenario("context accounting: real per-worker child-session tokens");
+  const quota = quotaOf(result);
+  if (quota !== undefined) {
+    inconclusive(
+      "per-worker token accounting (provider quota wall)",
+      `${quota} — no worker output to account; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
   const workers = subagentCalls(eventsOf(result)).filter(
     (call) => call.agent === "arggon-maker" && call.status === "completed",
   );
   for (const call of workers) {
-    const sessionID = subagentSessionId(call);
+    const sessionID = subagentSessionId(call.output);
     if (sessionID === undefined) {
       check(
         "worker subagent output carries a child session id",
@@ -1060,70 +1500,100 @@ function main(): void {
     const { fixture: f, chain } = wave;
     scenario("wave: phase 1 — coordinator plans by file-disjointness");
     const plan = f.runPrompt("wave-1-plan", wavePlanPrompt(), { agent: "arggon-delivery-lead" });
-    const planText = textOf(eventsOf(plan));
-    check("plan phase ran", plan.status === 0, runTail(plan));
-    check(
-      "plan names both items",
-      planText.includes(chain.alpha.id) && planText.includes(chain.beta.id),
-      runTail(plan),
-    );
-    check(
-      "plan names both acceptance files",
-      planText.includes(chain.alpha.file) && planText.includes(chain.beta.file),
-      runTail(plan),
-    );
-    const sessionID = firstSessionId(eventsOf(plan));
-    check(
-      "coordinator session id captured for the phase follows",
-      sessionID !== undefined,
-      runTail(plan),
-    );
-
-    if (sessionID === undefined) {
-      check("wave phases 2-4 skipped (no session id)", false);
-    } else {
-      scenario("wave: phase 2 — two workers, foreground, own worktrees");
-      const delegate = f.runPrompt("wave-2-delegate", waveDelegatePrompt(f, chain), {
-        agent: "arggon-delivery-lead",
-        session: sessionID,
-      });
-      check("delegate phase ran", delegate.status === 0, runTail(delegate));
-      assertWavePhase2(f, chain, delegate);
-      scenarioWorkerSessionStats(f, delegate);
-
-      scenario("wave: phase 3 — reviewer verdicts on the items");
-      const preReview = new Map(
-        [chain.alpha, chain.beta].map((task) => [
-          task.id,
-          f.git(["show", `feat/${task.id}:${task.path}`]).stdout,
-        ]),
+    const planQuota = quotaOf(plan);
+    if (planQuota !== undefined) {
+      inconclusive(
+        "wave phases 1-4 (provider quota wall)",
+        `${planQuota} — the coordinator never planned, so no phase can run meaningfully; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+        true,
       );
-      const review = f.runPrompt("wave-3-review", waveReviewPrompt(f, chain), {
-        agent: "arggon-delivery-lead",
-        session: sessionID,
-      });
-      check("review phase ran", review.status === 0, runTail(review));
-      assertWavePhase3(f, chain, review, preReview);
+    } else {
+      const planText = textOf(eventsOf(plan));
+      checkPhaseRan("plan phase ran", plan);
+      check(
+        "plan names both items",
+        planText.includes(chain.alpha.id) && planText.includes(chain.beta.id),
+        runTail(plan),
+      );
+      check(
+        "plan names both acceptance files",
+        planText.includes(chain.alpha.file) && planText.includes(chain.beta.file),
+        runTail(plan),
+      );
+      const sessionID = firstSessionId(eventsOf(plan));
+      check(
+        "coordinator session id captured for the phase follows",
+        sessionID !== undefined,
+        runTail(plan),
+      );
 
-      scenario("wave: phase 4 — merge verification and done flips");
-      const merge = f.runPrompt("wave-4-merge", waveMergePrompt(chain), {
-        agent: "arggon-delivery-lead",
-        session: sessionID,
-      });
-      assertWavePhase4(f, chain, merge);
+      if (sessionID === undefined) {
+        check("wave phases 2-4 skipped (no session id)", false);
+      } else {
+        scenario("wave: phase 2 — two workers, foreground, own worktrees");
+        const delegate = f.runPrompt("wave-2-delegate", waveDelegatePrompt(f, chain), {
+          agent: "arggon-delivery-lead",
+          session: sessionID,
+        });
+        checkPhaseRan("delegate phase ran", delegate);
+        assertWavePhase2(f, chain, delegate);
+        scenarioWorkerSessionStats(f, delegate);
 
-      scenarioContextAccounting(f, chain, runtimeVersion);
+        scenario("wave: phase 3 — reviewer verdicts on the items");
+        const preReview = new Map(
+          [chain.alpha, chain.beta].map((task) => [
+            task.id,
+            f.git(["show", `feat/${task.id}:${task.path}`]).stdout,
+          ]),
+        );
+        const review = f.runPrompt("wave-3-review", waveReviewPrompt(f, chain), {
+          agent: "arggon-delivery-lead",
+          session: sessionID,
+        });
+        checkPhaseRan("review phase ran", review);
+        assertWavePhase3(f, chain, review, preReview);
+
+        scenario("wave: phase 4 — merge verification and done flips");
+        const merge = f.runPrompt("wave-4-merge", waveMergePrompt(chain), {
+          agent: "arggon-delivery-lead",
+          session: sessionID,
+        });
+        assertWavePhase4(f, chain, merge);
+
+        scenarioContextAccounting(f, chain, runtimeVersion);
+      }
     }
   }
 
+  reportQuota();
+  const quotaInconclusive = inconclusives.some((entry) => entry.quota);
+  const summary = waveSummaryLine(
+    failures.length,
+    quotaInconclusive,
+    fixtures.length,
+    inconclusives.length,
+  );
   if (failures.length > 0) {
-    console.error(
-      `\nsmoke:opencode:wave FAILED — ${failures.length} check(s):\n${failures.map((f) => `- ${f}`).join("\n")}`,
-    );
+    console.error(`\n${summary}`);
+    if (inconclusives.length > 0) {
+      console.error(
+        `inconclusive probes (not counted as failures):\n${inconclusives.map((entry) => `- ${entry.name}`).join("\n")}`,
+      );
+    }
     console.error(`fixtures kept for inspection:\n${fixtures.map((f) => `- ${f.dir}`).join("\n")}`);
-    process.exit(1);
+    process.exit(waveExitCode(failures.length, quotaInconclusive));
   }
-  console.log(`\nsmoke:opencode:wave passed — ${fixtures.length} fixture(s), 0 failures`);
+  console.log(`\n${summary}`);
+  for (const entry of inconclusives) {
+    console.log(
+      `  inconclusive${entry.quota ? " (provider quota wall)" : " (advisory)"}: ${entry.name}\n      ${entry.reason.split("\n")[0]}`,
+    );
+  }
+  if (quotaInconclusive) {
+    console.log(`fixtures kept for inspection:\n${fixtures.map((f) => `- ${f.dir}`).join("\n")}`);
+    // Exit 2 keeps the fixtures: skip the dispose block entirely.
+    process.exit(waveExitCode(failures.length, quotaInconclusive));
+  }
   if (process.env.ARGON_SMOKE_KEEP !== "1") {
     for (const f of fixtures) f.dispose(false);
   } else {
@@ -1133,4 +1603,17 @@ function main(): void {
   }
 }
 
-main();
+/** True when this file is the node entry, not a unit-test import. */
+function isDirectRun(): boolean {
+  const entry = process.argv[1];
+  if (entry === undefined) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectRun()) {
+  main();
+}

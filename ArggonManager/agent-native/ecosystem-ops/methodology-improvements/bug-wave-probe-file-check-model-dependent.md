@@ -1,13 +1,17 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-wave-probe-file-check-model-dependent
 title: "`smoke:opencode:wave`'s \"probe file never created\" check is model-dependent — the standards reviewer is designed to have shell, so `edit: deny` is not a filesystem sandbox"
+assignee: arggon-delivery-lead
+branch: fix/bug-wave-probe-file-check-model-dependent
 parent: methodology-improvements
 labels: [tests, smoke, tooling]
 priority: p2
 created: "2026-10-05"
-updated: "2026-10-05"
+updated: "2026-12-20"
+claimed_at: "2026-12-20T22:28:39.982Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-wave-probe-file-check-model-dependent
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-improvements/bug-wave-probe-file-check-model-dependent.md
@@ -28,11 +32,11 @@ Also recorded: the harness's pinned **default model was out of quota** during PR
 
 ## Acceptance
 
-- [ ] The check either asserts something **structural** (the reviewer's permission set denies the mutating tools — which is deterministic) or is explicitly labelled advisory and moved out of the blocking set
-- [ ] If kept as behavioural evidence, its failure message says what a real regression would look like versus a model that simply used its shell
-- [ ] Cross-checked against the OpenCode permission probe already in the harness (reviewer edit denied, maker cannot nest) — the structural assertion probably already exists and this is a duplicate signal
-- [ ] `smoke:opencode:wave` green; note the harness is model-driven and must be run alone
-- [ ] Also recorded: the harness's pinned **default model was out of quota** during PR #641's run (13 transcripts failed `AI.Error.QuotaExceeded`, green on a different model). Either the default should be overridable by env or the failure message should name quota as the likely cause, so a quota wall is not read as a product failure
+- [x] The check either asserts something **structural** (the reviewer's permission set denies the mutating tools — which is deterministic) or is explicitly labelled advisory and moved out of the blocking set
+- [x] If kept as behavioural evidence, its failure message says what a real regression would look like versus a model that simply used its shell
+- [x] Cross-checked against the OpenCode permission probe already in the harness (reviewer edit denied, maker cannot nest) — the structural assertion probably already exists and this is a duplicate signal
+- [x] `smoke:opencode:wave` green; note the harness is model-driven and must be run alone
+- [x] Also recorded: the harness's pinned **default model was out of quota** during PR #641's run (13 transcripts failed `AI.Error.QuotaExceeded`, green on a different model). Either the default should be overridable by env or the failure message should name quota as the likely cause, so a quota wall is not read as a product failure
 
 ## Notes
 
