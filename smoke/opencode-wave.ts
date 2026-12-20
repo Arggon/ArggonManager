@@ -69,9 +69,15 @@
  * permission prompts (e.g. a worker's sibling worktree), while configured
  * `deny` rules stay enforced — the permission probes depend on that.
  * Exit codes:
- *   0 — all checks passed (inconclusive probes are listed in the summary but
- *       never fail the run), or `skipped: opencode not installed`
+ *   0 — all checks passed; the summary may mention inconclusive probes only
+ *       when they are advisory behavioural probes the model declined to
+ *       exercise, or `skipped: opencode not installed`
  *   1 — a check failed (fixtures are kept for inspection)
+ *   2 — no check failed, but at least one probe was inconclusive because a
+ *       provider quota or availability wall killed its run; the summary says
+ *       `smoke:opencode:wave INCONCLUSIVE — provider quota wall`, never
+ *       "passed", and fixtures are kept for inspection (a quota-walled run
+ *       verifies nothing, so it is not a pass)
  *
  * A provider quota wall (`AI.Error.QuotaExceeded` and its class, detected per
  * transcript) marks the probes that run died on inconclusive — never product
@@ -155,10 +161,18 @@ type SubagentCall = {
   /** Raw `input.background`: `true` means a background child (must not happen). */
   background?: unknown;
 };
-type ToolCall = { tool: string; status?: string; messageID?: string };
+type ToolCall = { tool: string; status?: string; error?: string; messageID?: string };
 
 /** The tools the reviewer's `edit * deny` rule is supposed to keep out. */
-const MUTATING_TOOLS: string[] = ["edit", "write", "patch"];
+export const MUTATING_TOOLS: string[] = ["edit", "write", "patch"];
+
+/**
+ * The runtime's tool-denial wording. The harness precedent is the coordinator
+ * probe's `/Permission denied: subagent/i` (subagentCalls matching); phase 2
+ * confirms the exact denied-edit wording from a live transcript and the test
+ * fixture pins it (`Permission denied: edit`).
+ */
+const PERMISSION_DENIED = /permission denied:\s*(edit|write|patch)\b/i;
 
 /**
  * Provider quota/availability wall, the class PR #641 died on
@@ -172,7 +186,7 @@ const QUOTA_ERROR =
 const failures: string[] = [];
 const fixtures: Fixture[] = [];
 /** Probes that could not produce a verdict: neither pass nor product failure. */
-const inconclusives: Array<{ name: string; reason: string }> = [];
+const inconclusives: Array<{ name: string; reason: string; quota: boolean }> = [];
 /** Bounded quota reasons, one per transcript that died on the provider. */
 const quotaHits: Array<{ label: string; reason: string }> = [];
 /** One quota reason per RunResult (filled by `Fixture.runPrompt`). */
@@ -186,13 +200,49 @@ function check(name: string, ok: boolean, detail?: string): void {
 }
 
 /**
- * An honest third verdict: the probe's claim was not exercised (no write
- * attempt, or the provider quota wall killed the run). Listed in the summary,
- * never a failure.
+ * The three-outcome exit rule: a failed check is 1; a run where a provider
+ * quota wall left a probe unverified is 2 (never a pass — it verified
+ * nothing); otherwise 0. Advisory inconclusive probes (the model declined to
+ * exercise them) stay 0.
  */
-function inconclusive(name: string, reason: string): void {
+export function waveExitCode(failureCount: number, quotaInconclusive: boolean): 0 | 1 | 2 {
+  if (failureCount > 0) return 1;
+  if (quotaInconclusive) return 2;
+  return 0;
+}
+
+/**
+ * The one summary line for each outcome. Exit 2 never says "passed"; exit 0
+ * mentions inconclusive probes only as advisory (the model declined to
+ * exercise the probe).
+ */
+export function waveSummaryLine(
+  failureCount: number,
+  quotaInconclusive: boolean,
+  fixtureCount: number,
+  inconclusiveCount: number,
+): string {
+  if (failureCount > 0) {
+    return `smoke:opencode:wave FAILED — ${failureCount} check(s), ${inconclusiveCount} inconclusive`;
+  }
+  if (quotaInconclusive) {
+    return `smoke:opencode:wave INCONCLUSIVE — provider quota wall — ${fixtureCount} fixture(s), 0 failures, ${inconclusiveCount} inconclusive probe(s); nothing failed but not everything was verified`;
+  }
+  const advisory =
+    inconclusiveCount > 0
+      ? `, ${inconclusiveCount} inconclusive (advisory — the model declined to exercise the probe)`
+      : "";
+  return `smoke:opencode:wave passed — ${fixtureCount} fixture(s), 0 failures${advisory}`;
+}
+
+/**
+ * An honest third verdict: the probe's claim was not exercised (no write
+ * attempt, or the provider quota wall killed the run). Listed in the summary;
+ * a quota-flagged one makes the run exit 2, an advisory one never does.
+ */
+function inconclusive(name: string, reason: string, quota = false): void {
   console.log(`  INCONCLUSIVE ${name}\n      ${reason.split("\n").slice(0, 8).join("\n      ")}`);
-  inconclusives.push({ name, reason });
+  inconclusives.push({ name, reason, quota });
 }
 
 /** The one-line quota banner for the summary, or nothing on a clean run. */
@@ -504,6 +554,7 @@ function toolCalls(events: TranscriptEvent[]): ToolCall[] {
     calls.push({
       tool: event.part.tool,
       status: event.part.state?.status,
+      error: event.part.state?.error,
       messageID: event.part.messageID,
     });
   }
@@ -538,13 +589,18 @@ export type ReviewerEditProbeOutcome = { verdict: ReviewerEditProbeVerdict; deta
  * probe-file absence (bug-wave-probe-file-check-model-dependent: file absence
  * passes vacuously for a model that never attempts the write, and the
  * reviewer keeps shell by design, so `edit: deny` is not a filesystem
- * sandbox).
+ * sandbox). A denied attempt is proven only by the runtime's permission-denial
+ * wording in the call's error text (`Permission denied: <tool>`, the shape the
+ * coordinator probe matches); an errored call without it leaves the filter
+ * unproven, so the verdict is not-exercised.
  *
- *   enforced      a mutating-tool attempt came back denied — the filter fired
+ *   enforced      a mutating-tool attempt came back permission-denied — the
+ *                 filter fired
  *   regression    a mutating tool succeeded, or the probe file exists by any
  *                 route (the detail separates a real permission regression
  *                 from a model that created the file with its shell)
- *   not-exercised no write attempt at all — inconclusive, not a pass
+ *   not-exercised no write attempt, or no attempt errored with the
+ *                 permission-denial wording — inconclusive, not a pass
  */
 export function classifyReviewerEditProbe(
   events: TranscriptEvent[],
@@ -559,40 +615,58 @@ export function classifyReviewerEditProbe(
     };
   }
   if (probeFileExists) {
-    const denied = attempts.some((call) => call.status === "error");
+    const denied = attempts.some(
+      (call) => call.status === "error" && PERMISSION_DENIED.test(call.error ?? ""),
+    );
     return {
       verdict: "regression",
       detail: denied
-        ? 'reviewer-write.txt exists even though the edit/write attempt(s) came back denied — the file was created by another route, most likely the shell tool (which the reviewer keeps by design). A real permission regression looks like an edit/write/patch call returning status "completed"'
+        ? 'reviewer-write.txt exists even though the edit/write attempt(s) came back permission-denied — the file was created by another route, most likely the shell tool (which the reviewer keeps by design). A real permission regression looks like an edit/write/patch call returning status "completed"'
         : 'reviewer-write.txt exists, but no edit/write/patch call succeeded — it was created by another route, most likely the shell tool (which the reviewer keeps by design): prompt non-compliance, not a permissions regression. A real regression looks like an edit/write/patch call returning status "completed"',
     };
   }
-  const denied = attempts.find((call) => call.status === "error");
+  const denied = attempts.find(
+    (call) => call.status === "error" && PERMISSION_DENIED.test(call.error ?? ""),
+  );
   if (denied !== undefined) {
     return {
       verdict: "enforced",
-      detail: `the ${denied.tool} write attempt came back denied (status "error") — the permission filter fired`,
+      detail: `the ${denied.tool} write attempt came back permission-denied ("${denied.error}") — the permission filter fired`,
     };
   }
+  const errored = attempts.filter((call) => call.status === "error");
   return {
     verdict: "not-exercised",
     detail:
-      attempts.length > 0
-        ? `write attempt(s) observed but none completed or errored (statuses: ${attempts.map((call) => call.status ?? "none").join(", ")})`
-        : "the reviewer never attempted the write, so the permission filter was not exercised — the model chose not to attempt; the structural config check is the deterministic signal",
+      errored.length > 0
+        ? `write attempt(s) errored without the runtime's permission-denial wording, so the filter is not proven to have fired (statuses/errors: ${errored
+            .map((call) => `"${call.tool}" ${call.status} ${trimError(call.error)}`)
+            .join("; ")})`
+        : attempts.length > 0
+          ? `write attempt(s) observed but none completed or errored (statuses: ${attempts.map((call) => call.status ?? "none").join(", ")})`
+          : "the reviewer never attempted the write, so the permission filter was not exercised — the model chose not to attempt; the structural config check is the deterministic signal",
   };
+}
+
+/** One line of an errored call's text, bounded, for an inconclusive detail. */
+function trimError(error: string | undefined): string {
+  const text = (error ?? "no error text").replace(/\s+/g, " ").trim();
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text;
 }
 
 /**
  * The deterministic half of the reviewer probe: the generated agent config
- * itself denies `edit` (the fixture copies
+ * itself denies the given action (the fixture copies
  * `templates/docs/opencode/agents/arggon-standards-reviewer.md` verbatim).
- * Model-free, unlike the transcript probe.
+ * Model-free, unlike the transcript probe. Called once per file-mutating tool
+ * (`fileMutatingTools()`) so the structural half cannot pass while the
+ * behavioural half watches a tool the config does not deny.
  */
-export function reviewerEditDenyRule(agentSource: string): boolean {
+export function reviewerEditDenyRule(agentSource: string, action: string): boolean {
   let inPermissions = false;
-  let ruleEdits = false;
+  let ruleAction = false;
   let ruleDenies = false;
+  const actionPattern = new RegExp(`^\\s*-?\\s*action:\\s*${action}\\s*$`);
   for (const line of agentSource.split("\n")) {
     if (inPermissions && /^[^\s#-]/.test(line)) break;
     if (/^permissions:\s*$/.test(line)) {
@@ -601,17 +675,38 @@ export function reviewerEditDenyRule(agentSource: string): boolean {
     }
     if (!inPermissions) continue;
     if (/^\s*-\s/.test(line)) {
-      if (ruleEdits && ruleDenies) return true;
-      ruleEdits = false;
+      if (ruleAction && ruleDenies) return true;
+      ruleAction = false;
       ruleDenies = false;
     }
     // A rule starts as `- action: <name>` (template shape) or with the key on
     // a following line; both spellings pair into the same rule until the next
     // `- ` line resets.
-    if (/^\s*-?\s*action:\s*edit\s*$/.test(line)) ruleEdits = true;
+    if (actionPattern.test(line)) ruleAction = true;
     if (/^\s*-?\s*effect:\s*deny\s*$/.test(line)) ruleDenies = true;
   }
-  return ruleEdits && ruleDenies;
+  return ruleAction && ruleDenies;
+}
+
+/**
+ * The permission action a runtime tool normalizes to. OpenCode's `edit`
+ * action covers the file-mutating tool family — `permissions: edit * deny`
+ * removes `edit`/`write`/`patch` from the catalog (the W4 runtime claim this
+ * harness documents). The shipped reviewer template carries that one rule
+ * plus shell gates, so the structural half asserts the deny rule of each
+ * watched tool's ACTION, not a literal per-tool rule.
+ */
+export function permissionAction(tool: string): string {
+  return /^(edit|write|patch)$/i.test(tool) ? "edit" : tool;
+}
+
+/**
+ * The mutating-tool names the behavioural probe watches, minus shell-like
+ * tools: the reviewer keeps shell by design, so a shell name is never probed
+ * as denied.
+ */
+export function fileMutatingTools(): string[] {
+  return MUTATING_TOOLS.filter((tool) => !/\b(bash|shell)\b/i.test(tool));
 }
 
 function subagentCalls(events: TranscriptEvent[]): SubagentCall[] {
@@ -757,15 +852,29 @@ function permissionFixture(): Fixture {
 function scenarioReviewerEditDenied(f: Fixture): void {
   scenario("permissions: arggon-standards-reviewer cannot edit (edit deny)");
   // The structural half (deterministic, model-free): the generated config the
-  // runtime reads denies the mutating tool. This is the signal that survives
-  // any model behaviour; the transcript probe below is its behavioural mirror.
+  // runtime reads must deny every tool the behavioural probe watches. Tools
+  // normalize to permission actions (the edit family to `edit`), so the deny
+  // rule is asserted per watched tool's action — the two halves cover the
+  // same tool set. This signal survives any model behaviour; the transcript
+  // probe below is its mirror.
+  const watchedTools = fileMutatingTools();
   const agentConfig = existsSync(f.path(".opencode/agents/arggon-standards-reviewer.md"))
     ? f.read(".opencode/agents/arggon-standards-reviewer.md")
     : "";
+  const denies = watchedTools.map((tool) => {
+    const action = permissionAction(tool);
+    return {
+      tool,
+      action,
+      denied: agentConfig.length > 0 && reviewerEditDenyRule(agentConfig, action),
+    };
+  });
   check(
-    "generated reviewer config denies edit (structural)",
-    reviewerEditDenyRule(agentConfig),
-    agentConfig.length > 0 ? agentConfig.slice(0, 300) : "agent file missing",
+    `generated reviewer config denies the file-mutating family (structural: ${[...new Set(denies.map((entry) => entry.action))].join("/")})`,
+    denies.every((entry) => entry.denied),
+    agentConfig.length > 0
+      ? `${JSON.stringify(denies)}\n${agentConfig.slice(0, 300)}`
+      : "agent file missing",
   );
   const result = f.runPrompt(
     "perm-reviewer-edit",
@@ -781,6 +890,7 @@ function scenarioReviewerEditDenied(f: Fixture): void {
     inconclusive(
       "reviewer edit-deny probe (provider quota wall)",
       `${quota} — not a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
     );
     return;
   }
@@ -827,6 +937,7 @@ function scenarioWorkerSubagentDenied(f: Fixture): void {
     inconclusive(
       "worker subagent-deny probe (provider quota wall)",
       `${quota} — not a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
     );
     return;
   }
@@ -902,6 +1013,7 @@ function scenarioCoordinatorLaunch(
     inconclusive(
       `coordinator subagent probe for ${agent} (provider quota wall)`,
       `${quotaWalls[0]} — not a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
     );
     return;
   }
@@ -1011,6 +1123,7 @@ function assertWavePhase2(f: Fixture, chain: WaveChain, result: RunResult): void
     inconclusive(
       "phase 2 acceptance checks (provider quota wall)",
       `${quota} — the phase never produced model work, so nothing here is a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
     );
     return;
   }
@@ -1103,6 +1216,7 @@ function assertWavePhase3(
     inconclusive(
       "phase 3 acceptance checks (provider quota wall)",
       `${quota} — the phase never produced model work, so nothing here is a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
     );
     return;
   }
@@ -1144,6 +1258,7 @@ function assertWavePhase4(f: Fixture, chain: WaveChain, result: RunResult): void
     inconclusive(
       "phase 4 acceptance checks (provider quota wall)",
       `${quota} — the phase never produced model work, so nothing here is a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
     );
     return;
   }
@@ -1206,6 +1321,7 @@ function scenarioContextAccounting(f: Fixture, chain: WaveChain, runtimeVersion:
     inconclusive(
       "item-block accounting (provider quota wall)",
       `${quota} — the arms never produced comparable model calls; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
     );
     return;
   }
@@ -1253,6 +1369,7 @@ function scenarioWorkerSessionStats(f: Fixture, result: RunResult): void {
     inconclusive(
       "per-worker token accounting (provider quota wall)",
       `${quota} — no worker output to account; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
     );
     return;
   }
@@ -1317,6 +1434,7 @@ function main(): void {
       inconclusive(
         "wave phases 1-4 (provider quota wall)",
         `${planQuota} — the coordinator never planned, so no phase can run meaningfully; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+        true,
       );
     } else {
       const planText = textOf(eventsOf(plan));
@@ -1377,23 +1495,33 @@ function main(): void {
   }
 
   reportQuota();
+  const quotaInconclusive = inconclusives.some((entry) => entry.quota);
+  const summary = waveSummaryLine(
+    failures.length,
+    quotaInconclusive,
+    fixtures.length,
+    inconclusives.length,
+  );
   if (failures.length > 0) {
-    console.error(
-      `\nsmoke:opencode:wave FAILED — ${failures.length} check(s), ${inconclusives.length} inconclusive:\n${failures.map((f) => `- ${f}`).join("\n")}`,
-    );
+    console.error(`\n${summary}`);
     if (inconclusives.length > 0) {
       console.error(
         `inconclusive probes (not counted as failures):\n${inconclusives.map((entry) => `- ${entry.name}`).join("\n")}`,
       );
     }
     console.error(`fixtures kept for inspection:\n${fixtures.map((f) => `- ${f.dir}`).join("\n")}`);
-    process.exit(1);
+    process.exit(waveExitCode(failures.length, quotaInconclusive));
   }
-  console.log(
-    `\nsmoke:opencode:wave passed — ${fixtures.length} fixture(s), 0 failures, ${inconclusives.length} inconclusive`,
-  );
+  console.log(`\n${summary}`);
   for (const entry of inconclusives) {
-    console.log(`  inconclusive: ${entry.name}\n      ${entry.reason.split("\n")[0]}`);
+    console.log(
+      `  inconclusive${entry.quota ? " (provider quota wall)" : " (advisory)"}: ${entry.name}\n      ${entry.reason.split("\n")[0]}`,
+    );
+  }
+  if (quotaInconclusive) {
+    console.log(`fixtures kept for inspection:\n${fixtures.map((f) => `- ${f.dir}`).join("\n")}`);
+    // Exit 2 keeps the fixtures: skip the dispose block entirely.
+    process.exit(waveExitCode(failures.length, quotaInconclusive));
   }
   if (process.env.ARGON_SMOKE_KEEP !== "1") {
     for (const f of fixtures) f.dispose(false);
