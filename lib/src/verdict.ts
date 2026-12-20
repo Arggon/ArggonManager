@@ -44,7 +44,7 @@ export type VerdictComment = {
  * Handoff headings (`### handoff <date> ...`) do not match — verdicts are
  * plain comments, so their lines never count as verdicts.
  */
-const COMMENT_HEADING = /^###\s+(\d{4}-\d{2}-\d{2})\s+@/;
+export const COMMENT_HEADING = /^###\s+(\d{4}-\d{2}-\d{2})\s+@/;
 
 /**
  * A verdict header line: `verdict: approve` / `verdict: request-changes`,
