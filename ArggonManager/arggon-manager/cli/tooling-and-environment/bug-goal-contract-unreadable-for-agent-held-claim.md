@@ -8,7 +8,6 @@ labels: [goal-mode, native-seam, orchestration]
 created: "2026-10-11"
 updated: "2026-10-11"
 ---
-
 <!--
   Placement (v0): ArggonManager/arggon-manager/cli/tooling-and-environment/bug-goal-contract-unreadable-for-agent-held-claim.md
   Leaves live only under a story. id is the filename stem: bug-goal-contract-unreadable-for-agent-held-claim.
@@ -48,3 +47,14 @@ directly — which works, but loses the goal-mode framing and leaves the behavio
 - [ ] `npm test` green, `npm run build` ok, `arggon validate` ok
 
 ## Notes
+
+### 2026-12-20 @arggon-delivery-lead
+Work order (Wave 1, s3) and risk triage at claim.
+
+Goal: `arggon goal <id>` returns the rendered goal contract to any session for a claimed item. A read is not a write. The single-writer protections keep refusing writes from a non-owner, and the boundary text keeps forbidding work outside the handed-off worktree.
+
+Steps: reproduce the refusal first and record command, output and exit code; implement in `cli/src/goal-mode.ts` with unit tests for read-by-non-owner and for each unchanged write refusal; update every doc line that states the old refusal in the same PR.
+
+Gates in the worktree: `npm test`, `npm run lint`, `npm run lint:structure`, `npm run test:structure`, `npm run build`, `npm run check:plugin`; `arggon validate` before every commit.
+
+Risk triage: no risk trigger, T0. The claim stamp is a single-writer coordination guard over bytes the same identity can already read with `git show`; identities are self-declared through `--assignee`, so no authenticated boundary is widened. Re-triage to `risk-security` if the code shows the refusal guards a trust boundary.
