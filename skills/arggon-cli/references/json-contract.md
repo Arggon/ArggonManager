@@ -80,10 +80,11 @@ hasGoal, gateUnchecked, checklist, worktree, template, identity,
 contract } }`. `goal.gateUnchecked` is the DONE GATE's own verdict
   (`acceptanceUnchecked(acceptanceBody(item)).length > 0`) — one kernel grammar
   answers both, so the goal never claims work the gate does not see, nor the
-  reverse. `error.code` is `GOAL_IDENTITY_UNKNOWN` / `GOAL_ITEM_CLOSED` /
-  `GOAL_UNCLAIMED` / `GOAL_FOREIGN_CLAIM` / `GOAL_WORKTREE_MISMATCH` /
-  `GOAL_WORKTREE_MISSING` / `GOAL_TEMPLATE_UNAVAILABLE` / `GOAL_FAILED` with exit
-  1. There is no override flag — read the refusal.
+  reverse. `error.code` is `GOAL_ITEM_CLOSED` / `GOAL_UNCLAIMED` /
+  `GOAL_WORKTREE_MISMATCH` / `GOAL_WORKTREE_MISSING` /
+  `GOAL_TEMPLATE_UNAVAILABLE` / `GOAL_FAILED` with exit 1. There is no override
+  flag — read the refusal. `goal.identity` is the item's claim holder (its
+  `assignee`), never the reader's identity.
 
 ## Verification
 
