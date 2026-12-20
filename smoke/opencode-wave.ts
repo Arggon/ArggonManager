@@ -181,7 +181,7 @@ const PERMISSION_DENIED = /permission denied:\s*(edit|write|patch)\b/i;
  * the wave stays a one-file harness.
  */
 const QUOTA_ERROR =
-  /provider\.quota|QuotaExceeded|usage limit|rate limit|Model unavailable|no route/i;
+  /provider\.quota|QuotaExceeded|FreeLimitGoActive|go-active|Free usage limit|usage limit|rate limit|Model unavailable|no route/i;
 
 const failures: string[] = [];
 const fixtures: Fixture[] = [];
@@ -257,6 +257,24 @@ function reportQuota(): void {
       `      Rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL) to pick a served model.`,
     ].join("\n"),
   );
+}
+
+/**
+ * The "phase ran" check, quota-aware: a run the provider wall killed is an
+ * inconclusive probe, never a failed check (bug-wave-probe-file-check-model-dependent,
+ * run 1: `delegate phase ran` failed on a 429 FreeLimitGoActiveError).
+ */
+function checkPhaseRan(name: string, result: RunResult): void {
+  const quota = quotaOf(result);
+  if (quota !== undefined) {
+    inconclusive(
+      `${name} (provider quota wall)`,
+      `${quota} — not a product regression; rerun with OPENCODE_WAVE_MODEL=<model> (or OPENCODE_SMOKE_MODEL)`,
+      true,
+    );
+    return;
+  }
+  check(name, result.status === 0, runTail(result));
 }
 
 function scenario(name: string): void {
@@ -396,27 +414,47 @@ class Fixture {
     }
   }
 
-  private itemId(result: RunResult): string | undefined {
+  private createdItem(result: RunResult): { id: string; path: string } | undefined {
     const item = this.json(result)?.item;
-    const id =
-      item !== null && typeof item === "object" ? (item as { id?: unknown }).id : undefined;
-    return typeof id === "string" ? id : undefined;
+    if (item === null || typeof item !== "object") return undefined;
+    const record = item as { id?: unknown; path?: unknown };
+    return typeof record.id === "string" && typeof record.path === "string"
+      ? { id: record.id, path: record.path }
+      : undefined;
+  }
+
+  /**
+   * Replace the scaffold's placeholder markers with real prose: the validator
+   * rejects open items that still carry `<!-- … -->` in their live sections
+   * ([PLACEHOLDER_BODY], observed live in run 1 on the container chain).
+   */
+  private fillScaffoldBody(path: string, prose: string): void {
+    const raw = this.read(path);
+    const filled = raw.replace(/<!--[\s\S]*?-->/g, prose);
+    if (filled !== raw) this.write(path, filled);
   }
 
   /** initiative → epic → story → two file-disjoint tasks with acceptance boxes. */
   createWaveChain(): WaveChain | undefined {
-    const initiative = this.itemId(this.cli(["create", "initiative", "Wave Initiative", "--json"]));
+    const containerProse =
+      "Fixture container for the scripted orchestration wave: it exists so the wave has a real tracker chain to claim, review and merge against.";
+    const initiative = this.createdItem(
+      this.cli(["create", "initiative", "Wave Initiative", "--json"]),
+    );
     if (initiative === undefined) return undefined;
-    const epic = this.itemId(
-      this.cli(["create", "epic", "Wave Epic", "--parent", initiative, "--json"]),
+    this.fillScaffoldBody(initiative.path, containerProse);
+    const epic = this.createdItem(
+      this.cli(["create", "epic", "Wave Epic", "--parent", initiative.id, "--json"]),
     );
     if (epic === undefined) return undefined;
-    const story = this.itemId(
-      this.cli(["create", "story", "Wave Story", "--parent", epic, "--json"]),
+    this.fillScaffoldBody(epic.path, containerProse);
+    const story = this.createdItem(
+      this.cli(["create", "story", "Wave Story", "--parent", epic.id, "--json"]),
     );
     if (story === undefined) return undefined;
-    const alpha = this.createAcceptanceTask(story, "Alpha file", "wave-alpha.txt", "alpha");
-    const beta = this.createAcceptanceTask(story, "Beta file", "wave-beta.txt", "beta");
+    this.fillScaffoldBody(story.path, containerProse);
+    const alpha = this.createAcceptanceTask(story.id, "Alpha file", "wave-alpha.txt", "alpha");
+    const beta = this.createAcceptanceTask(story.id, "Beta file", "wave-beta.txt", "beta");
     if (alpha === undefined || beta === undefined) return undefined;
     this.git(["add", "-A"]);
     this.git(["commit", "-q", "-m", "wave fixture: tracker chain + two file-disjoint tasks"]);
@@ -726,6 +764,20 @@ function subagentCalls(events: TranscriptEvent[]): SubagentCall[] {
   return calls;
 }
 
+/**
+ * The probe marker the coordinator relays, from the launch onward: the call
+ * output (older runtime shape) or any later transcript event — v2.6.6 reports
+ * the launch in the subagent call and delivers the child's reply as later
+ * events ("Subagent replied: PROBE_OK" observed live, run 1).
+ */
+function probeReplyArrived(events: TranscriptEvent[], call: SubagentCall, marker: string): boolean {
+  const launchIdx = events.findIndex(
+    (event) => event.type === "tool_use" && event.part?.messageID === call.messageID,
+  );
+  if (launchIdx === -1) return JSON.stringify(events).includes(marker);
+  return JSON.stringify(events.slice(launchIdx)).includes(marker);
+}
+
 /** Subagent calls that explicitly asked for a background child (must be none). */
 function backgroundCalls(calls: SubagentCall[]): SubagentCall[] {
   return calls.filter((call) => call.background === true);
@@ -785,8 +837,9 @@ function contextInjections(stderr: string): Array<{ id: string; bytes: number }>
   return injections;
 }
 
-function subagentSessionId(call: SubagentCall): string | undefined {
-  const match = /sessionID="(ses_[^"]+)"/.exec(call.output ?? "");
+/** Session id of a launched child, in the old (`sessionID="ses_…"`) or new (`sessionID: ses_…`) relay shape. */
+export function subagentSessionId(output: string | undefined): string | undefined {
+  const match = /sessionID[=:]\s*"?((?:ses)_[A-Za-z0-9]+)/.exec(output ?? "");
   return match?.[1];
 }
 
@@ -895,7 +948,7 @@ function scenarioReviewerEditDenied(f: Fixture): void {
     return;
   }
   const events = eventsOf(result);
-  check("reviewer session ran", result.status === 0, runTail(result));
+  checkPhaseRan("reviewer session ran", result);
   // The behavioural half: transcript-derived verdict, never file-absence (the
   // file's absence proves nothing for a model that never attempts; its
   // presence by a non-tool route indicts the shell, not the permission seam).
@@ -942,7 +995,7 @@ function scenarioWorkerSubagentDenied(f: Fixture): void {
     return;
   }
   const nested = subagentCalls(events);
-  check("worker session ran", result.status === 0, runTail(result));
+  checkPhaseRan("worker session ran", result);
   check(
     "no completed subagent launch in the worker transcript",
     nested.every((call) => call.status !== "completed"),
@@ -995,12 +1048,15 @@ function scenarioCoordinatorLaunch(
       agent: "arggon-delivery-lead",
     });
     quotaWalls.push(quotaOf(last));
-    const calls = subagentCalls(eventsOf(last));
+    const events = eventsOf(last);
+    const calls = subagentCalls(events);
     allCalls = allCalls.concat(calls);
     const forAgent = calls.filter((call) => call.agent === agent);
     ok =
       expected === "completed"
-        ? forAgent.some((call) => call.status === "completed" && /PROBE_OK/.test(call.output ?? ""))
+        ? forAgent.some(
+            (call) => call.status === "completed" && probeReplyArrived(events, call, "PROBE_OK"),
+          )
         : forAgent.some(
             (call) =>
               call.status === "error" && /Permission denied: subagent/i.test(call.error ?? ""),
@@ -1377,7 +1433,7 @@ function scenarioWorkerSessionStats(f: Fixture, result: RunResult): void {
     (call) => call.agent === "arggon-maker" && call.status === "completed",
   );
   for (const call of workers) {
-    const sessionID = subagentSessionId(call);
+    const sessionID = subagentSessionId(call.output);
     if (sessionID === undefined) {
       check(
         "worker subagent output carries a child session id",
@@ -1438,7 +1494,7 @@ function main(): void {
       );
     } else {
       const planText = textOf(eventsOf(plan));
-      check("plan phase ran", plan.status === 0, runTail(plan));
+      checkPhaseRan("plan phase ran", plan);
       check(
         "plan names both items",
         planText.includes(chain.alpha.id) && planText.includes(chain.beta.id),
@@ -1464,7 +1520,7 @@ function main(): void {
           agent: "arggon-delivery-lead",
           session: sessionID,
         });
-        check("delegate phase ran", delegate.status === 0, runTail(delegate));
+        checkPhaseRan("delegate phase ran", delegate);
         assertWavePhase2(f, chain, delegate);
         scenarioWorkerSessionStats(f, delegate);
 
@@ -1479,7 +1535,7 @@ function main(): void {
           agent: "arggon-delivery-lead",
           session: sessionID,
         });
-        check("review phase ran", review.status === 0, runTail(review));
+        checkPhaseRan("review phase ran", review);
         assertWavePhase3(f, chain, review, preReview);
 
         scenario("wave: phase 4 — merge verification and done flips");

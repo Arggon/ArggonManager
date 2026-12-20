@@ -9,6 +9,7 @@ import {
   permissionAction,
   quotaReason,
   reviewerEditDenyRule,
+  subagentSessionId,
   type TranscriptEvent,
   waveExitCode,
   waveSummaryLine,
@@ -124,6 +125,28 @@ describe("opencode-wave: quotaReason", () => {
 
   it("an unparseable line that quotes error is not a quota event", () => {
     expect(quotaReason('{"type":"error"', "")).toBeUndefined();
+  });
+
+  it("the FreeLimitGoActive wall observed live (run 1, 2026-12-20) is the quota reason", () => {
+    const stdout =
+      '{"type":"error","sessionID":"ses_d6a5c5157ffewuNkEt2jbEpwJq","error":{"type":"provider.go-active","message":"OpenCode Go is active. Switch to an OpenCode Go model to keep going.","status":429,"response":{"body":"{\\"type\\":\\"error\\",\\"error\\":{\\"type\\":\\"FreeLimitGoActiveError\\"}}"}}}';
+    const reason = quotaReason(stdout, "");
+    expect(reason).toContain("go-active");
+  });
+});
+
+describe("opencode-wave: subagentSessionId", () => {
+  it("reads the old quoted relay shape and the v2.6.6 prose shape", () => {
+    expect(
+      subagentSessionId(
+        'The subagent is working in the background (sessionID: ses_d6a5cc7cbffeFG5jg1Ektw40nq). You will receive a <background-result kind="subagent"> message.',
+      ),
+    ).toBe("ses_d6a5cc7cbffeFG5jg1Ektw40nq");
+    expect(subagentSessionId('launched sessionID="ses_abc123def" foreground')).toBe(
+      "ses_abc123def",
+    );
+    expect(subagentSessionId("no session id here")).toBeUndefined();
+    expect(subagentSessionId(undefined)).toBeUndefined();
   });
 });
 
