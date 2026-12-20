@@ -30,3 +30,14 @@ Requested work: Kernel refusals name the remedy: the todo to done transition ref
 - [ ] npm run check:plugin is green on the PR head
 
 ## Notes
+
+### 2026-12-20 @arggon-delivery-lead
+Work order (Wave 1, s5) and risk triage at claim.
+
+Goal: the `todo -> done` transition refusal (`lib/src/rules.ts`) and the `in_progress requires --assignee` refusal (`lib/src/status.ts`) each name what to do next in one line. Envelope shape, `error.code` and exit codes stay unchanged.
+
+Scope: those two messages, the tests and docs that quote them, and any in-repo consumer that matches on the text. No sweep of the other enforcement points; other refusals without a remedy are reported, not fixed.
+
+Gates in the worktree: `npm test`, `npm run lint`, `npm run lint:structure`, `npm run test:structure`, `npm run build`, `npm run check:plugin`; `arggon validate` before every commit.
+
+Triage decision: message text is not part of the public contract for these two refusals, so no risk label and T0. `ArggonManager/docs/json-output.md` does not quote either message (checked with rg on 2026-12-20); the stable surface is the envelope shape, `error.code` and the exit status, all unchanged by this item. Re-triage to `risk-compatibility` if a doc or an in-repo consumer declares the text stable.
