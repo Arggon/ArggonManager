@@ -34,3 +34,7 @@ Context. Follow-up from `task-kernel-refusals-name-the-remedy`, which changed tw
 - `cli/src/board.ts:461` and `cli/src/tui.ts:1125` compose their own reason for the `in_progress requires --assignee` refusal and recommend `arggon update <id> --assignee <login>`, the bare update claim that `ArggonManager/docs/agents.md` §2 reserves for single-checkout humans. Agents claim through `arggon start <id> --worktree --assignee <role-id>`.
 - `cli/src/board.ts:1725` matches on the substring `requires --assignee`, which this wave kept stable.
 - The sweep of the remaining enforcement points for a named remedy was deliberately out of that item's scope.
+
+### 2026-12-20 @arggon-delivery-lead
+Addendum, found in the lead's probe for `bug-goal-contract-unreadable-for-agent-held-claim`.
+- The kernel's claim-conflict refusal ends with `or pass --force`: `claim conflict: '<id>' is claimed by '<assignee>' (status in_progress). Unclaim first (...), coordinate, or pass --force.` Agents cannot use it (`lib/src/rules.ts` refuses `--force` for agent callers; it is human-only in the authority map). Same class as the first finding: a remedy that names a human-only flag without saying so. Include this message in the sweep.
