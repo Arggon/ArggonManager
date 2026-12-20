@@ -565,8 +565,7 @@ describe("runGoal (rendered contract from a real item)", () => {
     const { contract, goal } = runGoal({ cwd: dir, id });
     expect(goal.boundaries.join("\n")).toMatch(/One goal, one CLAIMED item/);
     expect(goal.boundaries.join("\n")).toMatch(/One worktree per item/);
-    // The whole sentence, not a prefix: the second half of the old text claimed
-    // a foreign-claim refusal that no longer exists (R2).
+    // The whole sentence, not a prefix: the second half states the worktree refusal.
     expect(goal.boundaries.join("\n")).toContain(
       "Never another item's worktree: any checkout that is not the item's recorded worktree is refused — the goal runs inside `worktree_path` and nowhere else.",
     );
@@ -610,8 +609,7 @@ describe("runGoal (rendered contract from a real item)", () => {
     const result = runGoal({ cwd: dir, id });
     expect(result.goal.objective).toBe("one goal");
     expect(result.goal.gateUnchecked).toBe(true);
-    // R1: identity is the item's CLAIM HOLDER (its assignee), never the
-    // reader's — a non-owner read renders the real holder, not a false one.
+    // A non-owner read renders the item's claim holder, not the reader.
     expect(result.goal.identity).toBe("Someone-else");
     expect(result.contract).toContain("Claim holder: Someone-else");
     expect(result.contract).toContain("## Boundaries (hard)");
@@ -711,9 +709,7 @@ describe("refusals: every documented code is asserted", () => {
   });
 
   it("reports the closed item before a fixable-looking refusal (no misleading remedy)", () => {
-    // The ordering property `assertNotClosed` documents, kept after the identity
-    // refusal left (R3): a closed item must beat the claim/worktree refusals
-    // that an agent could otherwise "fix" instead of stopping.
+    // A closed item must beat the claim/worktree refusals an agent could otherwise "fix" instead of stopping.
     const { dir, id } = treeWithTask("- [x] shipped", { assignee: "Arggon" });
     satisfyAcceptance(dir, id);
     runUpdate({ cwd: dir, id, status: "done", now: NOW });

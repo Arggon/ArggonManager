@@ -93,10 +93,9 @@ export const MAX_GOAL_VERIFICATION_LINES = 8;
 export const MAX_GOAL_TEMPLATE_BYTES = 8 * 1024;
 /**
  * Hard cap on the whole rendered contract (ADR 0006 context budget). SOFT in one
- * corner: the appended boundary block is never clipped, so if that block alone
- * ever grew past ~10,150 B the 1 KiB floor for the filled template would push
- * the contract past this constant. Measured block: 2,069 B (the envelope test's
- * byte cap catches growth), i.e. ~10 KB of headroom.
+ * corner: the appended boundary block is never clipped, so a block larger than
+ * the cap minus the 1 KiB template floor pushes the contract past this constant;
+ * the envelope test's byte cap catches that growth.
  */
 export const MAX_GOAL_CONTRACT_BYTES = 12 * 1024;
 
