@@ -32,3 +32,14 @@ Out of scope, filed as follow-up items when the work reveals them: a friction pr
 ### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Wave 1 sub-wave 1a running: makers on s3 s5 s6 and a read-only sweep on s4 in claimed worktrees; then review, verify, merge, flip done, then s1 and s2 exclusive, core journey, Gate A report
 - branch: main
 - open questions: s1 smoke may stay red after 3 runs; s3 re-triage to risk-security if the code shows a trust boundary; s4 verdict may force a d1 brief
+
+### 2026-12-20 @arggon-delivery-lead
+Pre-registered d3 rule, recorded before Wave 2 starts. Baseline numbers are confirmed against `task-loop-health-report` at Gate A; this rule is not edited afterwards.
+
+Cohort: the first 30 items whose earliest verdict is dated after `s7` (the maker self-verification contract) merges. Measured with `npm run loop:report -- --since <s7 merge date>`, which must count per-item sequences, first-pass results and rounds over each item's complete history.
+
+- 2 or fewer first-pass request-changes (baseline 15.1 percent) and 1 or fewer item with two or more request-changes rounds (baseline 4.2 percent): keep the contract.
+- 3 or 4 first-pass request-changes: extend to 60 items; keep if 6 or fewer of 60, revert if 10 or more of 60. 7 to 9 of 60 is the band the order leaves open: there the lead writes a `decide:` brief for d3 with the measured numbers instead of choosing.
+- 5 or more first-pass request-changes of 30, or 3 or more multi-round items: write the `decide:` brief for d3 recommending revert.
+
+30 items is a tripwire, not proof.
