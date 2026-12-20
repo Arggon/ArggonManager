@@ -41,3 +41,43 @@ Method: per-file `triggerPresent` and `triggerVersion` across checkouts, frictio
 Limits to state in the record: the first sweep ran under a different user home, so its per-user state paths and any file it read there may not be readable or may no longer exist.
 
 Risk triage: no risk trigger, T0. The item writes nothing to any repo and prints or stores no secrets.
+
+### 2026-12-20 @arggon-delivery-lead
+Second compliance sweep: record. Run by a read-only worker, reviewed and spot-checked by the lead. All numbers measured on 2026-12-20, on this machine, from this user home.
+
+Numbers with denominators
+- Checkouts swept: 8 (the primary ArggonManager checkout and its 4 claim worktrees of this wave, 2 ArggonStores checkouts, 1 arggon-cv checkout). Distinct repos: 3. First sweep: 27 checkouts, 16 repos.
+- Adopter checkouts observed: 3 (2 ArggonStores without a tracker or seam, 1 arggon-cv with a tracker). Adopter checkouts with a managed agent file that carries the trigger: 0 of 3. The trigger is absent, and in 2 of the 3 there is no managed agent file at all.
+- Managed agent files checked: 10 (5 ArggonManager checkouts times `.opencode/agents/arggon-maker.md` and `arggon-delivery-lead.md`). `triggerPresent` 10 of 10, all maintainer files. `triggerVersion` 0.11.0 on 10 of 10; the CLI is 0.12.0, so the committed seam is stale (filed as `bug-ci-seam-drift-gate-red-on-main`).
+- `arggon doctor --json`: exit 0 on 8 of 8 checkouts.
+- Friction log under the current user: `~/.local/state/arggon/friction.jsonl`, 5 records at sweep time and 6 at review time. Adopter-attributable: 0 of 6. All 6 carry `commandShape: validate`, `harness: unknown`, `narrative: no override`, timestamped 20:02 to 20:12 UTC today, one per `npm test` run of this wave. They are written by `cli/src/friction.test.ts`, which passes `ARGGON_STATE_DIR: ""` (line 147): TEST_NOT_HERMETIC, confirmed live. The file did not exist before this wave.
+- Removed October harness logs: 2 files with 133 and 18 records, a different schema, excluded as in the first sweep.
+- History: `git log --all --grep 'arggon friction'` 7 commits in ArggonManager and 0 elsewhere; `-S 'arggon friction'` 37 and 0; tracked-file `git grep` 51 to 52 files in ArggonManager and 0 elsewhere.
+- Lead spot-checks: `rg -l arggon:friction-trigger` over the 5 ArggonManager checkouts' `.opencode/agents` gives 10 files; no other project under `/mnt/datos/Projects` matches; `git -C arggon-cv grep -l "arggon friction" HEAD` gives 0.
+
+Verdict (acceptance row 2)
+Primary criterion, as registered in the first sweep at commit `cf2a88bc`: NULL, with 0 adopter-attributable records over 3 observed adopter checkouts. Classification: NEVER-SEEN, because the trigger is present in 0 adopter seam files. By the registered rule (NULL and trigger never seen) the outcome is NOT-YET-MEASURABLE: deferred, to be re-measured after an adopter's next `arggon init`. This is the first sweep's verdict again, on a smaller population.
+
+Limits
+The first sweep ran under a different user home. Its machine salt, log, transcripts and 200-record attribution are gone and cannot be re-verified from this account. Its 27 checkouts and 16 repos, 15 of them adopters, are not visible here; this sweep observes 3 adopter checkouts and 1 adopter repo with a tracker. The smaller population cannot move a NULL, because NULL needs zero records and this sweep observed zero on its own. Adopters on other machines or homes are unobserved. `triggerPresent` could not be evaluated inside arggon-cv because it has no managed agent file.
+
+Defects the first sweep left unfiled (acceptance row 4): both confirmed not filed and not fixed, both filed today: `bug-friction-test-writes-real-friction-log` and `bug-doctor-missing-docs-unnamed`.
+
+Rerunnable commands (acceptance row 3)
+```sh
+# 1. Checkouts that carry a tracker
+find /mnt/datos/Projects /home/arggondev/Projects \( -name node_modules -o -name .git \) -prune -o -name .convention.yml \( -path '*/ArggonManager/*' -o -path '*/tasks/*' \) -print 2>/dev/null | sed 's#/[^/]*/\.convention\.yml$##'
+# 2. Doctor per checkout, read-only, from the source checkout's CLI
+for d in <step 1>; do (cd "$d" && <ArggonManager>/node_modules/.bin/tsx <ArggonManager>/cli/src/cli.ts doctor --json > "doctor-$(basename "$d").json"); done
+# 3. Trigger presence and version in the managed agent files
+for d in <step 1>; do for f in "$d"/.opencode/agents/arggon-maker.md "$d"/.opencode/agents/arggon-delivery-lead.md; do [ -f "$f" ] && printf '%s %s\n' "$f" "$(grep -o 'arggon:friction-trigger begin triggerVersion=[0-9.]*' "$f")"; done; done
+# 4. Friction log under the current user; honour ARGGON_STATE_DIR and XDG_STATE_HOME overrides
+wc -l ~/.local/state/arggon/friction.jsonl; jq -c '{ts,commandShape,reporterId}' ~/.local/state/arggon/friction.jsonl
+# 5. History per repo
+for d in <repos>; do echo "$d"; git -C "$d" log --all --oneline --grep='arggon friction' | wc -l; git -C "$d" log --all --oneline -S 'arggon friction' | wc -l; git -C "$d" grep -l 'arggon friction' HEAD 2>/dev/null | wc -l; done
+# 6. The two defects
+rg -n 'ARGGON_STATE_DIR: ""' <ArggonManager>/cli/src/friction.test.ts; rg -n 'missing\+\+' <ArggonManager>/cli/src/doctor.ts
+```
+Attribution of a `reporterId` to a repo follows the kernel's own derivation; the first sweep's item records the formula and its script.
+
+Decision d1 is requested in the next comment, because the verdict is NULL and the trigger was never seen.
