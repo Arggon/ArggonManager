@@ -43,3 +43,12 @@ Cohort: the first 30 items whose earliest verdict is dated after `s7` (the maker
 - 5 or more first-pass request-changes of 30, or 3 or more multi-round items: write the `decide:` brief for d3 recommending revert.
 
 30 items is a tripwire, not proof.
+
+### 2026-12-20 @arggon-delivery-lead
+Wave 1, sub-wave 1a status, 2026-12-20.
+- `s3` PR #889, `s5` PR #890, `s6` PR #888: each carries a `verdict: request-changes` bound to its head on its item. Fix rounds pending.
+- `s4`: sweep record, verdict and the `decide:` brief for d1 are on the item. It closes once its claim reaches `main`.
+- Follow-ups filed under this story: `bug-friction-test-writes-real-friction-log`, `bug-doctor-missing-docs-unnamed`, `bug-ci-seam-drift-gate-red-on-main`, `task-refusal-remedy-sweep-ui-mirrors`.
+- Priority recommendations (the lead does not set priority): p1 `bug-ci-seam-drift-gate-red-on-main`, a CI check is red on every pull request; p1 the Wave 1 leaves, because Gate B depends on them; p2 `bug-friction-test-writes-real-friction-log`, every test run writes fake records into the real log; p2 `bug-doctor-missing-docs-unnamed`; p3 `task-refusal-remedy-sweep-ui-mirrors`.
+- Two numbers that disagree with the 2026-12-20 brief, both explained: `reviewed:` bindings on real items are 0 (the brief's 1 is the documentation example at `ArggonManager/docs/engineering.md:189`); handoffs are 387 through the kernel's comment heading (the brief's 389 came from a looser pattern).
+- The friction log under the current user now exists with 6 records because this wave's test runs wrote them (TEST_NOT_HERMETIC). It did not exist when the brief was measured.
