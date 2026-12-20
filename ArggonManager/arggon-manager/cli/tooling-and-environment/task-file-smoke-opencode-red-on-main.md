@@ -31,11 +31,11 @@ Raised by the reviewer of PR #611 (bug-three-acceptance-parsers-diverging), 2026
 
 ## Acceptance
 
-- [ ] Run `npm run smoke:opencode` ALONE on `main` and record what actually passes and fails — the differential establishes the change is not the cause; only an alone run establishes the baseline
-- [ ] For each failure class: is it a real regression, a provider/environment limit, or a stale expectation in the harness? Fix, or record the limit with evidence
-- [ ] If it cannot be brought green in one session, record the KNOWN-GOOD subset explicitly, so a future run can distinguish new breakage from the standing baseline
-- [ ] State whether the smoke should be a blocking CI gate in its current state — if it cannot pass reliably, its blocking status is theatre, and the honest move is to say so and scope it
-- [ ] Note `agents.md` requires it run alone: document how CI (or a developer) is expected to honour that
+- [x] Run `npm run smoke:opencode` ALONE on `main` and record what actually passes and fails — the differential establishes the change is not the cause; only an alone run establishes the baseline
+- [x] For each failure class: is it a real regression, a provider/environment limit, or a stale expectation in the harness? Fix, or record the limit with evidence
+- [x] If it cannot be brought green in one session, record the KNOWN-GOOD subset explicitly, so a future run can distinguish new breakage from the standing baseline
+- [x] State whether the smoke should be a blocking CI gate in its current state — if it cannot pass reliably, its blocking status is theatre, and the honest move is to say so and scope it
+- [x] Note `agents.md` requires it run alone: document how CI (or a developer) is expected to honour that
 
 ## Notes
 
