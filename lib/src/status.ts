@@ -74,7 +74,9 @@ export function assertClaimAndBlocked(opts: {
   const reason = opts.blockedReason?.trim() ? opts.blockedReason.trim() : null;
 
   if (opts.status === "in_progress" && CLAIMABLE_TYPES.has(opts.type) && !assignee) {
-    throw new Error(`${opts.type} with status in_progress requires --assignee`);
+    throw new Error(
+      `${opts.type} with status in_progress requires --assignee <role-id or login> (agents stamp their role id, never the product owner's login)`,
+    );
   }
   if (opts.status === "blocked" && !reason) {
     throw new Error("status blocked requires --blocked-reason");

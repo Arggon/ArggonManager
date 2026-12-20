@@ -15,9 +15,8 @@ Start a ZCode Goal Mode loop on $ARGUMENTS, following the ArggonManager rules.
    result names (never a `../<repo>-<id>` guess).
 3. From that worktree, render the contract with the headless bin
    (`arggon goal <item-id>`; `arggon goal <item-id> --json` for the structured
-   form). It refuses an unresolvable caller identity, a foreign claim, a closed
-   item and any run outside the item's own worktree — read the refusal, never
-   route around it.
+   form). It refuses a closed item and any checkout that is not the item's
+   recorded worktree — read the refusal, never route around it.
 4. Feed the rendered contract to Goal Mode as the loop's objective and
    verification contract. One goal per claimed item: the objective is the item's
    next unchecked acceptance criterion, read from the kernel's one acceptance

@@ -6509,6 +6509,24 @@ __arggonModules.set("lib/src/rules.ts", (exports, require, module) => {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.assertUpdateRules = assertUpdateRules;
 const status_js_1 = require("./status.js");
+function transitionRemedy(from, to, id) {
+    if (from === "todo" && to === "done") {
+        return `claim the item first (arggon start ${id}), then flip after merge`;
+    }
+    if (from === "todo" && to === "blocked") {
+        return `claim the item first (arggon start ${id}), then block`;
+    }
+    if (from === "blocked" && to === "done") {
+        return "move to in_progress first, then flip after merge";
+    }
+    if (from === "blocked" && to === "todo") {
+        return "move to in_progress first, then unclaim";
+    }
+    if (from === "done" || from === "cancelled") {
+        return "reopen to todo first (human-only for agents), then proceed";
+    }
+    return "move through an allowed state first";
+}
 function assertUpdateRules(intent, caller) {
     if (caller === "agent" && intent.force) {
         throw new Error("agents must not steal a claim; --force is a human-only escape hatch (ArggonManager/docs/agents.md)");
@@ -6520,7 +6538,7 @@ function assertUpdateRules(intent, caller) {
         intent.requestedStatus !== intent.currentStatus &&
         !(0, status_js_1.canTransition)(intent.currentStatus, intent.requestedStatus)) {
         const allowed = status_js_1.TRANSITIONS[intent.currentStatus];
-        throw new Error(`cannot transition status ${intent.currentStatus} -> ${intent.requestedStatus} (allowed: ${allowed.join(", ")})`);
+        throw new Error(`cannot transition status ${intent.currentStatus} -> ${intent.requestedStatus}: ${transitionRemedy(intent.currentStatus, intent.requestedStatus, intent.id)} — allowed from ${intent.currentStatus}: ${allowed.join(", ")}`);
     }
     if (caller === "agent" &&
         intent.requestedStatus === "todo" &&
@@ -6761,7 +6779,7 @@ function assertClaimAndBlocked(opts) {
     const assignee = opts.assignee?.trim() ? opts.assignee : null;
     const reason = opts.blockedReason?.trim() ? opts.blockedReason.trim() : null;
     if (opts.status === "in_progress" && exports.CLAIMABLE_TYPES.has(opts.type) && !assignee) {
-        throw new Error(`${opts.type} with status in_progress requires --assignee`);
+        throw new Error(`${opts.type} with status in_progress requires --assignee <role-id or login> (agents stamp their role id, never the product owner's login)`);
     }
     if (opts.status === "blocked" && !reason) {
         throw new Error("status blocked requires --blocked-reason");
