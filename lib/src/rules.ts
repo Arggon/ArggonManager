@@ -27,6 +27,25 @@ export type UpdateIntent = {
  * Human callers keep the full CLI semantics (--force steal, --steal takeover,
  * manual reopen); agent callers (the MCP layer) can do neither.
  */
+function transitionRemedy(from: Status, to: Status): string {
+  if (from === "todo" && to === "done") {
+    return "claim the item first (arggon start <id>), then flip after merge";
+  }
+  if (from === "todo" && to === "blocked") {
+    return "claim the item first (arggon start <id>), then block";
+  }
+  if (from === "blocked" && to === "done") {
+    return "move to in_progress first, then flip after merge";
+  }
+  if (from === "blocked" && to === "todo") {
+    return "move to in_progress first, then unclaim";
+  }
+  if (from === "done" || from === "cancelled") {
+    return "reopen to todo first (human-only for agents), then proceed";
+  }
+  return "move through an allowed state first";
+}
+
 export function assertUpdateRules(intent: UpdateIntent, caller: CallerKind): void {
   if (caller === "agent" && intent.force) {
     throw new Error(
@@ -47,7 +66,7 @@ export function assertUpdateRules(intent: UpdateIntent, caller: CallerKind): voi
   ) {
     const allowed = TRANSITIONS[intent.currentStatus];
     throw new Error(
-      `cannot transition status ${intent.currentStatus} -> ${intent.requestedStatus} (allowed: ${allowed.join(", ")})`,
+      `cannot transition status ${intent.currentStatus} -> ${intent.requestedStatus}: ${transitionRemedy(intent.currentStatus, intent.requestedStatus)} — allowed from ${intent.currentStatus}: ${allowed.join(", ")}`,
     );
   }
 
