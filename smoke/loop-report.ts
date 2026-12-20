@@ -44,8 +44,8 @@ import { parseSince } from "../lib/src/trend.js";
 const USAGE = "usage: npm run loop:report -- [--json] [--since YYYY-MM-DD]";
 
 /**
- * Only `--json` and `--since <date>` are known; anything else is rejected;
- * anything else (including a mistyped flag) rejects with a one-line usage.
+ * Only `--json` and `--since <date>` are known; anything else, including a
+ * mistyped flag, rejects with a one-line usage and exit 1.
  */
 export function parseCliArgs(argv: readonly string[]): { json: boolean; since?: string } {
   let json = false;
