@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-loop-health-report
 title: "Loop health numbers, rerunnable: npm run loop:report over the tracker"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [telemetry, tooling, methodology]
 created: "2026-12-20"
 updated: "2026-12-20"
-claimed_at: "2026-12-20T19:55:25.547Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-loop-health-report
 ---
 <!--
