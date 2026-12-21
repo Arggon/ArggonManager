@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: blocked
 id: task-friction-machine-producer
 title: "Friction machine producer: kernel refusals and eval failures append redacted records to the local friction log (decision d1, option B)"
 assignee: arggon-delivery-lead
@@ -9,7 +9,7 @@ parent: methodology-evidence-loop
 labels: [friction, telemetry, methodology, risk-security, risk-compatibility]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T12:46:57.307Z"
+blocked_reason: "T1 human gate: pull request #918 is approved by the delivery lead and needs a recorded accept: comment and an authenticated GitHub review (risk-security, risk-compatibility) before it merges"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-friction-machine-producer
 ---
 # Friction machine producer: kernel refusals and eval failures append redacted records to the local friction log (decision d1, option B)
