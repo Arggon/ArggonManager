@@ -51,3 +51,16 @@ reviewed: c4c052bdebe5d14d833cfc2eab0a1f283c25b49b
 - acceptance: rows 1, 2, 3 and 6 are met and ticked on the branch by a script that ticks only named rows of the live section. Row 4 (the paired runs) and row 5 (the verdict on the difference) stay unticked until the paired round runs, alone, after the live run of `task-maker-self-verification-contract`. The PR is not merged before that. If the round meets the provider wall it is held with the blocker named paired runs pending provider quota.
 - the command for the round: `node skills/arggon-cli/evals/run.mjs --trials 3 --arm both --model opencode/deepseek-v4.1-flash-free`, expected 30 to 60 minutes, hard bound 90, exit 2 for inconclusive.
 - unverified: prompt effectiveness, and wall detection against the live provider.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve
+reviewed: 76f773caf48e7288f25b4ed64cb25a65cb059ca9
+- read: the round log `paired-1-deepseek-v4.1-flash.log`, the 42 lines appended to `skills/arggon-cli/EVALS.md`, PR #900. The build was approved earlier at `c4c052bde`; this verdict adds the paired round.
+- the round, alone, on the first model of the product manager's order, the pinned default `opencode-go/deepseek-v4.1-flash` (this harness is not hermetic, and the model served): 2026-12-20 22:15:36 to 22:23:51 local, about 8 minutes, runner exit 0, 0 inconclusive. Six conclusive sessions, three per arm.
+- command: `node skills/arggon-cli/evals/run.mjs --trials 3 --arm both --model opencode-go/deepseek-v4.1-flash` / expected: per-arm pass counts, the difference, n and variance / observed: with skill 57 of 57 (100.0 percent), without skill 57 of 57 (100.0 percent), difference +0 percentage points, sample variance 0 for both arms, every case 3 of 3 in both arms / exit: 0
+- what that means: on this eval, with this model, the skill adds nothing measurable to command derivation. `--help` and the README alone were enough for all 19 cases in all three trials. That is either a skill whose command content is redundant with the CLI's own help, or an eval too easy to discriminate; one model at n of 3 cannot tell which.
+- acceptance row 5 is therefore the branch taken: the difference is zero, so a follow-up item is filed (`task-skill-evals-no-lift-shrink-or-sharpen`) and `SKILL.md` is not touched in this PR.
+- lead re-runs at the reviewed head: `npx vitest run smoke/arggon-evals-harness.test.ts` exit 0 (15 tests); `npm run lint`, `lint:structure`, `test:structure` exit 0; prettier clean on the four files; the bare script round still reports `22 passed, 0 failed`.
+- impact class: Advisory (eval tooling and its round record under `skills/arggon-cli/evals/` and `EVALS.md`; no carrier, template or skill instruction changes).
+- acceptance: rows 1 to 6 are met and ticked on the branch by a script that ticks only named rows of the live section.
+- unverified: one model, n of 3, one round; the without arm's derivation route is not inspectable, because the runner removed its fixtures on the clean exit, so "used only help and README" rests on the prompt contract and the deleted skill tree, not on a transcript audit.
