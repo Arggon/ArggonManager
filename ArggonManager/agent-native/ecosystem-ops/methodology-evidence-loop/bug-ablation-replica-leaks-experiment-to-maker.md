@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-replica-leaks-experiment-to-maker
 ---
 ## Context
 
