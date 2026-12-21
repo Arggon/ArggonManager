@@ -132,3 +132,7 @@ exit: 0
 does NOT prove: the price of a run; only that the balance is zero or below
 
 What the owner must do: top up the DeepSeek account behind the existing `DEEPSEEK_API_KEY` (the key is valid and reachable) until the balance endpoint answers `is_available: true`. No new provider, credential or model id is needed: provider `deepseek`, model `deepseek/deepseek-v4-pro` and the credential `DEEPSEEK_API_KEY` in the environment are all in place. The cap stays at 18 reviews plus at most 2 retries and no other paid use. Until then nothing is sent and no other provider is used.
+
+### handoff 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK (session: ses_d67bb7834ffeeS4eWAdTHwklYK) — next: On a topped-up DeepSeek balance (is_available true), run the 17 reviewable reviews one at a time per the rule above; record provider, tokens and cost per run; adjudicate every finding by an execution…
+- branch: main
+- open questions: DeepSeek account balance is zero (is_available false); owner must top up; item 12 of the set is tracker-only and not reviewable
