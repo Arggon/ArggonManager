@@ -100,3 +100,6 @@ reviewed: e742ea8f7831346f083af10b9115fc420eb2a424
 - Triage: T0, no risk label; the CI pin bump changes no permission, dependency source or release step.
 - Acceptance row 5 (`npm test` green): on this machine the suite exits 1 with exactly the 4 failures that clean `main` also has here (`bug-tui-pty-tests-environment-dependent`); the required CI check `cli` on this head is the project's green run. The row is ticked on that evidence and with this qualification written next to it.
 - Unverified: the plugin bundle under a live OpenCode runtime.
+
+### 2026-12-21 @arggon-delivery-lead
+Impact class, confirmed from the merged PR #889 body: Behavioral (ADR 0016). The command contract changes (`GOAL_IDENTITY_UNKNOWN` and `GOAL_FOREIGN_CLAIM` stop firing, `identity` names the assignee) and the generated adapter copies change.
