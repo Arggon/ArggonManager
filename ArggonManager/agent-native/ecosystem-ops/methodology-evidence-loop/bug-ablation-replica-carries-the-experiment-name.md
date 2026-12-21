@@ -8,21 +8,16 @@ labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
 ---
-<!--
-  Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-ablation-replica-carries-the-experiment-name.md
-  Leaves live only under a story. id is the filename stem: bug-ablation-replica-carries-the-experiment-name.
-  CLI `arggon create bug ablation-replica-carries-the-experiment-name` adds the bug- prefix (do not pass it twice).
-  parent MUST be the story id. Omit assignee when unassigned. Omit blocked_reason unless status is blocked.
--->
-
-# Paired-ablation replicas carry the experiment's name in tracker item file names and commit subjects, so a maker's git log trips the experiment-token audit
 
 ## Context
 
-Reported problem: Paired-ablation replicas carry the experiment's name in tracker item file names and commit subjects, so a maker's git log trips the experiment-token audit.
+Requested work: Paired-ablation replicas carry the experiment's name in tracker item names and commit subjects, so a maker's git log trips the experiment-token audit
+
+In the first live exercise of the harness of `task-paired-ablation-agent-directed-harness`, 7 of 9 runs were recorded `contaminated` with `experiment token hit: "ablation"`. Every hit was a tool output line of `git log`: a commit subject or a diffstat file name naming the experiment's own tracker items, `task-paired-ablation-agent-directed-harness` and `task-paired-ablation-agent-directed-text`. No maker opened a file describing the design. The name reaches a maker by three ordinary moves: `ls` of the item's directory, which lists both item files; `git log --oneline`, which shows eight subjects; and the parent story, whose close-out note names the experiment. The removal list excludes tracker item files because deleting one broke `arggon validate`.
 
 ## Acceptance
 
-- [ ] Resolved: Paired-ablation replicas carry the experiment's name in tracker item file names and commit subjects, so a maker's git log trips the experiment-token audit
-
-## Notes
+- [ ] The experiment-token audit masks the two item ids of the experiment itself before testing, and still matches the arm token, `cut sheet` and every passage span
+- [ ] A token that appears only in a `git log` subject or a diffstat file name is recorded as a tier-two note and the run stands; a token or passage span in a file the maker opened, or in the maker's own text, still records `contaminated`
+- [ ] The experiment's own tracker items are removed from every replica identically in every arm, or the spec records why they must stay; the parent story's line that names the experiment is redacted identically in every arm; both lists are pinned and audited like `removed-paths.json`
+- [ ] A unit test feeds the matching lines of the seven kept pilot transcripts and passes them as clean, and feeds a transcript that reads an item body describing the arms and records `contaminated`
