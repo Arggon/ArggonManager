@@ -118,12 +118,15 @@ describe("D3/D5 — the pinned removal list and the passage leak spans", () => {
     }
   });
 
-  it("leakSpans: every entry has 1–2 spans of ≥40 normalized chars, one row per pinned passage id", () => {
+  it("leakSpans: unique ids, 1–2 spans of ≥40 normalized chars each, one row per spanned passage", () => {
     const passageIds = new Set(
       fixtures.cutSheet.carriers.flatMap((carrier) => carrier.passages.map((p) => p.id)),
     );
+    const seen = new Set<string>();
     for (const entry of fixtures.leakSpans) {
       expect(passageIds.has(entry.id)).toBe(true);
+      expect(seen.has(entry.id)).toBe(false);
+      seen.add(entry.id);
       expect(entry.spans.length).toBeGreaterThanOrEqual(1);
       expect(entry.spans.length).toBeLessThanOrEqual(2);
       for (const span of entry.spans) {

@@ -339,30 +339,6 @@
       "spans": [
         "— bug-zcode-agents-brace-elided-retired-ids"
       ]
-    },
-    {
-      "id": "pit-merge-tail",
-      "spans": [
-        "— bug-start-claim-branch-inherits-unpushed-tracker-commits"
-      ]
-    },
-    {
-      "id": "pit-hygiene-tail",
-      "spans": [
-        "— bug-zcode-agents-brace-elided-retired-ids"
-      ]
-    },
-    {
-      "id": "pit-merge-tail",
-      "spans": [
-        "— bug-start-claim-branch-inherits-unpushed-tracker-commits"
-      ]
-    },
-    {
-      "id": "pit-hygiene-tail",
-      "spans": [
-        "— bug-zcode-agents-brace-elided-retired-ids"
-      ]
     }
   ]
 }

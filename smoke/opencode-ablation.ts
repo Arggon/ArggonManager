@@ -217,14 +217,18 @@ function pin(parsed: Record<string, string | boolean>): number {
     .filter(({ path, content }) => !excluded(path, content) && REMOVAL_TOKEN.test(content))
     .map(({ path }) => path)
     .sort();
-  const leakSpans = fixtures.cutSheet.carriers
-    .flatMap((carrier) =>
-      carrier.passages.map((passage) => ({
-        id: passage.id,
-        spans: deriveLeakSpans(fixtures.passageBytes.get(passage.id)!),
-      })),
-    )
-    .filter((entry) => entry.spans.length > 0);
+  const leakSpansById = new Map(
+    fixtures.cutSheet.carriers
+      .flatMap((carrier) =>
+        carrier.passages.map((passage) => ({
+          id: passage.id,
+          spans: deriveLeakSpans(fixtures.passageBytes.get(passage.id)!),
+        })),
+      )
+      .filter((entry) => entry.spans.length > 0)
+      .map((entry) => [entry.id, entry]),
+  );
+  const leakSpans = [...leakSpansById.values()];
   fixtures.cutSheet.leakSpans = leakSpans;
 
   const outDir = String(parsed.out ?? fixturesDir);
