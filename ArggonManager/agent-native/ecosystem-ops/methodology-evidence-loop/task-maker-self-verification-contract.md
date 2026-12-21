@@ -41,3 +41,18 @@ Goal and contract: the live acceptance rows below. The rule's home is `ArggonMan
 Row 8, the live run, is a merge blocker. It is never replaced by unit evidence. If the pre-flight finds no model that can carry it, the row stays unticked, the verdict names the blocker "live run pending provider quota", the PR is not merged and the item is parked.
 Measurement: the re-registered d3 rule on the story, over the first 30 items whose first verdict is dated after this item merges.
 Risk triage: no risk trigger, T0. Templates and one reference change; no permission, schema, CI or dependency change.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (the build; the merge is blocked on the live run, row 8)
+reviewed: c1177fcb4adb452aad780acb1d675aca08da03d7
+- read: the three maker templates' added text, the rule in `ArggonManager/docs/references/orchestration.md` under `### Maker self-verification (dispatched makers)`, the ADR 0021 section 6 amendment note, `cli/src/maker-self-verification-contract.test.ts`, `smoke/opencode-maker-contract.ts` and its test, PR #901.
+- the contract says what rows 1 and 2 ask: first one bounded comment restating the problem and the smallest change; before handoff one comment with, per live criterion, a block of criterion heading, command, expected, observed and exit; on a bug item the red to green pair with the same check; one grammar, no second format, no new tool, no new command. Inline (trivial) items are untouched.
+- file boundary held: `agents.md`, `engineering.md` and `convention.md` have zero diff; `agents.md` is 20,462 bytes; the rule lives in `references/orchestration.md` only; the reviewer and verifier templates are unchanged, so row 4 holds without amendment.
+- templates grew by 760, 760 and 758 bytes (opencode, zcode, claude). Each carries both halves of the rule; the pinning test pins them per template, plus the generated copy, the rule's home and the ADR note.
+- the harness reads the item through the kernel's own readers (`liveAcceptanceCriteria`, `tryLoadItem`, `COMMENT_HEADING`, `parseVerdicts`), never a second grammar. Its verdict logic is pure and tested (15 tests): the report in the first comment fails the restatement check; a block without its exit value is incomplete; a heading that names no live criterion does not satisfy it; a bug without the red to green pair fails; a run with no verdict is a vacuous ok, stated as such; a verdict after the maker's comments fails. Exit codes 0, 1 and 2 as in the wave harness; a provider wall is inconclusive.
+- lead re-runs at the reviewed head: both test files exit 0 (21 tests); `npm run lint`, `lint:structure`, `test:structure`, `workflow:check`, `check:plugin` exit 0; `npm run context:report -- --strict` reports all bounds pass.
+- maker run: `npm test` exit 1 with only the 4 pre-existing `cli/src/tui.test.ts` failures, 3858 passed. The maker noted that its own echo of the exit code had measured a pipe; the vitest summary is the record.
+- two review rounds on text: the rule paragraph first carried its own ISO date, which the carrier lint of `task-carrier-lint-no-volatile-facts` would have flagged on `main`; the date now lives only in the exempt ADR note. The lead's own fix wording then duplicated the item id; corrected in `c1177fcb4`.
+- impact class: Behavioral (ADR 0016), stated in the PR body. The seam pin needed no change.
+- acceptance: rows 1 to 7 and 9 are met and ticked on the branch by a script that ticks only named rows of the live section. Row 8, the live run, is the merge blocker and stays unticked until the run; the PR is not merged before it.
+- unverified: the dispatch-session path against a live model; the zcode and claude marketplace copies were checked by grep, not pinned by a test.
