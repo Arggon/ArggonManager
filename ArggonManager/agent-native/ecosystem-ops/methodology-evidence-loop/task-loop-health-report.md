@@ -108,3 +108,6 @@ reviewed: 931bbc780a1a8f6b147afb860e43ed8125bdbe9f
 - Comment review: a read-only pass flagged the reviewer-addressed tokens (`R1` to `R6`, `PR #888`, `review round`) and one false doc claim ("No retyped patterns anywhere"); all are gone. Findings on pre-existing comments outside this PR's lines were left alone.
 - Acceptance: rows 1, 2, 4 and 5 met by the above; row 3 met by the baseline table comment.
 - Unverified: the `--since` labels were read, not diffed.
+
+### 2026-12-21 @arggon-delivery-lead
+Impact class: Advisory. PR #888 documents a read-only report as a source in `ArggonManager/docs/labs/telemetry-mining.md`. No carrier, template or skill file changed, and no rule or gate changed.
