@@ -20,10 +20,10 @@ In the first live exercise of the harness of `task-paired-ablation-agent-directe
 
 ## Acceptance
 
-- [ ] The experiment-token audit masks the two item ids of the experiment itself before testing, and still matches the arm token, `cut sheet` and every passage span
-- [ ] A token that appears only in a `git log` subject or a diffstat file name is recorded as a tier-two note and the run stands; a token or passage span in a file the maker opened, or in the maker's own text, still records `contaminated`
-- [ ] The experiment's own tracker items are removed from every replica identically in every arm, or the spec records why they must stay; the parent story's line that names the experiment is redacted identically in every arm; both lists are pinned and audited like `removed-paths.json`
-- [ ] A unit test feeds the matching lines of the seven kept pilot transcripts and passes them as clean, and feeds a transcript that reads an item body describing the arms and records `contaminated`
+- [x] The experiment-token audit masks the two item ids of the experiment itself before testing, and still matches the arm token, `cut sheet` and every passage span
+- [x] A token that appears only in a `git log` subject or a diffstat file name is recorded as a tier-two note and the run stands; a token or passage span in a file the maker opened, or in the maker's own text, still records `contaminated`
+- [x] The experiment's own tracker items are removed from every replica identically in every arm, or the spec records why they must stay; the parent story's line that names the experiment is redacted identically in every arm; both lists are pinned and audited like `removed-paths.json`
+- [x] A unit test feeds the matching lines of the seven kept pilot transcripts and passes them as clean, and feeds a transcript that reads an item body describing the arms and records `contaminated`
 
 ### 2026-12-21 @arggon-delivery-lead
 Work order (Stage 4, section 4a) and risk triage at claim.
