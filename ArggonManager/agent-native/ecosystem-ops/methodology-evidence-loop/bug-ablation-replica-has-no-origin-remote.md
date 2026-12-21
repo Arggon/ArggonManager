@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-ablation-replica-has-no-origin-remote
 title: "Paired-ablation replicas have no origin remote, so arggon start --worktree fails its push in every run and the kernel-refusal count measures the harness"
 assignee: arggon-delivery-lead
@@ -9,8 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T13:55:30.424Z"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-replica-has-no-origin-remote
 ---
 ## Context
 
