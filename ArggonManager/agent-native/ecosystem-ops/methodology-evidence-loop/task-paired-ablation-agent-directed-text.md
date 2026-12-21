@@ -83,3 +83,8 @@ decide: d6, the paired ablation's task set and metrics before any further maker 
 **The strongest argument against.** The process metrics that varied come from nine excluded runs, three per arm. Two of three against zero of six is suggestive and nothing more, and re-registering on metrics chosen after seeing the data is how a pre-registration loses its force. A re-registration would need its own pilot before the full runs.
 
 **The default.** If no answer arrives by 2027-01-17, no further runs start and this design stays on record as not run beyond the pilot. Nothing is spent without a `decided:` comment.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+decided: B: re-register the task set and metrics first, with its own pilot before any full runs (product owner, in session 2026-12-21; the owner's words: "ok", quoting "B.").
+Reason on record: all nine pilot runs solved T1, so the rubric cannot separate the arms and the remaining sessions would buy medians equal by construction.
+Scope: the four harness bugs close first, a dated re-registration record merges before the first new run with its own hypotheses and thresholds, and the pilot runs at the minimum count, alone. Nothing is cut, and the full runs wait for the product manager's go-ahead after the pilot report. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does; the work is `task-ablation-re-registration`.
