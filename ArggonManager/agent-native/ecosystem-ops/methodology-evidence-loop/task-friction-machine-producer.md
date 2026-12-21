@@ -33,3 +33,8 @@ Order of work: (a) `bug-friction-test-writes-real-friction-log` is fixed and mer
 - [ ] The volume review is written on this item before the merge: records per 100 refusals and per eval run as measured, the dedup rule, and what happens at the log's line bound
 - [ ] The spec, the plan and the dated note on ADR 0024 are merged in the same PR, and the impact class is stated in the PR and on this item
 - [ ] `npm run check:plugin` and `npm run context:report -- --strict` exit 0 on the PR head
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+blocker named (delivery lead, Stage 4, 2026-12-21). Pull request #918 carries the spec, the plan, the ADR 0024 note and the implementation; the delivery lead approved it with evidence and wrote the volume review on the item's branch.
+This item is T1 (`risk-security`, `risk-compatibility`): it needs a recorded `accept:` comment from the product owner or a named human reviewer, and an authenticated GitHub review on #918, before it merges. The lead cannot supply either. On the branch the item reads `blocked` with that reason; on `main` it still reads unclaimed until the pull request merges.
+What a reviewer gets: 24 files, 969 insertions; one logic path (`lib/src/friction-producer.ts`) called from the kernel's `fail()` and from the eval runner through the capture that already existed; suite-level isolation so no test can reach the real log; the volume review's numbers on this item.
