@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll } from "vitest";
 
 const realEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([k]) => k !== "ARGGON_STATE_DIR" && k !== "XDG_STATE_HOME" && k !== "LOCALAPPDATA"),
+  Object.entries(process.env).filter(([k]) => k !== "ARGGON_STATE_DIR" && k !== "XDG_STATE_HOME" && k !== "LOCALAPPDATA" && k !== "HOME"),
 );
 const realStateBase =
   process.platform === "darwin"
@@ -28,6 +28,13 @@ const baseline = snapshot();
 const platformStateBase = mkdtempSync(join(tmpdir(), "arggon-friction-platform-"));
 process.env.XDG_STATE_HOME = platformStateBase;
 process.env.LOCALAPPDATA = platformStateBase;
+process.env.HOME = platformStateBase;
+const resolved = ((): string => {
+  if (process.platform === "darwin") return join(platformStateBase, "Library", "Application Support");
+  if (process.platform === "win32") return platformStateBase;
+  return platformStateBase;
+})();
+if (!resolved.startsWith(platformStateBase)) throw new Error("friction isolation: resolved base outside temp");
 
 afterAll(() => {
   const now = ((): { exists: boolean; sha256: string | null } => {

@@ -32,6 +32,7 @@ import {
   aggregate,
   parseArgs,
   parseVerdicts,
+  captureEvalFailures,
   planSessions,
   quotaReason,
   renderEvalsTable,
@@ -617,19 +618,15 @@ function runPaired(rawArgv) {
     // for this one spawn so the record reaches the user's log).
     const ambientEnv = { ...process.env };
     delete ambientEnv.ARGGON_STATE_DIR;
-    for (const c of CASES) {
-      if (verdicts[c.id] === "fail") {
-        try {
-          execFileSync(process.execPath, [cli, "friction", `eval case ${c.id} failed`, "--command", `eval ${c.id}`, "--error", "EVAL_FAILED", "--harness", "evals", "--json"], {
-            encoding: "utf8",
-            cwd: fixture.dir,
-            env: ambientEnv,
-            stdio: "ignore",
-          });
-        } catch {
-          // best-effort: a failed capture must not fail the eval run
-        }
-      }
+    try {
+      captureEvalFailures(verdicts, {
+        env: ambientEnv,
+        cwd: fixture.dir,
+        exec: execFileSync,
+        cli,
+      });
+    } catch {
+      // best-effort: a failed capture must not fail the eval run
     }
     rows.push({ ...plan, dir: fixture.dir, walled: false, verdicts });
     const scored = CASES.filter((c) => verdicts[c.id] !== undefined).length;

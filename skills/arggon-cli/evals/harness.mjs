@@ -376,3 +376,35 @@ export function quotaReason(stdout, stderr) {
   const errText = String(stderr ?? "");
   return QUOTA_ERROR.test(errText) ? errText.trim().split("\n")[0].slice(0, 160) : undefined;
 }
+
+
+export function captureEvalFailures(verdicts, options = {}) {
+  const env = options.env ?? (typeof process !== "undefined" ? process.env : {});
+  const cwd = options.cwd;
+  const exec = options.exec;
+  if (typeof exec !== "function") {
+    throw new Error("captureEvalFailures requires an exec function");
+  }
+  const cli = options.cli;
+  const node = options.node ?? (typeof process !== "undefined" ? process.execPath : "node");
+  const spawned = [];
+  for (const c of CASES) {
+    if (verdicts?.[c.id] !== "fail") continue;
+    const caseId = c.id;
+    const args = [
+      cli,
+      "friction",
+      `eval case ${caseId} failed`,
+      "--command",
+      `eval ${caseId}`,
+      "--error",
+      "EVAL_FAILED",
+      "--harness",
+      "evals",
+      "--json",
+    ];
+    exec(node, args, { cwd, env, stdio: "ignore" });
+    spawned.push(caseId);
+  }
+  return spawned;
+}
