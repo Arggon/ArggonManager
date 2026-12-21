@@ -64,3 +64,8 @@ decide: d5, the first-action restatement in the maker contract, moved from `task
 **The strongest argument against.** The restatement is the only duty that checks the maker understood the item before it spends a run, and the report cannot stand in for it: a maker that misreads the acceptance contract can still write a well-formed block for the wrong change. The one compliant session is also one of only two that ran with the worked example, so the prose may have started working on the day it is removed.
 
 **The default.** If no answer arrives by 2027-01-17, A applies: the restatement is dropped and this item is cancelled with the measurement as its record. Nothing is re-added without a `decided:` comment.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+decided: A: drop the restatement; the item is cancelled with the measurement as its record (product owner, in session 2026-12-21; the owner's words: "ok", quoting "A.").
+Reason on record: the measurement is the decision, one first-action restatement in 8 dispatched sessions across 3 models and 4 runs, while the self-verification report is followed and is what the d3 rule measures.
+Scope: the maker contract is the self-verification report alone and the pin keeps the prose out; the item is cancelled next, with the measurement in its body as its record. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does.
