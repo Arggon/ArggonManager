@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-d4-second-adjudication-and-producer-reverification
 title: "Second adjudication of the 17 d4 defect findings and re-verification of PR #918 on the configured models"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T18:08:26.093Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-d4-second-adjudication-and-producer-reverification
 ---
 ## Context
