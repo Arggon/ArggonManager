@@ -136,3 +136,7 @@ Stage 2 and the file-disjoint part of Stage 3, closed at the Gate B stop, 2026-1
 - Open decisions for the product owner: d1 (friction producer, hold 2027-01-03), d2 (evidence flow, option 1 by default 2027-01-17), d4 (second-family review, hold 2027-01-17), d5 (maker restatement, hold 2027-01-17).
 - Follow-ups filed under this story since Gate A: seven `task-*-restates-*` items for the allowlist, `task-skill-evals-no-lift-shrink-or-sharpen`. Twenty-one leaves are open under the story.
 - Not done: `arggon cleanup --prune` (all-or-nothing); the six Wave 1 worktrees and those of `s8`, `s9`, `s10` and `s11` were released per item; three worktrees of other sessions were not touched.
+
+### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate B reached and reported; wait for the product manager. On each decided: comment: d5 applies A, B or C on PR #901; d4 runs the 18-review protocol; d2 starts option 1; d1 decides the friction produ…
+- branch: main
+- open questions: d1 d2 d4 d5 open with hold defaults; s7 parked (restatement compliance 1 of 8 sessions); s9 and s10 prepared, not run; eval round P1 shows zero skill lift
