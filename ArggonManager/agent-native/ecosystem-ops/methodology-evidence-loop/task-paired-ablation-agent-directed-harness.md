@@ -8,7 +8,6 @@ labels: [methodology, agents]
 created: "2026-12-21"
 updated: "2026-12-21"
 ---
-
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-paired-ablation-agent-directed-harness.md
   Leaves live only under a story. id is the filename stem: task-paired-ablation-agent-directed-harness.
