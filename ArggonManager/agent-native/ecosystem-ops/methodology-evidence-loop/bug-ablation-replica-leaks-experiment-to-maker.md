@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-ablation-replica-leaks-experiment-to-maker
 title: "Paired-ablation replica leaks the experiment to the maker: the identity is named ablation-maker, and the maker's shell sees the host's process table"
+assignee: arggon-delivery-lead
+branch: fix/bug-ablation-replica-leaks-experiment-to-maker
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T18:07:42.985Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-replica-leaks-experiment-to-maker
 ---
 ## Context
 
