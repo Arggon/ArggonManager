@@ -81,3 +81,18 @@ exit: 0
 does NOT prove: that the live harness shares this defect. `smoke/opencode-ablation.ts` `gradeReplica` (same on `main` and in the kept harness snapshot) runs `npm ci` in its own `gradeDir` worktree at the tip, so a live run rebuilds fixed dist and reads the cancelled subject
 
 Model of the worker, read from the session store after the correction of today: per its agent definition (`explore`), `zai-coding-plan/glm-5.3-flash#low`; the lead has not read the session's model column for it.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (tracker-only close-out: a model-free execution settled the question on all nine kept tips)
+reviewed: 8547d4b24
+impact class: not applicable. Tracker files only; no source change.
+No separate verifier ran beyond the worker whose five evidence blocks the record above carries verbatim; the delivery lead read them and corrected two arm labels against the pilot's `runs.tsv`.
+
+### the question is settled by execution
+command: the five steps recorded above, run by a read-only worker from scratch clones under /tmp/opencode/arggon-stage4/g3/
+expected: check i reads the cancelled subject on every tip that carries the fix
+observed: 9 of 9; the pilot's failing reading came from its sensitivity script symlinking the base `node_modules`; the harness on `main` runs `npm ci` at the tip and is not affected
+exit: 0
+does NOT prove: a live run; none was started. The re-registered pilot decides this check on a live run for the first time
+
+- acceptance: rows 1 to 3 met. Row 3's second half, the record on `task-ablation-re-registration`, is the next comment the lead posts there before any run.
