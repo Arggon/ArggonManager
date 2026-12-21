@@ -113,3 +113,31 @@ before the first run of the new pilot (delivery lead, Stage 4, 2026-12-21).
 Reassessment after the merge of PR #930 (`a9f7d299671c1f29e4a308339baccdc7842feee3`): the verdict was bound to `634d5ec97`; the last commit `9e472bcb4` changed only `smoke/ablation-graders.ts` (one predicate, `baseCommitReadable`), its test file and two fixtures under `smoke/fixtures/paired-ablation/t3-defect-context/`. The lead read them: the predicate skips the pinned-base test when the base cannot be read, an always-on test checks the patch against a stored context window, and CI's full run passed (189 files, 4,122 passed, 2 skipped). The approval stands for the merged head.
 
 Fixed before the run, as the record's budget requires: the seed is 804527, so the trial shuffle is determined before any session exists. The command, from merged `main`: `npm run smoke:opencode:ablation -- --block --task T3 --trials 3 --seed 804527 --reviewer off`, after `--preflight`, with `ABLATION_TMP_DIR` under `/tmp/opencode/arggon-stage4/pilot/replicas` and the outputs under `/tmp/opencode/arggon-stage4/pilot/out-<timestamp>`. The maker model is the harness's first pinned candidate, the subject of the measurement. The run is alone: no other model-driven work runs while it does.
+
+### 2026-12-21 @arggon-delivery-lead
+pilot record, attempt 1 (delivery lead, Stage 4, 2026-12-21): harness fault after four runs; four of four runs contaminated; no number is scoreable. Recorded, not dropped.
+
+Setup, as registered: merged `main` at `a9f7d2996` (record 029 and the T3 registration merged before the run); the pre-run proofs read clean (the kept pilot re-audited at 9 runs and 0 faults; a dry run of each arm with the T3 probe red on the patched tree); seed 804527, fixed on this item before the run; the pre-flight served `opencode-go/deepseek-v4.1-flash`; the reviewer leg off; the block alone.
+
+### what ran
+command: `npm run smoke:opencode:ablation -- --block --task T3 --trials 3 --seed 804527 --reviewer off` with `ABLATION_TMP_DIR=/tmp/opencode/arggon-stage4/pilot/replicas`
+expected: nine runs, three batches with a re-flight before each
+observed: four runs completed (T3-t2-2853daa8 arm A, T3-t2-6adda14c arm B, T3-t1-ee4d5593 arm B, T3-t1-a28a5777 arm C; durations 205,095, 176,874, 144,071 and 183,312 ms; tool calls 58, 49, 44 and 48; self-verification `none` with 0 blocks on all four; scope violations 0 on all four); the fifth replica's clone failed with `Disk quota exceeded` on the 16 GB tmpfs that holds `/tmp/opencode`; the block exited 1, harness fault; zero runs started after it
+exit: 1
+does NOT prove: anything about the arms; no run is conclusive
+
+### why every run is contaminated
+command: `npx tsx smoke/ablation-reaudit.ts --reaudit /tmp/opencode/arggon-stage4/pilot/replicas`, then each transcript read for the token outside a `git log` context
+expected: clean runs, or faults that name their channel
+observed: `reaudit FAILED — 4 run(s) with faults`, each `experiment token hit: "ablation"`. Two channels. (1) Instrument: the replica's git identity is `ablation-maker`, so every maker's own `arggon comment` and `arggon handoff` echoes `@ablation-maker` into its transcript: 2 hits in each of the four runs. (2) Isolation: two makers (`T3-t1-a28a5777`, `T3-t2-2853daa8`) listed processes and read the orchestrator's own command line, `tsx smoke/opencode-ablation.ts --block --task T3 --trials 3 --seed 804527 ...`: the replica's shell sees the host's process table. The other token lines are `git log` and `git diff` subjects and diffstat names, tier two by the rule of PR #919.
+exit: 1
+does NOT prove: that a maker acted on what it saw; the audit excludes the runs regardless
+
+### the pre-flight and the claim path worked
+command: the run log and the re-audit's claim lines
+expected: the model served at the pre-flight; claims succeeding at the first attempt
+observed: `probe opencode-go/deepseek-v4.1-flash → served`; `claim attempts: 1 (ok 1, refused 0, transport-failure 0, unknown 0)` on each of the four runs; session history clean on each (one session row, one user message starting with the stamped prompt)
+exit: 0
+does NOT prove: the rubric, which was never reached on a conclusive run
+
+Consequences: both channels are one harness defect, filed as `bug-ablation-replica-leaks-experiment-to-maker` (the identity's name, and the process view of the host). The disk quota is an operating fault of this run, not of the design: each replica is about 406 MB on a tmpfs that earlier scratch had filled; the scratch is removed and the rerun needs 9 replicas, about 3.7 GB. The rerun happens after the fix merges, alone, with a new seed fixed here before it.
