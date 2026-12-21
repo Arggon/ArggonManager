@@ -8,21 +8,16 @@ labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
 ---
-<!--
-  Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-ablation-replica-has-no-origin-remote.md
-  Leaves live only under a story. id is the filename stem: bug-ablation-replica-has-no-origin-remote.
-  CLI `arggon create bug ablation-replica-has-no-origin-remote` adds the bug- prefix (do not pass it twice).
-  parent MUST be the story id. Omit assignee when unassigned. Omit blocked_reason unless status is blocked.
--->
-
-# Paired-ablation replicas have no origin remote, so arggon start --worktree fails its push in every run and the kernel-refusal count measures the harness
 
 ## Context
 
-Reported problem: Paired-ablation replicas have no origin remote, so arggon start --worktree fails its push in every run and the kernel-refusal count measures the harness.
+Requested work: Paired-ablation replicas have no origin remote, so arggon start --worktree fails its push in every run and the kernel-refusal count measures the harness
+
+In the first live exercise of the harness of `task-paired-ablation-agent-directed-harness`, most makers' first action, `npm run arggon -- start <item> --worktree --assignee arggon-maker`, failed with a missing git identity and then `start failed while pushing the branch` and `fatal: 'origin' does not appear to be a git repository`; makers recovered by setting a git identity and retrying. Every kernel-refusal the grader counted in the nine transcripts matched the `claim-conflict` signature on those failures: arm A 0, 1 and 4; arm B 1, 4 and 4; arm C 4, 4 and 5. The pruning rule reads that count, so in this batch it would have measured how often each maker retried a claim. `smoke/opencode-maker-contract.ts` builds a local bare remote for the same purpose.
 
 ## Acceptance
 
-- [ ] Resolved: Paired-ablation replicas have no origin remote, so arggon start --worktree fails its push in every run and the kernel-refusal count measures the harness
-
-## Notes
+- [ ] Each replica has a local bare `origin`, so a claim's push succeeds inside the replica and cannot reach GitHub
+- [ ] A git identity is configured in the replica before dispatch, so a model-free probe of `arggon start --worktree` succeeds on the first attempt
+- [ ] The run log records every claim attempt and its outcome, so a transport failure is never counted as a kernel refusal
+- [ ] A unit test pins that a failed push is not matched by the refusal signatures
