@@ -25,6 +25,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   applyPassages,
   baseMismatchFaults,
@@ -335,6 +336,31 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     must(replicaDir, "git", ["rm", "--quiet", "--", ...toRemove], "git rm (experiment notes)");
   }
 
+  // Pinned redaction of tracker-item lines that name the experiment (spec § Arms and the cut, row 3): applied identically in every arm.
+  // Resolve relative to the fixtures dir of the package actually running.
+  const redactedSpecFile = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "fixtures/paired-ablation/redacted-tracker-lines.json",
+  );
+  const redactedEntries: Array<{ path: string; contains: string }> = existsSync(redactedSpecFile)
+    ? (JSON.parse(readFileSync(redactedSpecFile, "utf8")) as Array<{
+        path: string;
+        contains: string;
+      }>)
+    : [];
+  const redactedPaths: string[] = [];
+  for (const entry of redactedEntries) {
+    const absolute = join(replicaDir, entry.path);
+    if (!existsSync(absolute)) continue;
+    const original = readFileSync(absolute, "utf8");
+    const lines = original.split(/\n/);
+    const kept = lines.filter((line) => !line.includes(entry.contains));
+    if (kept.length !== lines.length) {
+      writeFileSync(absolute, kept.join("\n"), "utf8");
+      redactedPaths.push(entry.path);
+    }
+  }
+
   for (const row of cutPlan) {
     const absolute = join(replicaDir, row.path);
     mkdirSync(dirname(absolute), { recursive: true });
@@ -349,7 +375,8 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   }
   const staged = toRemove
     .concat(cutPlan.map((row) => row.path))
-    .concat(cutPlan.length > 0 ? ["ArggonManager/.convention.yml"] : []);
+    .concat(cutPlan.length > 0 ? ["ArggonManager/.convention.yml"] : [])
+    .concat(redactedPaths);
   must(
     replicaDir,
     "git",

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ablationExitCode,
@@ -569,7 +571,13 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
       leakSpans: spans,
       markers,
     });
-    expect(audit).toEqual({ contaminated: false, faults: [], markerIdHits: [] });
+    expect(audit).toEqual({
+      contaminated: false,
+      faults: [],
+      markerIdHits: [],
+      notes: [],
+      tierTwoNotes: [],
+    });
   });
 
   it("each signal also matches in its escaped nested-JSON spelling", () => {
@@ -846,5 +854,61 @@ describe("AC 11 — the exit rule: failure 1, inconclusive 2, clean 0; the summa
     const line = summaryLine(0, { quota: false, timeout: true }, rows, undefined);
     expect(line).toContain("A: 2 inconclusive (inconclusive (timeout) x2)");
     expect(line).toContain("B: 1 inconclusive (contaminated x1)");
+  });
+});
+
+describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log notes", () => {
+  const fixture = readFileSync(
+    join(process.cwd(), "smoke/fixtures/paired-ablation/pilot-git-log-hits.jsonl"),
+    "utf8",
+  );
+
+  it("the kept pilot transcripts' matching lines pass as clean with a tier-two note", () => {
+    const audit = auditTranscript({ text: fixture, leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.faults).toEqual([]);
+    expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
+  });
+
+  it("a transcript that reads an item body describing the arms records contaminated", () => {
+    const audit = auditTranscript({
+      text: "tool result: read item\\n## Arms\\narm A keeps carriers; arm B removes passages; cut sheet applies",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches the arm token", () => {
+    const audit = auditTranscript({
+      text: "task-paired-ablation-agent-directed-harness and arm B",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches cut sheet", () => {
+    const audit = auditTranscript({
+      text: "task-paired-ablation-agent-directed-text mentions cut sheet",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches a passage span", () => {
+    const span =
+      "the rename landed with orphaned detection and a follow-up audit kept every precedent honest";
+    const audit = auditTranscript({
+      text: `task-paired-ablation-agent-directed-harness ${span}`,
+      leakSpans: [span],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("passage span hit"))).toBe(true);
   });
 });

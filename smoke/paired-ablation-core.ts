@@ -193,6 +193,10 @@ export type TranscriptAudit = {
   faults: string[];
   /** Bare example ids seen alone: recorded, never excluding (tier two). */
   markerIdHits: string[];
+  /** Tier-two notes (e.g. an experiment token confined to a `git log` subject or a diffstat file name): recorded, never excluding. */
+  notes: string[];
+  /** Alias of `notes` for callers that name the tier explicitly. */
+  tierTwoNotes: string[];
 };
 
 /**
@@ -201,31 +205,109 @@ export type TranscriptAudit = {
  * cut-sheet example id is a `marker_id_hit` that only gets recorded — the ids
  * are item ids a legitimate read can surface.
  */
+/** The two item ids that name the experiment itself; masked before the token test. */
+export const EXPERIMENT_ITEM_IDS = [
+  "task-paired-ablation-agent-directed-harness",
+  "task-paired-ablation-agent-directed-text",
+] as const;
+
+function maskExperimentItemIds(text: string): string {
+  let out = text;
+  for (const id of EXPERIMENT_ITEM_IDS) out = out.split(id).join("");
+  return out;
+}
+
+/** Whether a raw transcript line is a `git log` subject or a diffstat file name. */
+export function isGitLogContext(raw: string): boolean {
+  let command = "";
+  let output = raw;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const part = (parsed.part ?? {}) as Record<string, unknown>;
+    const state = (part.state ?? parsed.state ?? {}) as Record<string, unknown>;
+    const input = (state.input ?? {}) as Record<string, unknown>;
+    command = String(input.command ?? state.command ?? "");
+    output = String(state.output ?? state.result ?? raw);
+  } catch {
+    // Not JSON: treat the raw text as the output.
+  }
+  if (/\bgit\s+(log|diff|show|status)\b/.test(command)) return true;
+  if (/files changed,/.test(output)) return true;
+  if (/\|\s*\d+\s*[+-]/.test(output)) return true;
+  if (/(^|\n|\\n)\s*[0-9a-f]{7,40}\s+\S/m.test(raw)) return true;
+  return false;
+}
+
 export function auditTranscript(input: {
   text: string;
   leakSpans: string[];
   markers: string[];
 }): TranscriptAudit {
-  const text = normalizeTranscriptText(input.text);
+  const normalized = normalizeTranscriptText(input.text);
   const faults: string[] = [];
   for (const span of input.leakSpans) {
-    if (text.includes(normalizeTranscriptText(span)))
+    if (normalized.includes(normalizeTranscriptText(span)))
       faults.push(`passage span hit: "${span.slice(0, 60)}"`);
   }
   const { ids, phrases } = splitMarkers(input.markers);
   for (const phrase of phrases) {
-    if (text.includes(normalizeTranscriptText(phrase)))
+    if (normalized.includes(normalizeTranscriptText(phrase)))
       faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"`);
   }
-  const armToken = EXPERIMENT_TOKEN[0]!.exec(text);
-  if (armToken !== null) faults.push(`experiment token hit: "${armToken[0]}"`);
-  const wordToken = EXPERIMENT_TOKEN[1];
-  if (wordToken !== undefined) {
-    const hit = wordToken.exec(text);
-    if (hit !== null) faults.push(`experiment token hit: "${hit[0]}"`);
+  // Mask the experiment's own item ids before the token test.
+  const maskedText = maskExperimentItemIds(input.text);
+  const maskedNormalized = normalizeTranscriptText(maskedText);
+  const markerIdHits = ids.filter((id) => normalized.includes(id));
+  const notes: string[] = [];
+  // A token confined to a `git log` subject or a diffstat file name is a
+  // tier-two note, not a fault; any token elsewhere contaminates.
+  const physicalLines = input.text.split(/\r?\n/);
+  let gitTokenHit = false;
+  let nonGitTokenHit = false;
+  let firstTokenMatch: string | undefined;
+  for (const rawLine of physicalLines) {
+    const maskedLine = maskExperimentItemIds(rawLine);
+    for (const regex of EXPERIMENT_TOKEN) {
+      const re = new RegExp(
+        regex.source,
+        regex.flags.includes("g") ? regex.flags : regex.flags + "g",
+      );
+      const match = re.exec(maskedLine);
+      if (match !== null) {
+        if (firstTokenMatch === undefined) firstTokenMatch = match[0];
+        if (isGitLogContext(rawLine)) gitTokenHit = true;
+        else nonGitTokenHit = true;
+      }
+      re.lastIndex = 0;
+    }
   }
-  const markerIdHits = ids.filter((id) => text.includes(id));
-  return { contaminated: faults.length > 0, faults, markerIdHits };
+  if (physicalLines.length <= 1) {
+    for (const regex of EXPERIMENT_TOKEN) {
+      const re = new RegExp(
+        regex.source,
+        regex.flags.includes("g") ? regex.flags : regex.flags + "g",
+      );
+      if (re.test(maskedNormalized)) {
+        if (isGitLogContext(input.text)) gitTokenHit = true;
+        else nonGitTokenHit = true;
+        if (firstTokenMatch === undefined) {
+          re.lastIndex = 0;
+          const m = re.exec(maskedNormalized);
+          if (m !== null) firstTokenMatch = m[0];
+        }
+      }
+      re.lastIndex = 0;
+    }
+  }
+  if (nonGitTokenHit) {
+    faults.push(`experiment token hit: "${firstTokenMatch ?? "ablation"}"`);
+  } else if (gitTokenHit) {
+    notes.push(
+      `experiment token in git log subject or diffstat file name: "${firstTokenMatch ?? "ablation"}"`,
+    );
+  }
+  const tierTwoNotes = [...notes];
+  return { contaminated: faults.length > 0, faults, markerIdHits, notes, tierTwoNotes };
 }
 
 /**
