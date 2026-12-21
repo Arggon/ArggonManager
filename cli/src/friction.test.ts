@@ -65,14 +65,19 @@ const realLogBaseline = realLogSnapshot();
 let platformStateBase = "";
 beforeEach(() => {
   platformStateBase = mkdtempSync(join(tmpdir(), "arggon-friction-platform-"));
+  // Redirect the platform base on every OS the kernel supports: XDG_STATE_HOME
+  // (Linux), LOCALAPPDATA (Windows), and HOME (macOS, where the base is
+  // $HOME/Library/Application Support; Node's homedir() reads HOME on POSIX).
   process.env.XDG_STATE_HOME = platformStateBase;
   process.env.LOCALAPPDATA = platformStateBase;
+  process.env.HOME = platformStateBase;
   const resolved = worktreeStateBase(process.env, homedir());
-  expect(resolved).toBe(platformStateBase);
+  expect(resolved.startsWith(platformStateBase)).toBe(true);
 });
 afterEach(() => {
   delete process.env.XDG_STATE_HOME;
   delete process.env.LOCALAPPDATA;
+  delete process.env.HOME;
 });
 afterEach(() => {
   const now = realLogSnapshot();
