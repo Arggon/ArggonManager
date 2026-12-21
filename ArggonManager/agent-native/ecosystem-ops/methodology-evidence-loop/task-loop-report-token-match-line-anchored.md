@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [telemetry, tooling]
 created: "2026-12-20"
 updated: "2026-12-21"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-loop-report-token-match-line-anchored
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-loop-report-token-match-line-anchored.md
