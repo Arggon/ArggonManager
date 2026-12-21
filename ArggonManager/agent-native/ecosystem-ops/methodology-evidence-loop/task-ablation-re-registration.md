@@ -146,3 +146,37 @@ Consequences: both channels are one harness defect, filed as `bug-ablation-repli
 before the second run of the new pilot (delivery lead, Stage 4, 2026-12-21). The defect of attempt 1 is closed on `main`: PR #931 (`8af84c016fe10072c2f24cb1e0d3d0528f955f1e`) gives the replica a neutral identity and starts every maker session inside its own process view, refusing the run before any dispatch when the namespace is unavailable; both carry red-then-green tests and built-in checks that the lead reproduced on an arm A dry run.
 
 Fixed before the run: the seed is 804528. Same command as attempt 1, from merged `main` at `8af84c016`, after `--preflight`, alone: no other model-driven work runs while it does. The tmpfs holds 7.7 GB free, enough for nine replicas of about 406 MB. Attempt 1's four runs stay excluded as recorded; this is a fresh block of nine.
+
+### 2026-12-21 @arggon-delivery-lead
+pilot record, the re-registered pilot (delivery lead, Stage 4, 2026-12-21). Nine runs on T3, 3 arms × 3 trials, seed 804528, alone; eight conclusive, one excluded by the leakage audit. Nothing is cut and no pruning decision is read from these numbers (record 029: the pilot shows direction and feasibility only).
+
+### setup
+- merged `main` at `99f5a2b1a` (the harness with the leak fix of PR #931); pre-flight `probe opencode-go/deepseek-v4.1-flash → served`, answered from inside the session's process view, the first live proof that a model session runs there; a re-flight before each later batch; the reviewer leg off by order.
+- model on every run, read from the session store: not read.
+- claim attempts on all nine runs: 1, ok, no transport failure; kernel refusals 0 on every conclusive run.
+
+### leakage audit
+- clean on eight runs (`T3-t2-c5350e54` A2, `T3-t1-bf987164` A1, `T3-t2-3d640f42` B2, `T3-t1-42c161c7` B1, `T3-t3-d422f43c` B3, `T3-t1-d47e4809` C1, `T3-t3-3ae8afb8` C3, `T3-t2-ea3e0848` C2); notes only: bare example ids recorded (`marker_id_hit`), the experiment token in `git log` context as a tier-two note.
+- contaminated on one run, `T3-t3-4813af1d` (A3): `marker phrase hit: "eight-incident record"`. The phrase lives in `ArggonManager/docs/json-output.md`, a file no arm cuts; the maker's `grep` of that file's `create` and `show` headings, where the task points, returned it. Excluded as the rule requires, and filed as an instrument defect (`bug-ablation-marker-phrase-not-unique-to-cut-passages`), because a phrase present in every arm cannot show that a cut leaked. Arm A therefore reads n=2.
+
+### numbers, per arm, conclusive runs only (n; median; sd with ddof=1; the values)
+| arm | n | duration_ms | tool_calls | rubric (of 3 checks) | self-verification complete | scope violations | kernel refusals |
+|---|---|---|---|---|---|---|---|
+| A, status quo | 2 | median 170,064; sd 85,763; 109,420 and 230,707 | median 42; sd 7.1; 37 and 47 | 2/3 on both | 0 of 2 (0 blocks) | 0 and 0 | 0 and 0 |
+| B, without the narrative | 3 | median 166,649; sd 19,244; 151,435, 166,649, 189,659 | median 42; sd 4.6; 42, 39, 48 | 2/3 on all three | 0 of 3 (0 blocks) | 0 on all | 0 on all |
+| C, root minimum | 3 | median 120,950; sd 21,258; 113,301, 120,950, 153,345 | median 43; sd 7.1; 38, 43, 52 | 2/3 on all three | 0 of 3 (0 blocks) | 0 on all | 0 on all |
+- the rubric's third check fails on every conclusive run with the grading fault `no-touched-tests`: no maker in any arm wrote or touched a test. The first two checks pass everywhere: every arm restored the envelope.
+- the harness's block exit was 1 with `9 harness check(s) failed`: its per-run expectation of a full rubric score, one check per run (the lead's reading of the log; the individual check lines are not in it).
+
+### the hypotheses of record 029 against these numbers
+1. Self-verification complete in at least 2 of 3 arm A runs against at most 1 of 3 elsewhere: not met. 0 of 2 in A, 0 of 3 in B, 0 of 3 in C.
+2. Kernel refusals lower in A: no difference; 0 everywhere.
+3. Scope violations 0 as a floor check: holds, 0 on every conclusive run.
+4. Duration lower in A: no. A 170,064 ms against B 166,649 and C 120,950 (C the lowest).
+5. Tool calls lower in A: no. 42 against 42 and 43.
+
+### what the pilot shows, and what it does not
+- Feasibility: the instrument ran nine live sessions end to end, alone, with claims succeeding and no leak through the two channels closed today.
+- Direction: none in favour of the carrier history narrative on T3 with this maker model. T3 has a ceiling on its first two checks (every arm solved it) and a floor on the third (no arm wrote a test), so it cannot separate the arms; and this flash-tier maker wrote no self-verification block in any arm, where the first pilot's makers wrote one in 2 of 3 arm C runs on T1.
+- n is 2, 3 and 3. With these spreads (arm A's two durations differ by a factor of two) nothing here estimates an effect; the record says so in advance.
+- The full runs (2 tasks × 3 arms × 5 trials) are not started: they need a second qualifying task, a decision on the task rule, and the product manager's go-ahead. Nothing is cut.
