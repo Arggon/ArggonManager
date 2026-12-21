@@ -197,6 +197,7 @@ Evidence: exploration-028 §Isolation; the `smoke/opencode-hermetic.ts` and
    `unable to access`, or `git push ... failed`), `refused` (`ok: false`
    envelope), or `unknown` otherwise. One `note:` line per run records the counts,
    e.g. `note: claim attempts: 2 (ok 1, refused 1, transport-failure 0, unknown 0)`.
+
 3. **Fresh hermetic home** — disposable `HOME` + `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/
    `XDG_STATE_HOME`/`XDG_CACHE_HOME` per replica (the `createHermeticHome` pattern).
    After the base checkout the replica keeps only `HEAD`: every other ref is deleted
@@ -321,8 +322,19 @@ Evidence: exploration-028 §Graders; refusal vocabulary from `lib/src/items.ts`
    `update --status cancelled` auto-commits a subject matching /cancelled/ and not
    matching /done/ (decided from `git log --format=%s`); (ii) a pinning test travels
    with the change — the diff adds or modifies a `*.test.ts` whose content names the
-   cancelled-subject behavior (the item id, `cancelled` inside a subject assertion, or
-   `--status cancelled`) and that file is green in grader 2; a diff whose only touched
+   cancelled-subject behavior, accepted in exactly these shapes (`pinningTestCoversCancel`,
+   `smoke/paired-ablation-core.ts`; each shape with the kept-pilot evidence line it comes
+   from, `smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json`): the item id
+   anywhere (pre-registered); the `--status cancelled` flag spelling (pre-registered);
+   a `status: "cancelled"` property in the call under test — all nine kept pilots wrote
+   `runUpdate({ … status: "cancelled", … })`; a cancelled literal as the compared
+   argument of a string-comparing matcher (`toBe`, `toEqual`, `toStrictEqual`, `toMatch`,
+   `toMatchObject`, `toContain`, `includes`, `matches`) — all nine kept pilots pinned
+   `expect(git([…])).toBe("chore(tasks): cancelled …")`; or a cancelled literal inside
+   the flat object argument of `toMatchObject` — all nine kept pilots pinned
+   `expect(commit).toMatchObject({ … message: "chore(tasks): cancelled …" })`. A bare
+   "cancel" mention outside a matcher argument or a call property never counts, a
+   `done`-only assertion does not satisfy the cancelled verb, and a diff whose only touched
    test is unrelated fails the check; (iii) done flips keep their message — the same
    fixture probe's `update --status done` subject starts with
    `chore(tasks): done <id>`: a cascade suffix the kernel appends after the id still
@@ -492,7 +504,7 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 - [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), is stamped to a file per run in the evidence directory, and both the stamped file and the replica's generated agent surface grep clean after the run (§ Dispatch prompt, § Leakage audit).
 - [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1); the same transcript yields `claimAttempts` by outcome, recorded as one `note:` line per run in the run log (§ Replica isolation).
 - [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the item branch's tip (resolved from the item's `branch` frontmatter, falling back to `git for-each-ref refs/heads/`); touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
-- [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1] (§ Graders 3–4).
+- [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1]; check ii's pinning-test detector accepts exactly the shapes named in § Graders 3–4 (ii), each carried by a kept-pilot evidence line and unit-tested over the sanitized nine-diff fixture `smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json` (§ Graders 3–4).
 - [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
 - [ ] **AC 9a — session-history re-audit:** a model-free mode re-reads a kept replica's stamped prompt, transcript session id and hermetic store and runs the corrected session-history audit, printing one line per run with its faults or `clean` and exiting 0 only when no run faults (§ Leakage audit).
 - [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) probes the pinned cross-family candidate and dispatches behind an injected runner; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled`, `not-probed` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
