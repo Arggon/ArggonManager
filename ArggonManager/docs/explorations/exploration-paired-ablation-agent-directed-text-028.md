@@ -236,6 +236,22 @@ when a model is served). The model id of every run, maker and reviewer, is recor
   the verdict vocabulary is "not worse", never "proven equal"; no claim travels beyond what
   five runs support.
 
+## Run status
+
+**Not run as of 2026-12-21.** Pre-flight evidence, measured by the lead on 2026-12-21 at
+00:10 UTC with the main smoke in a clean clone of `main` at `1afb09445`: the pinned default
+`opencode-go/deepseek-v4.1-flash` and `opencode-go/beam-contributor` both exit 1 at setup
+with "could not seed the hermetic HOME: the host has no credential for opencode-go" — a
+credential-seeding failure, not a quota wall; the free tier
+`opencode/deepseek-v4.1-flash-free` is the only served model, and it met the provider wall
+about three minutes into a full run at 23:47 UTC on 2026-12-20 (HTTP 429
+`FreeLimitGoActiveError`, `retryAfterMs` 3.6–4.5 million), then served again at 00:10 UTC.
+No harness exists yet: this item is bounded with precedent under
+[ADR 0017](../adr/0017-greenfield-exploration-gate.md), and `ArggonManager/docs/agents.md`
+§Implement and verify requires a spec and a plan before a non-trivial feature, so the
+harness is a follow-up owing a small spec whose acceptance is this record's graders and
+leakage audit. The design above is complete and unchanged; only execution is pending.
+
 ## What a fresh orchestrator needs
 
 - **Pre-flight (exact):** resolve the model in the pinned order above — one minimal probe
