@@ -1,0 +1,22 @@
+---
+type: bug
+status: todo
+id: bug-loop-report-verdict-block-ends-at-evidence-heading
+title: "loop:report closes a dated comment at any ### line, so evidence blocks written under ### headings inside a verdict comment are invisible to the evidence counts"
+parent: methodology-evidence-loop
+labels: [telemetry, tooling]
+created: "2026-12-21"
+updated: "2026-12-21"
+---
+## Context
+
+Found while mapping the measure for decision d2 (`task-verdict-carries-verifier-evidence`). The d2 rule puts the verifier's evidence blocks inside the verdict comment, under the grammar's own `### <what it proves>` headings. `smoke/loop-report.ts` splits an item into dated comments with `datedBlocks` (lines 75 to 108): a kernel `COMMENT_HEADING` opens a block and any other `###` line closes it (lines 97 to 103), so the evidence counts over verdict blocks stop at the first evidence heading. An adopting lead would measure zero.
+
+The kernel parser (`lib/src/verdict.ts`) is right to stop there for verdict lines: only the first `verdict:` line of a dated comment counts. This bug is about the report's evidence measure, not the kernel's classification.
+
+## Acceptance
+
+- [ ] In `smoke/loop-report.ts` a non-dated `###` heading inside a dated comment does not end the comment for the evidence counts; a comment ends at the next dated heading or handoff heading
+- [ ] A test pins it and fails on the old behavior: a verdict comment carrying one evidence block under a `### <what it proves>` heading counts its `command:`, `expected:`, `observed:` and `exit:` lines
+- [ ] The kernel's verdict classification and the `reviewed:` binding are unchanged for the same fixture, pinned in the same test
+- [ ] The measured value on this tracker is recorded before and after the change on `task-verdict-carries-verifier-evidence`
