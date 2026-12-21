@@ -46,3 +46,9 @@ Risk triage: two triggers hit, so this is a T1 item and it stops at its human ga
 - `risk-security`: the records are written by capture code in the kernel's refusal path, and a record must never carry a secret, a path or an item title; the log feeds an outbound report link.
 - `risk-compatibility`: the friction log gains record kinds and `arggon friction --report --json` gains fields, additive within `schemaVersion: 1` as `ArggonManager/docs/json-output.md` states.
 It needs a recorded `accept:` comment and an authenticated GitHub review before it merges. The lead opens the pull request, posts the verdict with evidence and the volume review, and leaves the item at that gate with the blocker named.
+
+### 2026-12-21 @arggon-delivery-lead
+Design checkpoint (delivery lead, Stage 4). The spec, the plan and the ADR 0024 note are reviewed at `044a234ed`; phase 2, the implementation, starts on this branch against them.
+- The first head was refused twice over: it reached the eval producer through two new public flags, and it pointed the eval records at the run's isolated state dir, where they would vanish. The second head uses the capture that exists today (`--harness evals`, `--error EVAL_FAILED`, `--command "eval <case-id>"`), writes to the user's real log through the ambient environment, and names one new record kind, `refusal`.
+- Classification under ADR 0017, confirmed by the spec: bounded, with precedent in the friction capture itself.
+- Position recorded for the volume review: every failure that reaches the kernel's `fail()` is recorded, typed rule refusals by class and the rest as `uncategorized`, so the report shows what refuses; the split by class is part of the volume review.
