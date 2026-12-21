@@ -102,3 +102,33 @@ does NOT prove: the darwin and win32 paths were executed; they were not
 - the rounds: the first head had no test for the eval producer, left the kernel's darwin branch unredirected, and put the `fail()` hook before the isolation contrary to instruction, which let 11 refusal records from test runs reach the real log. The maker truncated the file back to its 11 original lines and accounted for it in the pull request's process note; the lead removed one stale sentence of the first report from that body.
 - the hook records the envelope's command name and error code and a refusal class, never a message, a title or a path; every failure inside the producer is swallowed.
 - acceptance: rows 1 to 9 and 11 met; row 10 is met at the merge. The item stops here at its human gate: a recorded `accept:` comment and an authenticated GitHub review on pull request #918 (`risk-security`, `risk-compatibility`).
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (re-posted at the head that carries the tests: the producer, the typed refusals, the hook's byte-identity and the report's new fields are now pinned in the tree)
+reviewed: 14f3572d441b9c63aa16c6707182fc135118abb8
+impact class: Behavioral (ADR 0016), as before.
+This supersedes the approval posted earlier today, whose ticks for rows 1, 2, 3, 5 and 8 cited tests that did not exist; the re-verification note above records that. It is the delivery lead's review, not the human acceptance this T1 item owes before it merges. No separate verifier ran for this re-post; the delivery lead executed the probes below at the reviewed head.
+
+### the head is clean and every targeted test passes, the new ones included
+command: `git rev-parse HEAD && git status --short && npx vitest run lib/src/friction-producer.test.ts lib/src/rules.test.ts cli/src/friction-refusal-hook.test.ts cli/src/friction-report-kinds.test.ts cli/src/friction.test.ts cli/src/friction-report.test.ts cli/src/friction-tier-b.test.ts cli/src/board-friction.test.ts cli/src/mcp-parity.test.ts smoke/arggon-evals-harness.test.ts` in the item worktree
+expected: the reviewed head, an empty status, every file passing
+observed: `14f3572d441b9c63aa16c6707182fc135118abb8`, status empty, ` Tests 131 passed (131)`
+exit: 0
+does NOT prove: the full suite at this head; the re-verification worker ran it twice at the previous head (4,030 passing, six failures that fail identically on `origin/main` on this host), and CI's `cli` job owns it from here
+
+### the fix commit touches tests only
+command: `git diff --stat aa353584a..HEAD -- . ':(exclude)ArggonManager'`
+expected: four test files added, no product file
+observed: `lib/src/friction-producer.test.ts`, `lib/src/rules.test.ts`, `cli/src/friction-refusal-hook.test.ts`, `cli/src/friction-report-kinds.test.ts` added, 747 insertions, nothing else
+exit: 0
+does NOT prove: nothing beyond the diff
+
+### the bundle, the budget and the real log hold
+command: `npm run check:plugin && npm run context:report -- --strict`, then `sha256sum` and `wc -l` of the real log
+expected: both exit 0; `323c91b5…`, 11 lines
+observed: check:plugin exit 0, `verdict: all bounds pass`, the log at `323c91b54e6f1e8c` and 11 lines
+exit: 0
+does NOT prove: the darwin and win32 paths; they were not executed
+
+- the red evidence is the maker's, not reproduced by the lead: each of the four groups fails on the base (`resetFrictionDedup` absent; the hook test finding no record; `RefusalError` absent; the report row without `kind`).
+- acceptance: rows 1 to 9 and 11 are now met with tests in the tree; row 10 is met at the merge. The item stays at its human gate: a recorded `accept:` comment and an authenticated GitHub review on pull request #918 (`risk-security`, `risk-compatibility`).
