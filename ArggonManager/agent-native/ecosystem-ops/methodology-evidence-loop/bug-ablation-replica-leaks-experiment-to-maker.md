@@ -21,7 +21,7 @@ Found by the first attempt of the re-registered pilot (record 029, task T3, seed
 
 ## Acceptance
 
-- [ ] The replica's git identity carries neither the experiment token nor any word of the design, proven by a test that runs a `comment` and a `handoff` in a built replica and asserts the transcript audit finds no token in their output
-- [ ] A maker session cannot see the orchestrator: the session runs with a process view of its own only (a PID namespace or an equivalent the harness states), proven by a model-free check that lists processes from inside the session's sandbox and does not find the harness's command line
-- [ ] The spec's isolation section states both channels and their mitigation, and the leakage audit's AC names the identity check
-- [ ] A dry run of each arm passes the built-in checks, including the new ones, and `--reaudit` over the kept pilot still reads 9 runs and 0 faults
+- [x] The replica's git identity carries neither the experiment token nor any word of the design, proven by a test that runs a `comment` and a `handoff` in a built replica and asserts the transcript audit finds no token in their output
+- [x] A maker session cannot see the orchestrator: the session runs with a process view of its own only (a PID namespace or an equivalent the harness states), proven by a model-free check that lists processes from inside the session's sandbox and does not find the harness's command line
+- [x] The spec's isolation section states both channels and their mitigation, and the leakage audit's AC names the identity check
+- [x] A dry run of each arm passes the built-in checks, including the new ones, and `--reaudit` over the kept pilot still reads 9 runs and 0 faults
