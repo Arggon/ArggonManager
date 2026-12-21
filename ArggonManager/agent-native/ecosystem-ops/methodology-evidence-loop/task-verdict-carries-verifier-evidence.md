@@ -34,3 +34,14 @@ Impact class: Behavioral (ADR 0016). The rule's home is the verdict convention i
 Work order (Stage 4, wave 2) and risk triage at claim.
 Order: `task-loop-report-token-match-line-anchored` and `bug-loop-report-verdict-block-ends-at-evidence-heading` merge first (both touch `smoke/loop-report.ts`, and the adoption measure must be able to see evidence written under `###` headings inside a verdict); this item is made in parallel because its files are disjoint and merges after both. The adoption rule is recorded here before the merge.
 Risk triage: no risk trigger, T0. Documentation, a template, a generated agent file, an ADR note and tests; impact class Behavioral (ADR 0016).
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+adoption rule, pre-registered before the merge (delivery lead, Stage 4, 2026-12-21). Decision d2, option 1 (`task-loop-health-report`, `decided:` comment `777d8a85a`).
+
+Adopted means: at least 24 of the first 30 verdicts dated after this item's merge carry line-anchored `command:`, `expected:`, `observed:` and `exit:` fields, measured with `npm run loop:report -- --since <merge-date>` on a quiet `main`.
+- A field counts only when a line of the verdict comment starts with its token (`task-loop-report-token-match-line-anchored`), and evidence written under `### <what it proves>` headings inside the verdict comment is read as part of that comment (`bug-loop-report-verdict-block-ends-at-evidence-heading`). Both merge before this item.
+- A verdict that says no verifier ran does not count as carrying evidence; it is reported separately with its n.
+- Cohort: verdicts dated on or after the merge date, the first 30 by date and then by item order. If fewer than 30 exist on 2027-02-15, the evaluation runs on what exists and states its n (`task-evaluate-d2-evidence-adoption`).
+- Otherwise, with fewer than 24 of 30, option 2 (an evidence-only comment grammar for the verifier, parsed report-only) is re-briefed on `task-loop-health-report` as a `decide:` brief with the measured share on its face.
+
+The merge sha is appended here after the merge.
