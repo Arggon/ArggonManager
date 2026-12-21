@@ -147,3 +147,8 @@ What the owner must do: top up the DeepSeek account behind the existing `DEEPSEE
 ### handoff 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK (session: ses_d67bb7834ffeeS4eWAdTHwklYK) — next: On a topped-up DeepSeek balance (is_available true), run the 17 reviewable reviews one at a time per the rule above; record provider, tokens and cost per run; adjudicate every finding by an execution…
 - branch: main
 - open questions: DeepSeek account balance is zero (is_available false); owner must top up; item 12 of the set is tracker-only and not reviewable
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+decided: A: send all 18 diffs to a second model family for independent review, on `opencode-go/deepseek-v4.1-flash`; no paid provider and no spend (product owner, in session 2026-12-21; the owner's words: "Correr con opencode-go/deepseek-v4.1-fla", the model id cut off in the message; the configured free-tier model of that name is the one meant).
+Reason on record, the owner's own earlier one, unchanged: the repository is public and only the full set calibrates the reviewer. What changes is who reviews: a flash-tier model of the DeepSeek family instead of DeepSeek V4 Pro.
+Scope: this answer supersedes the `decided:` of earlier today for the reviewer model only. Option A's diff set, the blindness, one run at a time and the adjudication by an execution on merged `main` stand; the spend cap no longer applies and the quota rules do. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does; the earlier `decided:` stands as history.
