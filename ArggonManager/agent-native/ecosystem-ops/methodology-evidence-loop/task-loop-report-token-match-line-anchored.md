@@ -34,3 +34,10 @@ Work order (Stage 4, wave 2) and risk triage at claim.
 Goal: the evidence-token match in `smoke/loop-report.ts` is anchored to a line that starts with the token, so prose that mentions a token does not count. Red test first: a verdict whose only `expected:` is inside a sentence is not counted, and one with an `expected:` line is. The measured value is recorded before and after; the two verdict blocks on `task-loop-health-report` are the before-case.
 It merges first of the two `smoke/loop-report.ts` items; `bug-loop-report-verdict-block-ends-at-evidence-heading` follows on the same file.
 Risk triage: no risk trigger, T0. A read-only report script, its test and one definition line in the lab doc; no schema, CLI, MCP or native surface change.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+measured values for `npm run loop:report -- --since 2026-10-10`, field `recentVerdicts` (delivery lead, Stage 4). Before at the claim commit `6a7417376`, after at `47ff9b40a`; the lead reproduced the after-values at that head.
+- before: total 137, `expectedBlockCount` 16, `observedBlockCount` 12, `exitBlockCount` 6, `expectedObservedExitCount` 5, `doesNotProveCount` 0
+- after: total 137, all four counts 0, `doesNotProveCount` 0
+- the before-case: the two verdict comments on `task-loop-health-report` headed `### 2026-12-20 @arggon-delivery-lead`, bound to `e6915fc3f51c7aa265bcdbd3657ede03d0d79aa6` and `931bbc780a1a8f6b147afb860e43ed8125bdbe9f`. Each mentions the tokens inside sentences (the R2 and R3 findings); neither has a line that starts with one.
+- reading: on this tracker no verdict comment dated since the cutoff carries a line-anchored `expected:`, `observed:` or `exit:` field. The adoption baseline for decision d2 is 0 of 137, not the one in ten the d2 brief estimated from the inflated count.
