@@ -85,3 +85,7 @@ decide: d4, may completed diffs be sent to a second model family for review
 **The strongest argument against.** Public does not mean intended. A provider may retain and train on what it receives, and the review bar, the acceptance contracts and the item ids of this project would then travel under a second provider's terms, which nobody has read for this purpose.
 
 **The default.** If no answer arrives by 2027-01-17, the spike is recorded as not run and this item is cancelled. Nothing is sent without a `decided:` comment.
+
+### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: On a decided: comment for d4, run the 18-review protocol on the diff set recorded here, one run at a time, with the rule written down first; otherwise this item is cancelled on 2027-01-17
+- branch: main
+- open questions: d4 open (hold default 2027-01-17); DeepSeek V4 Pro through deepseek/ is paid and was not probed; opencode-go models cannot be seeded into a hermetic home on this host
