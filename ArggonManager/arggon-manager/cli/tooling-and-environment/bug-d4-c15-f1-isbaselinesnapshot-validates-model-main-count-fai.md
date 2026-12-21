@@ -28,3 +28,14 @@ does NOT prove: that a malformed snapshot is actually loaded in practice
 
 - [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
 - [ ] The pull request names this item and the d4 finding `c15-f1` in its body
+
+### 2026-12-21 @arggon-delivery-lead
+second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
+
+### c15-f1 confirmed again
+claim: isBaselineSnapshot validates model/main/count/failing but never requires schemaVersion or count === failing.length.
+command: `TMPDIR=/tmp/opencode/arggon-stage4/recheck/adj ./node_modules/.bin/tsx /tmp/opencode/arggon-stage4/recheck/adj/probe-baseline.mts` (calls the exported `parseSmokeBaseline` — whose gate is `isBaselineSnapshot` — on `{"model":"m","main":"c0ffee","count":5,"failing":["only-one-key"]}` and on a missing-model control)
+expected: if the claim is true, the schemaVersion-less, count-inconsistent snapshot is accepted; the control (missing model) is rejected.
+observed: `no-schemaVersion snapshot ACCEPTED: {"model":"m","main":"c0ffee","count":5,"failing":["only-one-key"]}` — `no-model snapshot rejected (control): not an opencode smoke baseline snapshot (expected schemaVersion/model/main/count/failing)`
+exit: 0
+does NOT prove: that a malformed snapshot has been loaded in a real run; the predicate is the load gate for every `--baseline` file and the committed default, so a hand-edited or stale-schema snapshot passes silently.
