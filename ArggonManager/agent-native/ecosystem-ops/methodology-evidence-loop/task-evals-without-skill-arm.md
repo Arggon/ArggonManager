@@ -31,3 +31,8 @@ Requested work: Evals with a without-skill arm: derive the 19 commands with and 
 - [ ] The PR states its methodology impact class for the files under skills/arggon-cli
 
 ## Notes
+
+### 2026-12-21 @arggon-delivery-lead
+Work order and risk triage at claim (Stage 3, `s11`).
+Build, then run if a model can. `skills/arggon-cli/evals/run.mjs` gains the `without` baseline arm and `--trials N` (N at least 3); one fresh session per arm per trial deriving all 19 cases; per-case pass counts per arm, the difference in percentage points, n and variance; the harness change unit-tested without model calls. The paired runs are six sessions and wait for the pre-flight; otherwise the PR is held with the blocker named. Fix the eval before tuning the skill: if the difference is zero or negative, a follow-up item to shrink `SKILL.md` is filed and nothing is shrunk here.
+Risk triage: no risk trigger, T0.
