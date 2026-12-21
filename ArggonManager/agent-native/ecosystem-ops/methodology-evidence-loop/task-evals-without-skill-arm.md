@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [evals, skill]
 created: "2026-12-21"
 updated: "2026-12-21"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-evals-without-skill-arm
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-evals-without-skill-arm.md
