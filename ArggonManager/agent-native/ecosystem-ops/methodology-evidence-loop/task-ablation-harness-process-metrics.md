@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-ablation-harness-process-metrics
 title: "Ablation harness computes the process metrics d6 names (self-verification compliance, scope discipline, duration, tool calls) per run"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T11:42:07.820Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-harness-process-metrics
 ---
 ## Context
