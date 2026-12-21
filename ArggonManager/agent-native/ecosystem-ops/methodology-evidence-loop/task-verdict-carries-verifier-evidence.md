@@ -142,3 +142,9 @@ findings: none (the verifier's reading). Its row reading: rows 1 to 6 and 9 supp
 - side effect on the record: regenerating the lead agent file also refreshes its stale friction-trigger marker to the current version, and `arggon doctor` on this branch reports 11 outdated generated docs against 14 before, all pre-existing adopter drift outside this change.
 - acceptance: row 7 (the adoption rule with the merge sha) is the lead's to tick after the merge; row 8 is met by this verdict.
 - unverified: the full suite until CI reports.
+
+### 2026-12-21 @arggon-delivery-lead
+merge record for the adoption rule (delivery lead, Stage 4; acceptance row 7). Merged as `72cc4bc52091ddda7740b355676275613366ad99` on 2026-12-21 (PR #911, squash).
+- The adoption rule registered on this item before the merge stands unchanged: adopted means at least 24 of the first 30 verdicts dated on or after 2026-12-21 carry line-anchored `command:`, `expected:`, `observed:` and `exit:` fields, measured with `npm run loop:report -- --since 2026-12-21` on a quiet `main`.
+- The cohort opens with four verdicts already written in the shape before the rule merged: the approvals on `task-loop-report-token-match-line-anchored`, `bug-friction-test-writes-real-friction-log`, `bug-loop-report-verdict-block-ends-at-evidence-heading` (two carried the lead's own probes and said that no separate verifier ran) and this item (the first to carry a separate verifier's blocks verbatim). Whether they fall inside the window by date is a fact of the measure, not a choice; `task-evaluate-d2-evidence-adoption` counts them as it finds them and states its n.
+- The evaluation is due after 30 verdicts dated from the merge, or on 2027-02-15, whichever comes first. It is not part of this order.
