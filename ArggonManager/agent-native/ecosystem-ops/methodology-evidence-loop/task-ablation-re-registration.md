@@ -180,3 +180,6 @@ pilot record, the re-registered pilot (delivery lead, Stage 4, 2026-12-21). Nine
 - Direction: none in favour of the carrier history narrative on T3 with this maker model. T3 has a ceiling on its first two checks (every arm solved it) and a floor on the third (no arm wrote a test), so it cannot separate the arms; and this flash-tier maker wrote no self-verification block in any arm, where the first pilot's makers wrote one in 2 of 3 arm C runs on T1.
 - n is 2, 3 and 3. With these spreads (arm A's two durations differ by a factor of two) nothing here estimates an effect; the record says so in advance.
 - The full runs (2 tasks × 3 arms × 5 trials) are not started: they need a second qualifying task, a decision on the task rule, and the product manager's go-ahead. Nothing is cut.
+
+### 2026-12-21 @arggon-delivery-lead
+addendum to the pilot record (delivery lead, Stage 4, 2026-12-21). The record's model line read empty because a maker's session lives in its replica's hermetic store, not in the host's. Read from each replica's own store (`<replica>/home/**/opencode/opencode.db`, one session per store): `opencode-go/deepseek-v4.1-flash` on all nine runs.
