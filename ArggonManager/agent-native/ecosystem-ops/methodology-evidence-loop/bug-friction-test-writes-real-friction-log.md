@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-friction-test-writes-real-friction-log
 title: "cli/src/friction.test.ts writes real records into the real friction log: it passes ARGGON_STATE_DIR as an empty string, so every npm test run appends a fake record to ~/.local/state/arggon/friction.jsonl"
+assignee: arggon-delivery-lead
+branch: fix/bug-friction-test-writes-real-friction-log
 parent: methodology-evidence-loop
 labels: [tests, friction]
 created: "2026-12-20"
-updated: "2026-12-20"
+updated: "2026-12-21"
+claimed_at: "2026-12-21T11:19:57.917Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-friction-test-writes-real-friction-log
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-friction-test-writes-real-friction-log.md
