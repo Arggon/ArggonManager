@@ -9,11 +9,10 @@
  * the core; this module owns the prompt builder, the transcript audit and
  * dispatch. No unit test here spawns a session.
  */
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import {
-  REFUSAL_SIGNATURES,
   isCrossFamily,
   parseReviewerVerdict,
   planReviewerLeg,
@@ -24,6 +23,13 @@ import {
   type ReviewerReason,
 } from "./paired-ablation-core.js";
 import { loadFixtures, type FixtureSet } from "./ablation-fixtures.js";
+import { dispatchSession, planDispatch } from "./ablation-run.js";
+import { PROBE_PROMPT, probeFromDispatch } from "./ablation-preflight.js";
+import {
+  createHermeticHome,
+  seedHermeticCredentials,
+  type HermeticHome,
+} from "./opencode-hermetic.js";
 
 /** The pinned cross-family reviewer candidate (GLM against the DeepSeek-family makers). */
 export const REVIEWER_CANDIDATE = "zai-coding-plan/glm-5.3";
@@ -81,6 +87,130 @@ export type ReviewerLegResult = {
   verdict: "approve" | "request-changes" | null;
   transcriptClean: boolean;
 };
+
+export type ReviewerRunnerResult = { transcript: string; reply: string; exitStatus: number | null };
+export type ReviewerRunner = (input: {
+  argv: string[];
+  env: NodeJS.ProcessEnv;
+  cwd: string;
+  timeoutMs: number;
+}) => ReviewerRunnerResult;
+
+export type ReviewerLegRun = ReviewerLegResult & {
+  promptPath?: string;
+  transcriptPath?: string;
+};
+
+/**
+ * One reviewer leg, end to end, behind an injected runner (unit-testable
+ * without a model): plan → prompt build → dispatch → verdict parse →
+ * transcript audit (`leaked` on a hit). A leg that will not dispatch records
+ * its reason's leg — an untried probe records `not-probed`, never a fake
+ * unavailable.
+ */
+export function runReviewerLeg(input: {
+  mode: ReviewerMode;
+  makerModel: string;
+  candidateModel: string;
+  probe: "served" | "walled" | "untried";
+  diff: string;
+  rubricText: string;
+  home: HermeticHome;
+  workDir: string;
+  evidenceDir: string;
+  label: string;
+  timeoutMs: number;
+  run: ReviewerRunner;
+}): ReviewerLegRun {
+  const plan: ReviewerPlan = planReviewerLeg(
+    input.mode,
+    input.makerModel,
+    input.candidateModel,
+    input.probe,
+  );
+  if (!plan.dispatch) {
+    return {
+      leg: reviewerLegOf(plan),
+      reason: plan.reason,
+      dispatch: false,
+      verdict: null,
+      transcriptClean: true,
+    };
+  }
+  const prompt = buildReviewerPrompt({ diff: input.diff, rubricText: input.rubricText });
+  if (prompt.containsArmLabel) {
+    // The diff itself quotes cut text: dispatching would feed it to the
+    // reviewer. The leg stays unavailable rather than leaking.
+    return {
+      leg: "reviewer-unavailable",
+      reason: "n/a",
+      dispatch: false,
+      verdict: null,
+      transcriptClean: true,
+    };
+  }
+  mkdirSync(input.evidenceDir, { recursive: true });
+  const promptPath = join(input.evidenceDir, `${input.label}.reviewer.prompt.txt`);
+  const transcriptPath = reviewerTranscriptPath(input.evidenceDir, input.label);
+  writeFileSync(promptPath, prompt.text, "utf8");
+  const ran = input.run({
+    argv: [
+      "run",
+      "--standalone",
+      "--print-logs",
+      "--log-level",
+      "info",
+      "--model",
+      input.candidateModel,
+      "--format",
+      "json",
+      "--auto",
+      prompt.text,
+    ],
+    env: { ...input.home.env, PWD: input.workDir },
+    cwd: input.workDir,
+    timeoutMs: input.timeoutMs,
+  });
+  writeFileSync(transcriptPath, ran.transcript, "utf8");
+  const audit = reviewerLegOutcome({
+    mode: input.mode,
+    makerModel: input.makerModel,
+    candidateModel: input.candidateModel,
+    probe: input.probe,
+    reply: ran.reply,
+    reviewerTranscript: ran.transcript,
+  });
+  return { ...audit, promptPath, transcriptPath };
+}
+
+/**
+ * Probe the pinned cross-family candidate in a throwaway hermetic home seeded
+ * `zai-coding-plan`: served or walled, before the leg dispatches.
+ */
+export function probeReviewerCandidate(input: {
+  parentDir: string;
+  runId: string;
+  timeoutMs: number;
+}): "served" | "walled" {
+  const home = createHermeticHome(join(input.parentDir, input.runId, "reviewer-probe"), "home");
+  const seeding = seedHermeticCredentials("opencode", home, {
+    providers: reviewerSeedingProviders(),
+  });
+  if (!seeding.ok) return "walled";
+  const plan = planDispatch({
+    opencodeBin: "opencode",
+    model: REVIEWER_CANDIDATE,
+    prompt: PROBE_PROMPT,
+    promptSha256: "probe",
+    replicaDir: join(input.parentDir, input.runId, "reviewer-probe-workdir"),
+    hermetic: home,
+    label: "reviewer-probe",
+    timeoutMs: input.timeoutMs,
+  });
+  mkdirSync(plan.cwd, { recursive: true });
+  const result = dispatchSession(plan, "0000000000000000000000000000000000000000");
+  return probeFromDispatch(result) === "served" ? "served" : "walled";
+}
 
 export type ReviewerOutcomeInput = {
   mode: ReviewerMode;
@@ -142,9 +272,6 @@ export function reviewerLegOutcome(input: ReviewerOutcomeInput): ReviewerLegResu
 export function reviewerSeedingProviders(): string[] {
   return ["zai-coding-plan"];
 }
-
-/** Refusal-shaped lines in the reviewer transcript are noise here, not kernel refusals. */
-export const REVIEWER_REFUSAL_SIGNATURES = REFUSAL_SIGNATURES;
 
 /** The reviewer transcript path, beside the maker's evidence. */
 export function reviewerTranscriptPath(evidenceDir: string, label: string): string {

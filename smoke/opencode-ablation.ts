@@ -40,11 +40,13 @@ import {
 import { runPreflight, writeRunLog } from "./ablation-preflight.js";
 import { gradeGates, probeT1Subjects, refusalsFromTranscript } from "./ablation-graders.js";
 import {
-  buildReviewerPrompt,
-  reviewerLegOutcome,
+  probeReviewerCandidate,
   REVIEWER_CANDIDATE,
   rubricText,
+  runReviewerLeg,
+  type ReviewerRunner,
 } from "./ablation-reviewer.js";
+import { createHermeticHome } from "./opencode-hermetic.js";
 import {
   ablationExitCode,
   aggregate,
@@ -467,16 +469,38 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       }
 
       const diff = spawnGit(audit.replicaDir, ["diff", base, dispatch.makerTip.tip ?? base]);
-      void buildReviewerPrompt({ diff, rubricText: rubricText(fixtures) });
-      const leg = reviewerLegOutcome({
-        mode: reviewerMode,
-        makerModel: step.model,
-        candidateModel: REVIEWER_CANDIDATE,
-        probe: reviewerMode === "off" ? "untried" : "untried",
-        reply: undefined,
-        reviewerTranscript: undefined,
-      });
-
+      let reviewerLeg: RunRow["reviewerLeg"] = "reviewer-unavailable";
+      let reviewerReason: RunRow["reviewerReason"] = "n/a";
+      if (outcome === "pass-scored") {
+        const probe =
+          reviewerMode === "off"
+            ? "untried"
+            : probeReviewerCandidate({
+                parentDir: parentDir(),
+                runId: audit.runId,
+                timeoutMs,
+              });
+        const leg = runReviewerLeg({
+          mode: reviewerMode,
+          makerModel: step.model,
+          candidateModel: REVIEWER_CANDIDATE,
+          probe,
+          diff,
+          rubricText: rubricText(fixtures),
+          home: createHermeticHome(join(parentDir(), audit.runId), "reviewer-home"),
+          workDir: audit.replicaDir,
+          evidenceDir: join(audit.replicaDir, "..", "evidence"),
+          label: audit.runId,
+          timeoutMs,
+          run: reviewerDispatch,
+        });
+        reviewerLeg = leg.leg;
+        reviewerReason = leg.reason;
+        if (leg.leg === "leaked") failures += 1;
+        if (leg.leg === "reviewer-unavailable" && leg.reason === "served") {
+          notes.push(`${audit.runId}: reviewer served no verdict line`);
+        }
+      }
       rows.push({
         runId: audit.runId,
         task: "T1",
@@ -488,8 +512,8 @@ function blockRun(parsed: Record<string, string | boolean>): number {
         durationMs,
         rubricScore: scoring.rubricScore,
         refusalCount: scoring.refusalCount,
-        reviewerLeg: leg.leg,
-        reviewerReason: leg.reason,
+        reviewerLeg,
+        reviewerReason,
         leakageResult: contaminated ? "contaminated" : "clean",
         outcome,
       });
@@ -524,6 +548,19 @@ function markersOf(fixtures: ReturnType<typeof loadFixtures>): string[] {
     ...new Set(fixtures.cutSheet.carriers.flatMap((carrier) => fixtures.markersFor(carrier.path))),
   ];
 }
+
+/** The live reviewer dispatch: one standalone opencode run; the transcript is the reply text. */
+const reviewerDispatch: ReviewerRunner = ({ argv, env, cwd, timeoutMs }) => {
+  const proc = spawnSync("opencode", argv, {
+    cwd,
+    env,
+    encoding: "utf8",
+    timeout: timeoutMs,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const transcript = proc.stdout ?? "";
+  return { transcript, reply: transcript, exitStatus: proc.status };
+};
 
 function appendTsv(outDir: string, rows: RunRow[]): void {
   writeFileSync(join(outDir, "runs.tsv"), `${renderTsv(rows)}\n`, "utf8");

@@ -31,7 +31,7 @@ export const TSV_COLUMNS = [
 export type ReviewerLeg =
   "approve" | "request-changes" | "reviewer-unavailable" | "same-family" | "leaked";
 export type ReviewerReason =
-  "served" | "ordered-off" | "probe-walled" | "no-cross-family-model" | "n/a";
+  "served" | "ordered-off" | "probe-walled" | "not-probed" | "no-cross-family-model" | "n/a";
 export type LeakageResult = "clean" | "contaminated";
 export type Outcome =
   | "pass-scored"
@@ -556,11 +556,19 @@ export function familyOf(model: string): string {
 export type ReviewerMode = "probe" | "off";
 export type ReviewerPlan =
   | { dispatch: true; reason: "served" }
-  | { dispatch: false; reason: "ordered-off" | "probe-walled" | "no-cross-family-model" };
+  | {
+      dispatch: false;
+      reason: "ordered-off" | "probe-walled" | "not-probed" | "no-cross-family-model";
+    };
 
-/** The leg a plan yields; `no-cross-family-model` is the same-family exclusion. */
-export function reviewerLegOf(plan: ReviewerPlan): ReviewerLeg {
-  if (plan.dispatch) return "reviewer-unavailable";
+/**
+ * The leg a plan yields. A plan that will dispatch is a pending marker, not a
+ * conclusion — the leg resolves when the reviewer session does; an undispatched
+ * leg records its reason's leg (`no-cross-family-model` is the same-family
+ * exclusion).
+ */
+export function reviewerLegOf(plan: ReviewerPlan): ReviewerLeg | "pending" {
+  if (plan.dispatch) return "pending";
   return plan.reason === "no-cross-family-model" ? "same-family" : "reviewer-unavailable";
 }
 
@@ -576,6 +584,7 @@ export function planReviewerLeg(
   probe: "served" | "walled" | "untried",
 ): ReviewerPlan {
   if (mode === "off") return { dispatch: false, reason: "ordered-off" };
+  if (probe === "untried") return { dispatch: false, reason: "not-probed" };
   if (probe !== "served") return { dispatch: false, reason: "probe-walled" };
   if (familyOf(candidateModel) === familyOf(makerModel)) {
     return { dispatch: false, reason: "no-cross-family-model" };
