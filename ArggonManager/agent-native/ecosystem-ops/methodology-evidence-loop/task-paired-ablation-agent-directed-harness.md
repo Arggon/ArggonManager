@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-paired-ablation-agent-directed-harness
 title: "Paired ablation harness: the three-arm replica runner under smoke/ with its graders and leakage audit"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, agents]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T02:15:26.669Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-paired-ablation-agent-directed-harness
 ---
 <!--
