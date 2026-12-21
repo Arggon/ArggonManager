@@ -20,12 +20,12 @@ The kernel parser (`lib/src/verdict.ts`) is right to stop there for verdict line
 
 ## Acceptance
 
-- [ ] In `smoke/loop-report.ts` a non-dated `###` heading inside a dated comment does not end the comment for the evidence counts; a comment ends at the next dated heading or handoff heading
-- [ ] A test pins it and fails on the old behavior: a verdict comment carrying one evidence block under a `### <what it proves>` heading counts its `command:`, `expected:`, `observed:` and `exit:` lines
-- [ ] The kernel's verdict classification and the `reviewed:` binding are unchanged for the same fixture, pinned in the same test
-- [ ] The measured value on this tracker is recorded before and after the change on `task-verdict-carries-verifier-evidence`
+- [x] In `smoke/loop-report.ts` a non-dated `###` heading inside a dated comment does not end the comment for the evidence counts; a comment ends at the next dated heading or handoff heading
+- [x] A test pins it and fails on the old behavior: a verdict comment carrying one evidence block under a `### <what it proves>` heading counts its `command:`, `expected:`, `observed:` and `exit:` lines
+- [x] The kernel's verdict classification and the `reviewed:` binding are unchanged for the same fixture, pinned in the same test
+- [x] The measured value on this tracker is recorded before and after the change on `task-verdict-carries-verifier-evidence`
 
-- [ ] The report counts line-anchored `command:` lines and, for verdicts dated in the window, how many carry `command:`, `expected:`, `observed:` and `exit:` together, each with a test, and the lab doc states both definitions
+- [x] The report counts line-anchored `command:` lines and, for verdicts dated in the window, how many carry `command:`, `expected:`, `observed:` and `exit:` together, each with a test, and the lab doc states both definitions
 
 
 ### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
