@@ -8,7 +8,6 @@ labels: [methodology, agents]
 created: "2026-12-21"
 updated: "2026-12-21"
 ---
-
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-maker-restatement-first-action.md
   Leaves live only under a story. id is the filename stem: task-maker-restatement-first-action.
@@ -45,3 +44,6 @@ Measured compliance, as recorded on `task-maker-self-verification-contract` in i
 - [ ] The closing comment names the option and its date; on `drop` the item is cancelled with the measurement above as its record
 
 ## Notes
+
+### 2026-12-21 @arggon-delivery-lead
+Split record. Created from `task-maker-self-verification-contract` on the product manager's decision at Gate B, relayed by the lead: that item merges without the first-action restatement, option B of the d5 brief there, and the self-verification blocks and the red to green pair stay. This item receives the restatement half of that item's row 1 and the open decision d5, re-briefed in the next comment with the options the decision leaves open. The removal travels in PR #901.
