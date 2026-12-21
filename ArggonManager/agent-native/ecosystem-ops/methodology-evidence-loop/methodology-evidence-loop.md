@@ -140,3 +140,6 @@ Stage 2 and the file-disjoint part of Stage 3, closed at the Gate B stop, 2026-1
 ### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate B reached and reported; wait for the product manager. On each decided: comment: d5 applies A, B or C on PR #901; d4 runs the 18-review protocol; d2 starts option 1; d1 decides the friction produ…
 - branch: main
 - open questions: d1 d2 d4 d5 open with hold defaults; s7 parked (restatement compliance 1 of 8 sessions); s9 and s10 prepared, not run; eval round P1 shows zero skill lift
+
+### 2026-12-21 @arggon-delivery-lead
+Correction to the close-out note above, written minutes later: the story has 20 open leaves, not 21 (6 done, 1 cancelled, 20 todo). Of the 20, `task-maker-self-verification-contract` is parked with its open PR #901 on decision d5, and `task-multi-model-review-spike` is parked on decision d4 with its claim released.
