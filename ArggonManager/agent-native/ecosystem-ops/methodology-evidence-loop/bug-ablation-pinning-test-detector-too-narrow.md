@@ -20,6 +20,6 @@ Requested work: Paired-ablation harness: the pinning-test detector misses the as
 
 ## Acceptance
 
-- [ ] The detector accepts a cancelled subject literal in any assertion that compares a string, including `toBe`, `toEqual`, `toStrictEqual` and `toMatch`, and a `status: "cancelled"` property in the call under test
-- [ ] A unit test feeds the nine kept pilot diffs' added test text and returns true for each, and false for a touched test with no cancelled assertion
-- [ ] The spec's grader 3 section lists the shapes the detector accepts
+- [x] The detector accepts a cancelled subject literal in any assertion that compares a string, including `toBe`, `toEqual`, `toStrictEqual` and `toMatch`, and a `status: "cancelled"` property in the call under test
+- [x] A unit test feeds the nine kept pilot diffs' added test text and returns true for each, and false for a touched test with no cancelled assertion
+- [x] The spec's grader 3 section lists the shapes the detector accepts
