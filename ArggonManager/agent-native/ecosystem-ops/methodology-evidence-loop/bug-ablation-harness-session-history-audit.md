@@ -20,7 +20,7 @@ The first live exercise of the harness of `task-paired-ablation-agent-directed-h
 
 ## Acceptance
 
-- [ ] The session-history audit asserts what the store holds: exactly one `session_v2` row, its id equal to the transcript's session id, and its single `type='user'` message starting with the stamped prompt
-- [ ] A unit test pins the check against a fixture store built from the schema of a kept pilot store, with no credential value in it, and fails on two sessions, a mismatched id and a prompt that differs
-- [ ] The spec's session-history section names the store's tables and columns as they are
-- [ ] A harness run over a kept pilot replica passes the corrected audit
+- [x] The session-history audit asserts what the store holds: exactly one `session_v2` row, its id equal to the transcript's session id, and its single `type='user'` message starting with the stamped prompt
+- [x] A unit test pins the check against a fixture store built from the schema of a kept pilot store, with no credential value in it, and fails on two sessions, a mismatched id and a prompt that differs
+- [x] The spec's session-history section names the store's tables and columns as they are
+- [x] A harness run over a kept pilot replica passes the corrected audit
