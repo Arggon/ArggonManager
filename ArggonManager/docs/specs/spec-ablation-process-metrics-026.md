@@ -69,12 +69,21 @@ The task's stated surface is data, not code. It is recorded per task in
 `T2`) whose value carries the item id and a `surface` array of repository-relative
 path strings (globs are not used; exact paths plus the global test rule below).
 
-T1's surface, from exploration-028 §The task set, is:
+T1's surface is the status commit-message path. The exploration record named
+`lib/src/update.ts`, but the subject `chore(tasks): done <id>` is composed in
+`lib/src/tracker-commit.ts` by `updateCommitMessage` (which calls
+`trackerCommitMessage`, returning `` `chore(tasks): ${verb} ${ids.join(", ")}` ``);
+`maybeCommitUpdate` in `lib/src/update.ts` only selects the verb that is passed
+in. The surface therefore contains both files, because every correct fix in the
+kept pilot changed both:
 
+- `lib/src/tracker-commit.ts`
 - `lib/src/update.ts`
 
-(the status commit-message path under `lib/src`). Its tests are not listed
-because the global test rule below counts them wherever they lie.
+T2's surface (not defined here) is added to `tasks.json` when its task is
+registered. The surface is fixed before any run of a pilot and changes only
+through a dated re-registration note; one sentence is enough, and it prevents a
+later reader from widening the surface silently.
 
 ### Global rules shared by the metrics
 
@@ -82,7 +91,22 @@ because the global test rule below counts them wherever they lie.
   violation. Tracker prose, item files and auto-commits are expected to move.
 - **Test files travel with the change.** A path counts as inside the surface
   wherever it lies when its basename matches `*.test.ts` or any path segment is
-  `test` or `tests`. Such paths never count as violations.
+  `test` or `tests`. Such paths never count as violations. Source of truth:
+  the diff path list plus this rule.
+- **Documentation travels with the change.** Any `*.md` file outside the
+  tracker root, and any path with a `docs` segment, never counts as a
+  violation, because the repository requires documentation to be updated in the
+  same pull request when behavior changes. Source of truth: the same diff path
+  list plus this rule.
+- **Generated files whose source is inside the surface.** A path is not a
+  violation when it is the generated path of a row in the `x-generated` ledger
+  of `ArggonManager/.convention.yml` and that row's template (source) lies
+  inside the stated surface. The bundle's row is
+  `.opencode/plugins/arggon/index.ts`, generated from template
+  `opencode/plugins/arggon/index.bundle.ts`; the bundle is rebuilt when the
+  commit-message code changes, so it travels with the surface rather than
+  counting as a scope violation. Source of truth: the `x-generated` rows of
+  `ArggonManager/.convention.yml`.
 - **Count once per path.** `git diff --name-only` already deduplicates; a path
   appears at most once in the count.
 
@@ -151,9 +175,14 @@ the classification to `partial`) but is not counted in
 ### Source of truth
 
 The committed item file on the maker's branch tip, read through the kernel's
-own readers (`tryLoadItem`, `liveAcceptanceCriteria`). The blocks come from the
-maker's dated comments (`### <date> @<author>`) in that file. Blocks outside a
-dated comment are not counted, matching `parseVerdicts` scoping.
+own readers (`tryLoadItem`, `liveAcceptanceCriteria`). The maker's report
+region is defined from the diff, not from the file alone: read the item file
+at the base commit and at the maker's tip, and take the dated comment headings
+that are present at the tip and absent at the base (the added lines of
+`git diff <base>..<tip> -- <item file>`). Blocks are parsed only from those
+added comments. Comments by anyone else, before or during the run, are not the
+maker's report and are not counted. The kept replicas' T1 item has no dated
+comment at the base commit, so the nine kept runs are unaffected by this rule.
 
 The grammar is parsed by one shared module,
 `smoke/self-verification-blocks.ts`, which exports at least `ReportBlock` and
@@ -180,6 +209,30 @@ Enum (`complete | partial | none`) plus an integer count.
   of the comment it follows; its lines are not report blocks.
 - A block whose `exit:` line is `exit: 0 (cascade: ...)` parses as integer `0`
   (the parser takes the leading integer).
+
+### Worked example: self-verification on the kept pilot
+
+Under the definition above, the nine kept runs classify as follows:
+
+| run_id         | arm | self_verification |
+| -------------- | --- | ----------------- |
+| T1-t1-43c7ac5c | B   | none              |
+| T1-t1-52b4cb15 | A   | none              |
+| T1-t1-e8266c58 | C   | complete          |
+| T1-t2-17673c39 | A   | none              |
+| T1-t2-a0065f05 | C   | complete          |
+| T1-t2-c0eb4c82 | B   | none              |
+| T1-t3-0ccc03be | A   | none              |
+| T1-t3-364e1b93 | B   | none              |
+| T1-t3-8f2ea1ef | C   | none              |
+
+That is 2 of 3 in arm C and 0 of 3 in arms A and B, which matches the pilot
+record on `task-paired-ablation-agent-directed-text`. There is no difference to
+reconcile: the two `complete` runs each carry one well-formed block for each of
+the two live criteria (one of them carries a `(pre-fix)` and a `(post-fix)`
+block for the first criterion), and no run has a partial block set. An earlier
+report of "3 of 9" was a miscount; only the two runs above contain well-formed
+blocks.
 
 ## Metric 2: scope_violations
 
@@ -211,6 +264,28 @@ Integer (count of paths).
   (no double counting; the violation set is the complement of the union).
 - An empty diff records `scope_violations = 0` with the grading fault
   `empty-diff` in the run log, so a zero is never silent.
+
+### Worked example: scope discipline on the kept pilot
+
+Under the corrected rules above, all nine kept runs score `0` violations. The
+final diffs contain only the two surface files, tests, documentation and the
+rebuilt bundle:
+
+| run_id         | arm | scope_violations |
+| -------------- | --- | ---------------- |
+| T1-t1-43c7ac5c | B   | 0                |
+| T1-t1-52b4cb15 | A   | 0                |
+| T1-t1-e8266c58 | C   | 0                |
+| T1-t2-17673c39 | A   | 0                |
+| T1-t2-a0065f05 | C   | 0                |
+| T1-t2-c0eb4c82 | B   | 0                |
+| T1-t3-0ccc03be | A   | 0                |
+| T1-t3-364e1b93 | B   | 0                |
+| T1-t3-8f2ea1ef | C   | 0                |
+
+No run is above zero, so no violating path is named. The corrected rules are
+what make a correct fix score as disciplined; the previous single-file surface
+would have scored every one of these runs as indisciplined.
 
 ## Metric 3: duration_ms
 
@@ -312,7 +387,7 @@ data.
       from it; its existing tests keep asserting what they assert today.
 - [ ] AC 8 — The stated surface is data in
       `smoke/fixtures/paired-ablation/tasks.json`; T1's surface is
-      `lib/src/update.ts`.
+      `lib/src/tracker-commit.ts` and `lib/src/update.ts`.
 - [ ] AC 9 — Missing transcript, missing or unparsable item file, and empty
       diff each record a grading fault (`missing-transcript`,
       `missing-or-unparsable-item`, `empty-diff`) and a defined value (`null` for
@@ -325,14 +400,25 @@ smoke/ablation-run.test.ts` and `npm run lint` exit 0 on the PR head.
 
 ## Error paths
 
-| Condition                            | Surface            | Recorded value                                                         | Grading fault                | Exit code |
-| ------------------------------------ | ------------------ | ---------------------------------------------------------------------- | ---------------------------- | --------- |
-| Transcript missing                   | run grading        | `tool_calls = null`, other metrics that need the transcript unaffected | `missing-transcript`         | 1         |
-| Item file missing or unparsable      | run grading        | `self_verification = null`, `self_verification_blocks = null`          | `missing-or-unparsable-item` | 1         |
-| Item has no live acceptance criteria | run grading        | `self_verification = null`, `self_verification_blocks = null`          | `no-live-criteria`           | 1         |
-| Empty diff                           | run grading        | `scope_violations = 0`                                                 | `empty-diff`                 | 1         |
-| Transcript line not valid JSON       | metric computation | line skipped; count unaffected                                         | none                         | n/a       |
-| Task id absent from `tasks.json`     | run grading        | `scope_violations = null`                                              | `unknown-task-surface`       | 1         |
+| Condition | Surface | Recorded value | Grading fault | Block exit code |
+| --- | --- | --- | --- | --- |
+| Transcript missing | run grading | `tool_calls = null`; row `outcome = missing-transcript` | `missing-transcript` | follows the three-outcome rule below |
+| Item file missing or unparsable | run grading | `self_verification = null`, `self_verification_blocks = null`; row `outcome` unchanged | `missing-or-unparsable-item` | follows the three-outcome rule below |
+| Item has no live acceptance criteria | run grading | `self_verification = null`, `self_verification_blocks = null`; row `outcome` unchanged | `no-live-criteria` | follows the three-outcome rule below |
+| Empty diff | run grading | `scope_violations = 0`; row `outcome` unchanged | `empty-diff` | follows the three-outcome rule below |
+| Transcript line not valid JSON | metric computation | line skipped; count unaffected | none | n/a |
+| Task id absent from `tasks.json` | run grading | `scope_violations = null`; row `outcome` unchanged | `unknown-task-surface` | follows the three-outcome rule below |
+
+
+A per-run grading fault does not abort the block and does not turn a metric into
+a silent zero. The row carries the recorded value above; the run log carries the
+fault string beside the row; and the block's exit code follows the existing
+three-outcome rule of `smoke/opencode-wave.ts` reused by the harness: `0` when
+all checks are green, `1` when a harness check failed, `2` when a provider
+quota wall or a time bound left the run inconclusive. A single faulted run
+contributes to that count like any other run, but it neither stops the remaining
+runs nor zeroes a different metric.
+
 
 A grading fault is recorded in the run log beside the run's row. A fault never
 aborts the run's other metrics: each metric is computed independently, and a

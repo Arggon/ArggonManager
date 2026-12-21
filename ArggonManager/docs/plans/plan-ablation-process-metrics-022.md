@@ -34,15 +34,17 @@ functions with unit tests, then wiring, fixtures and the spec 025 wording.
   (`<REPLICA_ROOT>`, `<SESSION_ID>`, `<HOME>`); keep the `tool_use` events and
   the self-verification blocks intact.
 - Add `smoke/fixtures/paired-ablation/tasks.json` with the stated surface per
-  task; T1's surface is `lib/src/update.ts`.
+  task; T1's surface is `lib/src/tracker-commit.ts` and `lib/src/update.ts`.
 - **Acceptance:** fixtures are valid JSON/Markdown; placeholders contain no
   machine-specific paths; `npm run arggon -- validate` unaffected.
 
 ## T3: Pure metric functions in the core
 
-- Add to `smoke/paired-ablation-core.ts`: `selfVerificationStatus(body,
-criteria)` returning `{ status, blocks }`; `scopeViolations(diffPaths,
-surface, task)` applying the tracker-root and test-file rules; `countToolCalls(transcript)`.
+- Add to `smoke/paired-ablation-core.ts`: `selfVerificationStatus(body, baseBody, criteria)`
+  returning `{ status, blocks }` (maker's report region from the diff between the
+  base and tip item bodies); `scopeViolations(diffPaths, surface, task)` applying
+  the tracker-root, test-file, documentation and generated-file rules; and
+  `countToolCalls(transcript)`.
 - Add the four fields to `RunRow` and one `case` per new column to
   `renderTsv`.
 - **Acceptance:** each function is pure and unit-tested against the fixtures
