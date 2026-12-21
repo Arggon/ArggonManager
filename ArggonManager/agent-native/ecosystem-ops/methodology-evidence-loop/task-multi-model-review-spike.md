@@ -94,3 +94,22 @@ decide: d4, may completed diffs be sent to a second model family for review
 decided: A: send all 18 diffs to DeepSeek V4 Pro, paid provider included (product owner, in session 2026-12-21; the owner's words: "ok", quoting "A. El repo es público.").
 Reason on record, the owner's own: the repository is public, so the second provider learns nothing that is not already public; only the full set calibrates the reviewer.
 Scope: the 18 diffs as recorded below (9 items with two or more rounds, 9 first-pass approvals), on DeepSeek V4 Pro, capped at 18 reviews plus at most 2 retries for infrastructure failures and no other paid use; the reviewer is blind to the recorded verdicts and to which group a diff is in, and every finding is adjudicated by an execution on merged `main`. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+rule: d4 measurement, written before the first run (delivery lead, Stage 4). No run has been made and nothing has been sent.
+
+Diff set: the 18 items of the preparation record above, as recorded there, 9 with two or more request-changes rounds (group H) and 9 first-pass approvals (group E), with their landing shas. Sent per item: the unified diff of its completing range (`<merge>^1..<merge>` for a merge, `<sha>^..<sha>` for a squash) with every tracker path removed (anything under a tracker root, `ArggonManager/agent-native/**` included), because the tracker item files carry the recorded verdicts and the comment history; the item's live acceptance contract as ticked at the landing commit, with its comment history stripped; and the review bar and the verdict convention of `ArggonManager/docs/engineering.md`.
+Measured on 2026-12-21 by a read-only worker: the 18 ranges total 1,511,959 bytes before tracker paths are removed, the largest is `4e1693837` at about 316 KB, and 9 of the 18 ranges contain tracker files.
+Known shortfall, written down before any run: item 12, `task-friction-trigger-compliance-resweep` (`c00bd4669`), has a completing diff of one file, its own tracker item. With tracker paths removed there is nothing to review. It is recorded as `not reviewable (tracker-only diff)`, an explained shortfall, so the measurable set is 17.
+
+Reviewer prompt: blind to the recorded verdict and to which group the diff is in. The prompt carries no verdict, no item id, no round count and no group label, and the 17 reviewable items go out in a shuffled order with seed 20261221, computed and recorded before the first run, so the groups are interleaved. The rubric is the repo's review bar and verdict convention; the reviewer answers with exactly one `verdict: approve` or `verdict: request-changes` and its single strongest objection in one paragraph.
+
+Runs: one at a time, each on `deepseek/deepseek-v4-pro`, each recorded with provider, model id, date, and tokens and cost read from the session store. A run that fails on infrastructure (provider error, wall, timeout) is retried once, at most 2 retries in all, so never more than 20 paid runs. A provider refusal or a wall on the model stops the measurement.
+
+Adjudication: every finding is classified by an execution on merged `main` as `confirmed` (a command or test on `main` reproduces it), `refuted` (an execution shows the claim false) or `not-checkable` (no execution settles it). The lead runs the execution or has a read-only worker run it and records command, expected, observed and exit. No recorded verdict is edited. Every `confirmed` finding becomes a follow-up `bug` or `task` under `methodology-evidence-loop`.
+
+Outcomes with n: agreement on the 9 group E items (approve against a recorded approve); `confirmed` misses in group H and in group E; refuted objections (request-changes against a recorded approve that an execution refutes); tokens and cost if the provider reports them.
+
+Decision rule: `confirmed` misses in the first-pass approvals lead to a `decide:` brief proposing an opt-in per-role `model` for the reviewer; full agreement with zero `confirmed` misses records that the single-family rate is credible and closes the spike; anything between is recorded with its numbers, and a brief is written only if the lead recommends a change.
+
+Risk triage at claim: no risk label. Nothing is sent that is not public (the repository is public), no code is written, and the data boundary is the owner's `decided:` A of 2026-12-21.
