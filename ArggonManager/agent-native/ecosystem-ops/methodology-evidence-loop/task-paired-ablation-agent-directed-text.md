@@ -1,8 +1,10 @@
 ---
 type: task
-status: todo
+status: done
 id: task-paired-ablation-agent-directed-text
 title: "Paired ablation of agent-directed text: pre-registered design and exploration record, runs only when a model is served"
+assignee: arggon-delivery-lead
+branch: feat/task-paired-ablation-agent-directed-text
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
@@ -23,11 +25,11 @@ Requested work: Paired ablation of agent-directed text: pre-registered design an
 
 ## Acceptance
 
-- [ ] An exploration record under ArggonManager/docs/explorations pre-registers the design: the task set, the three arms (status quo, carriers without the history narrative, root minimum), deterministic graders, the reviewer of another model family with its fallback, the transcript audit for leakage, and the budget cap of at most 2 tasks by 3 arms by 5 trials (30 maker runs plus their reviews), with the model of each run recorded
-- [ ] Its Decision section holds the pruning rule: a text set is cut only if the arm without it is not worse (median rubric score not lower and kernel-refusal count not higher); a 0 percent pass means a broken task or grader; n and variance are reported
-- [ ] The item records its classification under ADR 0017 with reasons
-- [ ] Either the runs were executed after a passed pre-flight and the results are recorded with n, variance and the model per run, or the record states not run with the pre-flight evidence, ready for a fresh orchestrator
-- [ ] Nothing is cut in this item; any cut is a follow-up PR through the normal loop
+- [x] An exploration record under ArggonManager/docs/explorations pre-registers the design: the task set, the three arms (status quo, carriers without the history narrative, root minimum), deterministic graders, the reviewer of another model family with its fallback, the transcript audit for leakage, and the budget cap of at most 2 tasks by 3 arms by 5 trials (30 maker runs plus their reviews), with the model of each run recorded
+- [x] Its Decision section holds the pruning rule: a text set is cut only if the arm without it is not worse (median rubric score not lower and kernel-refusal count not higher); a 0 percent pass means a broken task or grader; n and variance are reported
+- [x] The item records its classification under ADR 0017 with reasons
+- [x] Either the runs were executed after a passed pre-flight and the results are recorded with n, variance and the model per run, or the record states not run with the pre-flight evidence, ready for a fresh orchestrator
+- [x] Nothing is cut in this item; any cut is a follow-up PR through the normal loop
 
 ## Notes
 
