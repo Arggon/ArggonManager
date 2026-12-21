@@ -8,8 +8,7 @@ branch: feat/task-friction-trigger-compliance-resweep
 parent: methodology-evidence-loop
 labels: [friction, telemetry, methodology]
 created: "2026-12-20"
-updated: "2026-12-20"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-friction-trigger-compliance-resweep
+updated: "2026-12-21"
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-friction-trigger-compliance-resweep.md
