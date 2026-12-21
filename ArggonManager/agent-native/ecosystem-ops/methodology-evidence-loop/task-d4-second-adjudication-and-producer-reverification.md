@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-21"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-d4-second-adjudication-and-producer-reverification
 ---
 ## Context
 
