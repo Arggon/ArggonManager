@@ -430,6 +430,9 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       if (transcriptAudit.markerIdHits.length > 0) {
         notes.push(`${audit.runId}: marker_id_hit ${transcriptAudit.markerIdHits.join(", ")}`);
       }
+      if (transcriptAudit.tierTwoNotes.length > 0) {
+        notes.push(`${audit.runId}: tier_two_note ${transcriptAudit.tierTwoNotes.join(", ")}`);
+      }
       const stampedPrompt = readFileSyncSafe(plan.promptPath);
       runFaults.push(
         ...markersOf(fixtures)
@@ -448,7 +451,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       }
       if (dispatch.sessionID !== undefined) {
         const sessions = readHermeticSessions(audit.hermetic!.env.XDG_DATA_HOME);
-        runFaults.push(...sessionHistoryFaults(sessions, dispatch.sessionID, "arggon-maker"));
+        runFaults.push(...sessionHistoryFaults(sessions, dispatch.sessionID, stampedPrompt));
       } else if (dispatch.outcome === "pass-scored") {
         runFaults.push("no session id in the transcript");
       }

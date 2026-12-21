@@ -1322,3 +1322,25 @@ describe("friction trigger in the generated agent files (ADR 0024 §2)", () => {
     expect(JSON.parse(capture.stdout)).toMatchObject({ optedOut: true });
   });
 });
+
+describe("verdict carries the verifier's evidence (task-verdict-carries-verifier-evidence)", () => {
+  const LEAD = ".opencode/agents/arggon-delivery-lead.md";
+
+  it("the rendered lead agent file carries the verdict evidence duty", () => {
+    const dir = tempDir();
+    runInit({ dir, force: false });
+    const lead = readFileSync(join(dir, ...LEAD.split("/")), "utf8").replace(/\s+/g, " ");
+    expect(lead).toContain("When you post the verdict, paste the verifier's evidence");
+    expect(lead).toContain("blocks verbatim below the `verdict:` and `reviewed:` lines");
+    expect(lead).toContain("one per probe");
+    expect(lead).toContain("`### <what it proves>`, `command:`, `expected:`");
+    expect(lead).toContain("`observed:`, `exit:`, `does NOT prove:`");
+    expect(lead).toContain("paste, do not retype, summarize");
+    expect(lead).toContain("or edit them");
+    expect(lead).toContain("when no verifier ran, say so in one line");
+    expect(lead).toContain("`npm run loop:report` counts");
+    expect(lead).toContain("lines that start with the grammar tokens");
+    expect(lead).toContain("No new format, and the");
+    expect(lead).toContain("verifier still has no tracker write");
+  });
+});

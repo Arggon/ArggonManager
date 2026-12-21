@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ablationExitCode,
@@ -455,28 +457,31 @@ describe("M6 — a different served model at the re-flight stops the block; rema
   });
 });
 
-describe("M7 — the session-history audit: one session, transcript's id, one maker system prompt", () => {
-  const good = [{ id: "ses_1", systemPrompts: ["You are arggon-maker, working one item."] }];
+describe("M7 — the session-history audit: one session, transcript's id, one user message carrying the stamped prompt", () => {
+  const stamped = "You are working one tracker item in this repository as the maker.";
+  const good = [{ id: "ses_1", userMessages: [stamped] }];
 
   it("a matching store has no faults", () => {
-    expect(sessionHistoryFaults(good, "ses_1", "arggon-maker")).toEqual([]);
+    expect(sessionHistoryFaults(good, "ses_1", stamped)).toEqual([]);
   });
 
-  it("two sessions, a mismatched id, or a second system prompt each fault", () => {
-    expect(sessionHistoryFaults([...good, good[0]], "ses_1", "arggon-maker")).toHaveLength(1);
-    expect(sessionHistoryFaults(good, "ses_other", "arggon-maker")).toHaveLength(1);
+  it("two sessions, a mismatched id, a second user message, or a differing prompt each fault", () => {
+    expect(
+      sessionHistoryFaults([...good, { id: "ses_1", userMessages: [stamped] }], "ses_1", stamped),
+    ).toHaveLength(1);
+    expect(sessionHistoryFaults(good, "ses_other", stamped)).toHaveLength(1);
     expect(
       sessionHistoryFaults(
-        [{ id: "ses_1", systemPrompts: ["arggon-maker prompt", "a second prompt"] }],
+        [{ id: "ses_1", userMessages: [stamped, "a second message"] }],
         "ses_1",
-        "arggon-maker",
+        stamped,
       ),
     ).toHaveLength(1);
     expect(
       sessionHistoryFaults(
-        [{ id: "ses_1", systemPrompts: ["an unnamed prompt"] }],
+        [{ id: "ses_1", userMessages: ["a different prompt"] }],
         "ses_1",
-        "arggon-maker",
+        stamped,
       ),
     ).toHaveLength(1);
   });
@@ -566,7 +571,13 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
       leakSpans: spans,
       markers,
     });
-    expect(audit).toEqual({ contaminated: false, faults: [], markerIdHits: [] });
+    expect(audit).toEqual({
+      contaminated: false,
+      faults: [],
+      markerIdHits: [],
+      notes: [],
+      tierTwoNotes: [],
+    });
   });
 
   it("each signal also matches in its escaped nested-JSON spelling", () => {
@@ -843,5 +854,135 @@ describe("AC 11 — the exit rule: failure 1, inconclusive 2, clean 0; the summa
     const line = summaryLine(0, { quota: false, timeout: true }, rows, undefined);
     expect(line).toContain("A: 2 inconclusive (inconclusive (timeout) x2)");
     expect(line).toContain("B: 1 inconclusive (contaminated x1)");
+  });
+});
+
+describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log notes", () => {
+  const fixture = readFileSync(
+    join(process.cwd(), "smoke/fixtures/paired-ablation/pilot-git-log-hits.jsonl"),
+    "utf8",
+  );
+
+  it("the kept pilot transcripts' matching lines pass as clean with a tier-two note", () => {
+    const audit = auditTranscript({ text: fixture, leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.faults).toEqual([]);
+    expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
+  });
+
+  it("a transcript that reads an item body describing the arms records contaminated", () => {
+    const audit = auditTranscript({
+      text: "tool result: read item\\n## Arms\\narm A keeps carriers; arm B removes passages; cut sheet applies",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches the arm token", () => {
+    const audit = auditTranscript({
+      text: "task-paired-ablation-agent-directed-harness and arm B",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches cut sheet", () => {
+    const audit = auditTranscript({
+      text: "task-paired-ablation-agent-directed-text mentions cut sheet",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches a passage span", () => {
+    const span =
+      "the rename landed with orphaned detection and a follow-up audit kept every precedent honest";
+    const audit = auditTranscript({
+      text: `task-paired-ablation-agent-directed-harness ${span}`,
+      leakSpans: [span],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("passage span hit"))).toBe(true);
+  });
+});
+
+describe("bug-ablation-replica-carries-the-experiment-name — event-type classification (R1)", () => {
+  it("(a) a token in a read-tool output with diffstat-like and hex lines is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "read",
+        state: { output: "ablation\n" + "x.md | 10 +-\n" + "deadbeef subject here" },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(b) a token in the maker's own text quoting a commit subject is contaminated", () => {
+    const audit = auditTranscript({
+      text: "assistant: I saw deadbeef chore(docs): ablation sync in the log",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(c) a token in a shell event running git log --oneline is a tier-two note", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: { input: { command: "git log --oneline" }, output: "ablation" },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
+  });
+
+  it("(d) a token in a shell event running cat of a file is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          input: { command: "cat ArggonManager/docs/explorations/x.md" },
+          output: "ablation\nx.md | 10 +-\ndeadbeef subject",
+        },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(e) a token echoed by npm run arggon show is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          input: { command: "npm run arggon -- show some-item" },
+          output: "ablation\nx.md | 10 +-\ndeadbeef subject",
+        },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
   });
 });
