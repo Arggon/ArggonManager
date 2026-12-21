@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-verdict-carries-verifier-evidence
 title: "Verdict carries the verifier's evidence verbatim (decision d2, option 1)"
+assignee: arggon-delivery-lead
+branch: feat/task-verdict-carries-verifier-evidence
 parent: methodology-evidence-loop
 labels: [review, methodology]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T11:19:54.362Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-verdict-carries-verifier-evidence
 ---
 # Verdict carries the verifier's evidence verbatim (decision d2, option 1)
 
