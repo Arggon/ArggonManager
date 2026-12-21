@@ -102,14 +102,13 @@ export type DispatchResult = {
   makerTip: MakerTip;
 };
 
-function firstSessionID(transcript: string): string | undefined {
+export function firstSessionID(transcript: string): string | undefined {
   for (const line of transcript.split("\n")) {
     if (!line.trim().startsWith("{")) continue;
     try {
       const event = JSON.parse(line) as { sessionID?: string };
       if (event.sessionID !== undefined) return event.sessionID;
-    } catch {
-    }
+    } catch {}
   }
   return undefined;
 }
@@ -173,8 +172,8 @@ export function resolveMakerTip(
 }
 
 /**
- * The replica's hermetic session store: one row per session with its system
- * prompts. Reads `opencode.db` under the home's data dir, read-only.
+ * The replica's hermetic session store: one row per session with its user
+ * messages. Reads `opencode.db` under the home's data dir, read-only.
  */
 export function readHermeticSessions(dataHome: string): SessionRecord[] {
   const dbPath = join(dataHome, "opencode", "opencode.db");
@@ -184,18 +183,18 @@ export function readHermeticSessions(dataHome: string): SessionRecord[] {
     const sessions = db.prepare("SELECT id FROM session_v2 ORDER BY time_created").all() as Array<{
       id: string;
     }>;
-    const prompts = db
-      .prepare("SELECT session_id, data FROM session_message WHERE type = 'system' ORDER BY seq")
+    const messages = db
+      .prepare("SELECT session_id, data FROM session_message WHERE type = 'user' ORDER BY seq")
       .all() as Array<{ session_id: string; data: string }>;
     return sessions.map((session) => ({
       id: session.id,
-      systemPrompts: prompts
-        .filter((prompt) => prompt.session_id === session.id)
-        .map((prompt) => {
+      userMessages: messages
+        .filter((message) => message.session_id === session.id)
+        .map((message) => {
           try {
-            return (JSON.parse(prompt.data) as { text?: string }).text ?? prompt.data;
+            return (JSON.parse(message.data) as { text?: string }).text ?? message.data;
           } catch {
-            return prompt.data;
+            return message.data;
           }
         }),
     }));
