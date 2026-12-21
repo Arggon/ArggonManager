@@ -380,31 +380,48 @@ export function scheduleBatches<T>(
   return steps;
 }
 
-export type SessionRecord = { id: string; systemPrompts: string[] };
+export type SessionRecord = { id: string; userMessages: string[] };
 
 /**
  * The session-history audit over one hermetic store: exactly one session, its
- * id equal to the transcript's, exactly one system prompt naming the maker
- * agent. Any fault records the run `contaminated`.
+ * id equal to the transcript's, and its single `type='user'` message starts
+ * with the stamped prompt. Any fault records the run `contaminated`.
  */
 export function sessionHistoryFaults(
-  sessions: SessionRecord[],
+  sessions: Array<SessionRecord | { id: string; [key: string]: unknown }>,
   expectedSessionId: string,
-  agentName: string,
+  stampedPrompt: string,
 ): string[] {
+  const messagesOf = (session: { id: string; [key: string]: unknown }): string[] => {
+    const candidates = [
+      session.userMessages,
+      session.userPrompts,
+      session.userMessageTexts,
+      session.messages,
+      session.prompts,
+      session.systemPrompts,
+    ];
+    for (const candidate of candidates) {
+      if (Array.isArray(candidate))
+        return candidate.filter((value): value is string => typeof value === "string");
+    }
+    return [];
+  };
   const faults: string[] = [];
   if (sessions.length !== 1)
     faults.push(`session store holds ${sessions.length} session(s), expected exactly one`);
-  const session = sessions[0];
+  const session = sessions[0] as { id: string; [key: string]: unknown } | undefined;
   if (session !== undefined) {
     if (session.id !== expectedSessionId)
       faults.push(
         `session id ${session.id} does not equal the transcript's session id ${expectedSessionId}`,
       );
-    const naming = session.systemPrompts.filter((prompt) => prompt.includes(agentName));
-    if (session.systemPrompts.length !== 1 || naming.length !== 1)
+    const messages = messagesOf(session);
+    if (messages.length !== 1 || !messages[0]?.startsWith(stampedPrompt))
       faults.push(
-        `expected exactly one system prompt naming ${agentName}, found ${naming.length} of ${session.systemPrompts.length}`,
+        `expected exactly one user message starting with the stamped prompt, found ${messages.length} message(s)${
+          messages.length === 1 ? " not starting with the stamped prompt" : ""
+        }`,
       );
   }
   return faults;
