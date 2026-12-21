@@ -106,3 +106,10 @@ does NOT prove: nothing beyond the reading
 - read: the patch (three added lines and one deleted in `cli/src/cli.ts`), the rubric, the probe, the stamped prompt's first lines (no arm, no experiment word), the spec sections, and the record's note.
 - one deviation, accepted and now on the record: the record first named two patch sites; at the pinned base both entry points share one operation, so the patch removes the top-level `path` at the CLI's emission only, and the rubric's red state is unchanged. Record 029 carries the dated note; its hypotheses and thresholds are byte-identical to the merge.
 - acceptance: row 7 met; one flip. Rows 8 to 10 wait for the pilot.
+
+### 2026-12-21 @arggon-delivery-lead
+before the first run of the new pilot (delivery lead, Stage 4, 2026-12-21).
+
+Reassessment after the merge of PR #930 (`a9f7d299671c1f29e4a308339baccdc7842feee3`): the verdict was bound to `634d5ec97`; the last commit `9e472bcb4` changed only `smoke/ablation-graders.ts` (one predicate, `baseCommitReadable`), its test file and two fixtures under `smoke/fixtures/paired-ablation/t3-defect-context/`. The lead read them: the predicate skips the pinned-base test when the base cannot be read, an always-on test checks the patch against a stored context window, and CI's full run passed (189 files, 4,122 passed, 2 skipped). The approval stands for the merged head.
+
+Fixed before the run, as the record's budget requires: the seed is 804527, so the trial shuffle is determined before any session exists. The command, from merged `main`: `npm run smoke:opencode:ablation -- --block --task T3 --trials 3 --seed 804527 --reviewer off`, after `--preflight`, with `ABLATION_TMP_DIR` under `/tmp/opencode/arggon-stage4/pilot/replicas` and the outputs under `/tmp/opencode/arggon-stage4/pilot/out-<timestamp>`. The maker model is the harness's first pinned candidate, the subject of the measurement. The run is alone: no other model-driven work runs while it does.
