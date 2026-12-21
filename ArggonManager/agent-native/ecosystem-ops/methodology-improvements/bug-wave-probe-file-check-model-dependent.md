@@ -9,8 +9,7 @@ parent: methodology-improvements
 labels: [tests, smoke, tooling]
 priority: p2
 created: "2026-10-05"
-updated: "2026-12-20"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-wave-probe-file-check-model-dependent
+updated: "2026-12-21"
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-improvements/bug-wave-probe-file-check-model-dependent.md
