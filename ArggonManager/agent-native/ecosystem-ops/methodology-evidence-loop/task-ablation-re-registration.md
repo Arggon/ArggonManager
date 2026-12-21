@@ -68,3 +68,9 @@ What is registered, in one place:
 - Hypotheses and thresholds, written before any run: self-verification complete in at least 2 of 3 arm A runs against at most 1 of 3 in each other arm; kernel refusals, duration and tool calls lower in arm A by median; scope violations 0 as a floor check. The pilot shows direction and feasibility only; no pruning decision is taken from it.
 
 What remains before the first run: the harness must carry T3 (task definition, the defect patch, its rubric and probe, the item stamp), which is a separate code change; the process metrics implementation must be merged; and `task-d6-grader3-probe-re-run-kept-tips` must record what the first rubric check reads on the nine kept tips.
+
+### 2026-12-21 @arggon-delivery-lead
+the rubric's first check is settled before the first run (delivery lead, Stage 4; the condition record 029 names in its threats). `task-d6-grader3-probe-re-run-kept-tips` is closed with its evidence: the T1 fixture probe re-run against each of the nine kept tips reads `chore(tasks): cancelled task-probe-cancel-grade` nine times. The first pilot's failing reading came from its own sensitivity script, which symlinked the base `node_modules` and so read the base's built library; `gradeReplica` on `main` runs `npm ci` at the tip and is not affected. No harness bug was filed.
+The same closure carries a correction: the explanation given while closing PR #924, that the probe's branch resolution failed, was wrong.
+
+Row added to this contract before the registration starts (row 7): T3 registered in the harness, with the probe red on the patched setup commit in a model-free build of every arm. Record 029 names this registration as a separate code change that must exist before the first run.
