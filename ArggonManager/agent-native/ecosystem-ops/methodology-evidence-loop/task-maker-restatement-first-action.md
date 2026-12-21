@@ -47,3 +47,21 @@ Measured compliance, as recorded on `task-maker-self-verification-contract` in i
 
 ### 2026-12-21 @arggon-delivery-lead
 Split record. Created from `task-maker-self-verification-contract` on the product manager's decision at Gate B, relayed by the lead: that item merges without the first-action restatement, option B of the d5 brief there, and the self-verification blocks and the red to green pair stay. This item receives the restatement half of that item's row 1 and the open decision d5, re-briefed in the next comment with the options the decision leaves open. The removal travels in PR #901.
+
+### 2026-12-21 @arggon-delivery-lead
+decide: d5, the first-action restatement in the maker contract, moved from `task-maker-self-verification-contract`
+
+**The question.** The restatement duty is out of the maker contract and measured at 1 in 8 dispatched sessions. Should it be dropped, retried with a structural mechanism, or kept as prose?
+
+**Why it matters.** A template sentence is the only lever tried, and it did not hold: about 450 bytes in every maker template of every adopter and a promise no reviewer can rely on. A structural mechanism costs the lead a check before every dispatched maker continues. Keeping the prose ships a rule the record shows is not followed.
+
+**The options.**
+- A. Drop it. Consequence: the maker contract is the self-verification report alone, this item is cancelled with the measurement as its record, and the pin keeps the prose out.
+- B. Retry with a structural mechanism. Consequence: a spec first, then the restatement as a required first comment that the delivery lead verifies before the maker continues, or a kernel or reviewer refusal, then the pre-registered live run the acceptance row names: at least 8 conclusive sessions over at least 2 models, first in at least 7 of 8.
+- C. Keep the prose. Consequence: the bullet returns to the three templates and the rule home with the measured 1 in 8 stated on the PR, and the d3 window restarts from that merge.
+
+**The recommendation.** A. The measurement is the decision: one first-action restatement in 8 sessions across 3 models and 4 runs, and the one hit came in the first session after the wording improved, on a two-session sample. The self-verification report is followed and is what d3 measures.
+
+**The strongest argument against.** The restatement is the only duty that checks the maker understood the item before it spends a run, and the report cannot stand in for it: a maker that misreads the acceptance contract can still write a well-formed block for the wrong change. The one compliant session is also one of only two that ran with the worked example, so the prose may have started working on the day it is removed.
+
+**The default.** If no answer arrives by 2027-01-17, A applies: the restatement is dropped and this item is cancelled with the measurement as its record. Nothing is re-added without a `decided:` comment.
