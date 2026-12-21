@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-maker-self-verification-contract
 title: "Maker self-verification contract: a dispatched maker restates the problem first and posts its evidence per criterion before handoff"
 assignee: arggon-delivery-lead
@@ -9,8 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, agents]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T00:08:10.302Z"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-maker-self-verification-contract
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-maker-self-verification-contract.md

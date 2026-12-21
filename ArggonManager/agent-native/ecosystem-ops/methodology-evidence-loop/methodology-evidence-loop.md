@@ -147,3 +147,10 @@ Correction to the close-out note above, written minutes later: the story has 20 
 ### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate B reached and reported; wait for the product manager. On each decided: comment: d5 applies A, B or C on PR #901 (branch feat/task-maker-self-verification-contract, worktree kept); d4 runs the 18…
 - branch: main
 - open questions: d1 hold 2027-01-03; d2 option 1 by default 2027-01-17; d4 hold 2027-01-17; d5 hold 2027-01-17; s7 parked, restatement compliance 1 of 8 sessions; s9 and s10 prepared, not run; eval round P1 shows zer…
+
+### 2026-12-21 @arggon-delivery-lead
+d3 window start. `task-maker-self-verification-contract` merged in PR #901, squash `b4b1199cbcc60bb7143ad3c86b98dc0979d7c15d`, merged 2026-12-21T03:21:06Z. The window is the first 30 items whose first verdict is dated after that merge, or 2027-02-15, whichever comes first, measured with `npm run loop:report -- --since 2026-12-21`. The rule is the one re-registered above on 2026-12-21; the date condition is new, from the product manager's order at Gate B. The evaluation item is `task-evaluate-maker-contract-d3-rule`; the evaluation itself is not started.
+
+Follow-ups filed since Gate B, all under this story: `task-maker-restatement-first-action` (decision d5, default drop, 2027-01-17); `task-paired-ablation-agent-directed-harness` (the s9 harness, claimed); `task-evaluate-maker-contract-d3-rule` (this window); `bug-hermetic-seeding-wrong-integration-id` (the cause of the recorded 00:10 UTC pre-flight failure). The verdict on `task-maker-self-verification-contract` records two live runs on the split build: on the pinned default the report was posted in 3 of 4 dispatched sessions, the one miss before the trigger sentence was corrected.
+
+Open leaves under this story with this comment: 23, counted as the items with status `todo` or `in_progress` under `methodology-evidence-loop` by `npm run arggon -- list --parent methodology-evidence-loop --json`. `task-maker-self-verification-contract` is not counted: auto-done flipped it to done in `746c4d711`.
