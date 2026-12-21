@@ -8,8 +8,7 @@ branch: feat/task-loop-health-report
 parent: methodology-evidence-loop
 labels: [telemetry, tooling, methodology]
 created: "2026-12-20"
-updated: "2026-12-20"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-loop-health-report
+updated: "2026-12-21"
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-loop-health-report.md

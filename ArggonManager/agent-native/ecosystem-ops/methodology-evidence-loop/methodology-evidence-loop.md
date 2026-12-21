@@ -111,3 +111,15 @@ Final rule. Window: the first 30 items whose first verdict is dated after `s7` (
 - write the d3 brief recommending revert: first-pass request-changes 5 or more of 30, or multi-round 2 or more of 30.
 
 This is a regression tripwire, not proof. An improvement may be claimed only when the 95 percent Wilson interval of the window rate lies below 7.8 percent, and the interval is reported with n; never the bare rate.
+
+### 2026-12-21 @arggon-delivery-lead
+Pre-flight, 2026-12-21 00:10 UTC, main smoke in a clean clone, in the order the product manager set.
+- Pinned default `opencode-go/deepseek-v4.1-flash`: exit 1 at setup, `could not seed the hermetic HOME: the host has no credential for opencode-go`. A credential-seeding failure, not a quota wall.
+- `opencode-go/beam-contributor`: exit 1, the same line.
+- Free tier `opencode/deepseek-v4.1-flash-free`: served. It passed 34 checks with no failure and then 59 more in a second attempt before the lead stopped both. Both attempts ran the full suite by mistake: the worker passed a partial-run selector as a flag the harness does not know, and the harness ignored it. That is the lead's brief and the lead's stop, recorded as such.
+- No refill date or duration was stated by the provider in any of these logs. The only wall text ever measured is the 429 `FreeLimitGoActiveError` of the Gate A runs at 23:47 UTC, with `retryAfterMs` between 3.6 and 4.5 million (about 60 to 75 minutes).
+- Standing rule until further notice: the free tier is the only model that has carried model-driven work today; it is used for one run at a time, alone, and a run that meets the wall is recorded inconclusive.
+
+### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate B stop reached once the evals paired round of task-evals-without-skill-arm reports: write the Gate B report. Open decisions d1, d2, d4, d5; s7 parked on d5; s9 and s10 prepared, not run
+- branch: main
+- open questions: d5 (maker contract restatement, hold 2027-01-17); d4 (second-family review, hold 2027-01-17); d2 (evidence flow, option 1 by default 2027-01-17); d1 (friction producer, hold 2027-01-03); provider wal…
