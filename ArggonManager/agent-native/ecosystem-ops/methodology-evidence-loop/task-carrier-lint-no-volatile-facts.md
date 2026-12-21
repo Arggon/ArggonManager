@@ -27,14 +27,14 @@ Requested work: Carrier lint: the methodology carriers state no volatile fact ou
 
 ## Acceptance
 
-- [ ] A doc-contract test flags, outside exempt regions, ISO dates, byte and size figures, digit-based counts with a noun, PR and issue references, commit ids, file line references and dependency version triplets, in the three carriers, ArggonManager/docs/references/*.md, runbooks/*.md, skills/arggon-cli/SKILL.md and its references, the root AGENTS.md and templates/docs/AGENTS.md
-- [ ] The test fails on at least 3 real past drift instances at their pre-fix revisions (the commits are named on this item) and passes on the cleaned text
-- [ ] It passes on main with a committed allowlist of existing findings whose entries cite filed item ids, in the shape of spec analyze --save-baseline; a test pins that the allowlist can shrink but not grow
-- [ ] A throwaway new volatile fact outside the allowlist fails it, shown by a test or a recorded run
-- [ ] Each open item of the class where a carrier restates a fact that drifted is either closed here by delete-and-point where its statements are in scope, or stays open with its allowlist entry citing its id; the mapping is recorded on this item
-- [ ] Every exemption is justified in the test file header or the PR, and every remediation deletes the restatement and points at the authority or makes a check read the authority; no number is corrected by hand
-- [ ] The item records its classification under ADR 0017 with reasons, and the PR states its impact class, Behavioral per ADR 0016 because a new CI check is a pipeline step; no new CLI, MCP or native surface
-- [ ] ArggonManager/docs/references/orchestration.md is not edited by this PR, because task-maker-self-verification-contract owns it in this wave; its findings sit in the allowlist citing a filed item
+- [x] A doc-contract test flags, outside exempt regions, ISO dates, byte and size figures, digit-based counts with a noun, PR and issue references, commit ids, file line references and dependency version triplets, in the three carriers, ArggonManager/docs/references/*.md, runbooks/*.md, skills/arggon-cli/SKILL.md and its references, the root AGENTS.md and templates/docs/AGENTS.md
+- [x] The test fails on at least 3 real past drift instances at their pre-fix revisions (the commits are named on this item) and passes on the cleaned text
+- [x] It passes on main with a committed allowlist of existing findings whose entries cite filed item ids, in the shape of spec analyze --save-baseline; a test pins that the allowlist can shrink but not grow
+- [x] A throwaway new volatile fact outside the allowlist fails it, shown by a test or a recorded run
+- [x] Each open item of the class where a carrier restates a fact that drifted is either closed here by delete-and-point where its statements are in scope, or stays open with its allowlist entry citing its id; the mapping is recorded on this item
+- [x] Every exemption is justified in the test file header or the PR, and every remediation deletes the restatement and points at the authority or makes a check read the authority; no number is corrected by hand
+- [x] The item records its classification under ADR 0017 with reasons, and the PR states its impact class, Behavioral per ADR 0016 because a new CI check is a pipeline step; no new CLI, MCP or native surface
+- [x] ArggonManager/docs/references/orchestration.md is not edited by this PR, because task-maker-self-verification-contract owns it in this wave; its findings sit in the allowlist citing a filed item
 
 ## Notes
 
