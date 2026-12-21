@@ -8,6 +8,7 @@ labels: [methodology, agents]
 created: "2026-12-21"
 updated: "2026-12-21"
 ---
+
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-maker-restatement-first-action.md
   Leaves live only under a story. id is the filename stem: task-maker-restatement-first-action.
@@ -46,9 +47,11 @@ Measured compliance, as recorded on `task-maker-self-verification-contract` in i
 ## Notes
 
 ### 2026-12-21 @arggon-delivery-lead
+
 Split record. Created from `task-maker-self-verification-contract` on the product manager's decision at Gate B, relayed by the lead: that item merges without the first-action restatement, option B of the d5 brief there, and the self-verification blocks and the red to green pair stay. This item receives the restatement half of that item's row 1 and the open decision d5, re-briefed in the next comment with the options the decision leaves open. The removal travels in PR #901.
 
 ### 2026-12-21 @arggon-delivery-lead
+
 decide: d5, the first-action restatement in the maker contract, moved from `task-maker-self-verification-contract`
 
 **The question.** The restatement duty is out of the maker contract and measured at 1 in 8 dispatched sessions. Should it be dropped, retried with a structural mechanism, or kept as prose?
@@ -56,6 +59,7 @@ decide: d5, the first-action restatement in the maker contract, moved from `task
 **Why it matters.** A template sentence is the only lever tried, and it did not hold: about 450 bytes in every maker template of every adopter and a promise no reviewer can rely on. A structural mechanism costs the lead a check before every dispatched maker continues. Keeping the prose ships a rule the record shows is not followed.
 
 **The options.**
+
 - A. Drop it. Consequence: the maker contract is the self-verification report alone, this item is cancelled with the measurement as its record, and the pin keeps the prose out.
 - B. Retry with a structural mechanism. Consequence: a spec first, then the restatement as a required first comment that the delivery lead verifies before the maker continues, or a kernel or reviewer refusal, then the pre-registered live run the acceptance row names: at least 8 conclusive sessions over at least 2 models, first in at least 7 of 8.
 - C. Keep the prose. Consequence: the bullet returns to the three templates and the rule home with the measured 1 in 8 stated on the PR, and the d3 window restarts from that merge.
