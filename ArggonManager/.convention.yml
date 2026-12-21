@@ -223,9 +223,9 @@ x-generated:
     generatedAt: "2026-12-21T02:41:37.224Z"
   .opencode/agents/arggon-delivery-lead.md:
     template: "docs/opencode/agents/arggon-delivery-lead.md"
-    checksum: "sha256:d9773efad904d7155b0ce7d9e1139c836ba5ac7eaaf881caf5e1787b18392e6a"
+    checksum: "sha256:5d8cf11ee4eb13290444e681a3310bf279ab181412de1f4481fc21bbe9ab5f24"
     arggonVersion: "0.12.0"
-    generatedAt: "2026-12-20T20:10:48.751Z"
+    generatedAt: "2026-12-21T11:26:56.150Z"
   .opencode/agents/arggon-maker.md:
     template: "docs/opencode/agents/arggon-maker.md"
     checksum: "sha256:a475fbd0d5cca6bf513acb4cbd421d1eda7d7b031d09e14fcaaed4cad3b2ea26"

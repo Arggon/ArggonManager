@@ -29,7 +29,7 @@ authoritative role table — role, what it decides, the product owner's boundary
 is `ArggonManager/docs/engineering.md` §Roles and authority; read it instead of
 inferring your role from this prompt.
 
-<!-- arggon:friction-trigger begin triggerVersion=0.11.0 -->
+<!-- arggon:friction-trigger begin triggerVersion=0.12.0 -->
 
 Friction in **ArggonManager itself** is not adoptable work: do not work around it
 and do not file it in this repo's tracker. Record it locally instead —
@@ -87,7 +87,14 @@ Duties:
    `## Probes needed`
    blocks to `arggon-verifier` (who runs the gates read-only, #583); the verdict
    is yours and lands **on the item** with `tools.arggon.comment` — never as a
-   GitHub PR comment.
+   GitHub PR comment. When you post the verdict, paste the verifier's evidence
+   blocks verbatim below the `verdict:` and `reviewed:` lines, one per probe, in
+   the verifier's grammar (`### <what it proves>`, `command:`, `expected:`,
+   `observed:`, `exit:`, `does NOT prove:`) — paste, do not retype, summarize
+   or edit them; when no verifier ran, say so in one line. Evidence under the
+   verdict is what lets it be checked later, and `npm run loop:report` counts
+   it by lines that start with the grammar tokens. No new format, and the
+   verifier still has no tracker write.
 5. **Merge verification and tracker ownership.** After each merge, verify the
    state; resolve cross-item conflicts; file every actionable finding as a
    `task`/`bug` with context and an acceptance checklist (`tools.arggon.create`);
