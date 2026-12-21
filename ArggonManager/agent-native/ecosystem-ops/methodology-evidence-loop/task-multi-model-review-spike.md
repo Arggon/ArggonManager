@@ -34,3 +34,36 @@ Requested work: Multi-model review spike: prepare the diff set, the protocol and
 Work order and risk triage at claim (Stage 3, `s10`).
 Prepare only. A read-only availability check of a second model family for headless runs, without printing secrets. The diff set: items with two or more request-changes rounds plus an equal number of first-pass approvals sampled deterministically, rule written down. The protocol and a `decide:` brief. No diff leaves for a second provider without a recorded `decided:` comment.
 Risk triage: no risk trigger while nothing is sent. A run on a second provider would be a data-boundary decision and is exactly what the brief asks.
+
+### 2026-12-21 @arggon-delivery-lead
+Multi-model review spike: preparation record (Stage 3, `s10`). Read-only run by a worker, checked and recorded by the lead. Nothing was sent to any provider.
+
+1. Availability, measured, ids only. Non-GLM families are configured for headless runs on this machine: DeepSeek (`deepseek/deepseek-flash`, `deepseek/deepseek-v4-pro`, `opencode/deepseek-v4.1-flash-free`, `opencode-go/deepseek-v4.1-flash`), Kimi (`opencode-go/kimi-k3.1-pro-fast`), Muse Ember, Hy4, and local servers (Qwen, LFM, Inkling). The smoke harnesses take a model through `OPENCODE_SMOKE_MODEL` (`smoke/opencode-model.ts:25`) and `OPENCODE_WAVE_MODEL` (`:33`); the evals runner takes none.
+Two limits measured today. `opencode-go` models cannot be seeded into a hermetic home on this host: the pre-flight probes for the pinned default and for `opencode-go/beam-contributor` both exit 1 at setup with `could not seed the hermetic HOME: the host has no credential for opencode-go`. And `opencode-go` reported its weekly usage limit to the lead's own workers today. `deepseek/deepseek-v4-pro` is a separate paid provider and was not probed.
+Reviewer of another family: DeepSeek V4 Pro through `deepseek/` first (other family, other provider, no hermetic seeding needed); fallback Kimi through `opencode-go` in a non-hermetic harness; last resort the same family on another provider, declared as such.
+
+2. Diff set, 18 items, measured with `npm run loop:report` on `main` at `1afb09445`.
+Nine with two or more request-changes rounds:
+1. `bug-convention-md-acceptance-terminator-framing`, RR, PR #613, merge `ea9b3adde`
+2. `bug-engineering-doc-stale-adr-statuses`, RR, PR #618, merge `bbe1f4eb9`
+3. `bug-three-acceptance-parsers-diverging`, RRA, PR #611, merge `143f74c5d`
+4. `bug-unclaim-leaves-worktree-record-without-reaper`, RR, PR #596, squash `4e1693837`
+5. `bug-validate-does-not-check-frontmatter-present`, RR, PR #619, merge `8f7f2f3a8`
+6. `task-cli-start-remediation-tail-clipped-on-human-channel`, RRAA, PR #608, merge `f5f6e16d0`
+7. `task-explore-adopter-feedback-channel`, RR, PR #586, merge `12df1ee0d`
+8. `task-seam-footprint-config-inline-evaluation`, RRA, PR #754, merge `9c11c9301`
+9. `task-zcode-goal-mode`, RRRRA, PR #605, merge `6bc995bab`
+Nine first-pass approvals. Rule: the nine most recent by first-verdict date, ties broken by id ascending.
+10. `bug-wave-probe-file-check-model-dependent`, A, squash `4ef31c785` (#896)
+11. `task-file-smoke-opencode-red-on-main`, A, squash `bb59e4c3e` (#895)
+12. `task-friction-trigger-compliance-resweep`, A, squash `c00bd4669` (#891)
+13. `bug-auto-merge-armed-not-merged`, AA, PR #861, merge `4319aaf56`
+14. `bug-native-comment-lost-update`, AA, PR #860, merge `32c487a1f`
+15. `task-board-columns-sort-cards-by-most-recently-modified`, A, PR #858, merge `8ca095279`
+16. `task-columns-view-shows-only-task-and-bug-leaves`, A, PR #859, merge `41aca76a9`
+17. `task-adr-0019-resolve-proposed-status`, A, PR #853, merge `487ab3372`
+18. `task-board-build-stamp`, A, PR #854, merge `91f2ebe7c`
+
+3. Protocol. For each item send: the unified diff of its completing range (`<merge>^1..<merge>`, or `<sha>^..<sha>` for a squash); its live acceptance contract as ticked at the landing commit; two lines quoting the review bar and the verdict convention of `ArggonManager/docs/engineering.md`. Ask for exactly one verdict in the recorded convention plus the single strongest objection, one paragraph at most. Scoring: a script compares the verdict with the recorded final verdict (agrees, adds a real finding, raises a false positive); a real finding is one whose quoted line exists in the diff and whose claim survives the lead's re-read; the lead adjudicates disagreements against the recorded evidence, with the rule written down before any run. One run per item, 18 in total; one retry on a provider wall only. Never sent: secrets, tracker comment history, anything outside the completing diff range. Recorded per run: provider and model id, date, verdict, objection, score. Stop rule: any provider refusal, quota wall, or ambiguity about sending repository code ends the spike, recorded as not run, with no partial sends.
+
+4. Decision d4 is requested in the next comment.
