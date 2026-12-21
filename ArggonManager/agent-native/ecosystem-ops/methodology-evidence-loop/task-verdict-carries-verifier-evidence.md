@@ -1,0 +1,31 @@
+---
+type: task
+status: todo
+id: task-verdict-carries-verifier-evidence
+title: "Verdict carries the verifier's evidence verbatim (decision d2, option 1)"
+parent: methodology-evidence-loop
+labels: [review, methodology]
+created: "2026-12-21"
+updated: "2026-12-21"
+---
+# Verdict carries the verifier's evidence verbatim (decision d2, option 1)
+
+## Context
+
+Decision d2 on `task-loop-health-report`, answered by the product owner on 2026-12-21 (`decided:` comment `777d8a85a`): option 1 now. The verifier role cannot write to the tracker, so the evidence of what was run reaches an item only through the delivery lead's verdict comment. Of the 129 verdicts since the reviewer and verifier split, `npm run loop:report` counted 15 with an `expected:` line, 11 with `observed:` and 4 with `exit:`, and two of those only mention the words in prose.
+
+The change: the delivery lead's verdict comment carries, below the `verdict:` and `reviewed:` lines, the verifier's evidence blocks verbatim, one per probe, in the existing grammar (`### <what it proves>`, `command:`, `expected:`, `observed:`, `exit:`, `does NOT prove:`). When no verifier ran, the verdict says so in one line. One grammar, no new format, and no permission change for the verifier. Option 2, an evidence-only comment grammar for the verifier, stays closed until the re-measure in `task-evaluate-d2-evidence-adoption` says option 1 shows no adoption.
+
+Impact class: Behavioral (ADR 0016). The rule's home is the verdict convention in `ArggonManager/docs/engineering.md` §Review verdicts; `ArggonManager/docs/agents.md` only points. The metric fix `task-loop-report-token-match-line-anchored` lands first so the adoption measure counts line-anchored fields only.
+
+## Acceptance
+
+- [ ] `task-loop-report-token-match-line-anchored` is merged before this item's merge, so the adoption measure cannot count a prose mention
+- [ ] `ArggonManager/docs/engineering.md` §Review verdicts states the rule: below the `verdict:` and `reviewed:` lines the verdict carries the verifier's evidence blocks verbatim, one per probe, in the existing grammar (`### <what it proves>`, `command:`, `expected:`, `observed:`, `exit:`, `does NOT prove:`), and in one line when no verifier ran; the `s8` lint passes on the edit with no volatile fact outside a dated block
+- [ ] `templates/docs/opencode/agents/arggon-delivery-lead.md` and every seam that ships a lead contract or states the verdict format (the zcode and claude lead templates, the generated agent files, every skill copy) carry the same rule, and `npm run skills:sync` and `npm run workflow:sync` leave their generated copies byte-equal modulo the generated marker
+- [ ] `ArggonManager/docs/agents.md` only points to the rule and stays under its byte cap
+- [ ] The ADR that owns the verdict convention carries a dated note recording decision d2 option 1 with the `decided:` comment of 2026-12-21 on `task-loop-health-report` as its provenance, and no earlier text is rewritten
+- [ ] A test pins the lead template's new lines and fails when they are removed; no new format ships and the verifier gains no tracker write (option 2 stays closed)
+- [ ] The adoption rule is recorded on this item before the merge with the merge sha: adopted means at least 24 of the first 30 verdicts dated after the merge carry line-anchored `command:`, `expected:`, `observed:` and `exit:` fields, measured with `npm run loop:report -- --since <merge-date>`; otherwise option 2 is re-briefed
+- [ ] The item's own verdict demonstrates the format: it carries the verifier's evidence blocks verbatim below `verdict:` and `reviewed:`, or states in one line that no verifier ran
+- [ ] Unit and structure gates, `npm run context:report -- --strict`, `npm run workflow:check`, the lint and `npm run arggon -- validate` exit 0 on the PR head
