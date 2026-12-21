@@ -30,6 +30,7 @@ Nothing is cut in this item. The full runs (2 tasks × 3 arms × 5 trials) need 
 - [ ] The record names two or three candidate tasks where the carrier history narrative plausibly changes what a maker does, chosen by a stated rule
 - [x] The record restates the process metrics (self-verification compliance, scope discipline, duration, tool calls), the graders, the leakage audit, the budget and the pruning rule
 - [x] The re-registration's merge sha and date are recorded on this item before the first new run
+- [ ] T3 is registered in the harness (task definition, the defect patch, its rubric and probe, the item stamp) and the probe reads red on the patched setup commit in a model-free build of every arm
 - [ ] The pilot runs at the minimum count (3 arms × 3 trials), alone, with a passed pre-flight recorded before it
 - [ ] Pilot numbers are recorded on this item with n, variance, the leakage audit result and per-arm readings for every metric
 - [ ] Nothing is cut in this item, and the full runs wait for the product manager's go-ahead after the pilot report
