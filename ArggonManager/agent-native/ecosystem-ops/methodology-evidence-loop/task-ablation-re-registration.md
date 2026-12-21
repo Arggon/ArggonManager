@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-ablation-re-registration
 title: "Ablation re-registration: a new task set and process metrics with their own pilot before any full run (decision d6, option B)"
+assignee: arggon-delivery-lead
+branch: feat/task-ablation-re-registration
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T14:49:51.335Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-re-registration
 ---
 # Ablation re-registration: a new task set and process metrics with their own pilot before any full run (decision d6, option B)
 
