@@ -29,8 +29,9 @@ protocol makes the mining repeatable.
    approve/request-changes split; per-item verdict sequences (`A`/`R`);
    first-pass approval rate; items with two or more request-changes rounds and
    the maximum; share of verdicts carrying a `reviewed:` binding; for verdicts
-   dated 2026-10-10 or later, shares carrying `expected:`/`observed:`/`exit:`
-   blocks and `does not prove`; handoff count; tracker bytes, dated-comment
+   dated 2026-10-10 or later, shares carrying `command:`/`expected:`/`observed:`/
+   `exit:` blocks, how many carry all four together, and `does not prove`;
+   handoff count; tracker bytes, dated-comment
    bytes and their share, largest item file; open leaves and how many carry a
    priority. Windows by the dated comment header (`### YYYY-MM-DD @author`).
    Runs from source through `tsx`; no build or tracker write. Unknown CLI
@@ -42,8 +43,9 @@ protocol makes the mining repeatable.
      kernel's own `COMMENT_HEADING` (`lib/src/verdict.ts`); only the handoff
      heading has no kernel constant and stays local to the report.
    - **Evidence tokens** are line-anchored: a verdict block counts for
-     `expected:`, `observed:` or `exit:` only when a physical line starts with
-     that token, optionally indented and behind at most one Markdown list
+     `command:`, `expected:`, `observed:` or `exit:` only when a physical line
+     starts with that token, optionally indented and behind at most one Markdown
+     list
      bullet (`- ` or `* `), followed by end of line or whitespace; prose that
      merely mentions a token does not count. Case-insensitive. The phrase
      `does not prove` is still matched anywhere in the block (not
