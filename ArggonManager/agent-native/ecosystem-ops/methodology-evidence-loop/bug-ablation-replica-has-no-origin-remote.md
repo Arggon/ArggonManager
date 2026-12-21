@@ -79,3 +79,18 @@ exit: 0
 does NOT prove: the shallow-clone run; the maker reports it (`Tests 4 passed (4)` in a depth-1 clone after `npm ci`), not reproduced by the lead
 
 - acceptance: rows 1 to 4 met; four flips.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (unchanged; one unused import removed from the replica test)
+reviewed: 0c29f0208fb5155c77dff2582eabbe96f1fce348
+impact class: not applicable, as before.
+This supersedes the verdict at `a54f1cedf` and the one after it. Two CI failures followed that first head, both in the test the fix round added: it built from the ablation's pinned base commit, absent from CI's checkout, and it then left an unused import. Both are fixed at the reviewed head. No separate verifier ran; the delivery lead executed the probe below.
+
+### the lint is clean at the reviewed head
+command: `npm run lint`
+expected: exit 0
+observed: exit 0, no finding
+exit: 0
+does NOT prove: the full suite; CI's `cli` job owns that, and it is the gate that found both failures
+
+- acceptance: rows 1 to 4 met; four flips.
