@@ -29,3 +29,8 @@ Requested work: Multi-model review spike: prepare the diff set, the protocol and
 - [ ] If no second family is configured, the item records not run with the evidence
 
 ## Notes
+
+### 2026-12-21 @arggon-delivery-lead
+Work order and risk triage at claim (Stage 3, `s10`).
+Prepare only. A read-only availability check of a second model family for headless runs, without printing secrets. The diff set: items with two or more request-changes rounds plus an equal number of first-pass approvals sampled deterministically, rule written down. The protocol and a `decide:` brief. No diff leaves for a second provider without a recorded `decided:` comment.
+Risk triage: no risk trigger while nothing is sent. A run on a second provider would be a data-boundary decision and is exactly what the brief asks.
