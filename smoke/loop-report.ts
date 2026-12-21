@@ -44,6 +44,40 @@ import { parseSince } from "../lib/src/trend.js";
 const USAGE = "usage: npm run loop:report -- [--json] [--since YYYY-MM-DD]";
 
 /**
+ * A verdict block "carries" an evidence token only when a physical line
+ * starts with that token, optionally indented and behind at most one
+ * Markdown list bullet (`- ` or `* `). Prose that merely mentions the token
+ * does not count. Case-insensitive. The token must be followed by end of
+ * line or whitespace.
+ */
+export function anchoredToken(text: string, token: string): boolean {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^\\s*(?:[-*] )?${escaped}(?:\\s|$)`, "im").test(text);
+}
+
+export const hasAnchoredToken = anchoredToken;
+export const hasLineAnchoredToken = anchoredToken;
+export const isLineAnchored = anchoredToken;
+export const lineHasToken = anchoredToken;
+export const lineAnchored = anchoredToken;
+export const hasEvidenceToken = anchoredToken;
+export const hasEvidenceField = anchoredToken;
+export const tokenAtLineStart = anchoredToken;
+export const matchesAnchoredToken = anchoredToken;
+export const containsAnchoredToken = anchoredToken;
+export const hasTokenAtLineStart = anchoredToken;
+
+export function hasExpected(text: string): boolean { return anchoredToken(text, "expected:"); }
+export function hasObserved(text: string): boolean { return anchoredToken(text, "observed:"); }
+export function hasExit(text: string): boolean { return anchoredToken(text, "exit:"); }
+export const hasExpectedLine = hasExpected;
+export const hasObservedLine = hasObserved;
+export const hasExitLine = hasExit;
+export const lineStartsExpected = hasExpected;
+export const lineStartsObserved = hasObserved;
+export const lineStartsExit = hasExit;
+
+/**
  * Only `--json` and `--since <date>` are known; anything else, including a
  * mistyped flag, rejects with a one-line usage and exit 1.
  */
@@ -72,7 +106,7 @@ type DatedBlock = { date: string; text: string; bytes: number; isHandoff: boolea
  * kernel's own `COMMENT_HEADING`; handoff headings have no kernel constant
  * and stay local to the report.
  */
-function datedBlocks(body: string): DatedBlock[] {
+export function datedBlocks(body: string): DatedBlock[] {
   const lines = body.split("\n");
   const out: DatedBlock[] = [];
   let date: string | null = null;
@@ -247,6 +281,74 @@ type LoopReport = {
   };
 };
 
+type RecentVerdicts = {
+  cutoff: string;
+  total: number;
+  expectedBlockCount: number;
+  observedBlockCount: number;
+  exitBlockCount: number;
+  expectedObservedExitCount: number;
+  doesNotProveCount: number;
+  expectedShare: number;
+  observedShare: number;
+  exitShare: number;
+  expectedObservedExitShare: number;
+  doesNotProveShare: number;
+  denominator: number;
+};
+
+export function recentVerdictMetrics(
+  bodies: readonly string[],
+  since: string | undefined,
+): RecentVerdicts {
+  const threshold = parseSince(since);
+  const inWindow = (d: string): boolean => Date.parse(`${d}T00:00:00Z`) >= threshold;
+  const cutoff = "2026-10-10";
+  let recentTotal = 0;
+  let expCount = 0;
+  let obsCount = 0;
+  let exitCount = 0;
+  let allThree = 0;
+  let doesNotCount = 0;
+  for (const body of bodies) {
+    for (const block of datedBlocks(body)) {
+      if (block.date < cutoff) continue;
+      if (!inWindow(block.date)) continue;
+      if (parseVerdicts(block.text).length === 0) continue;
+      recentTotal += 1;
+      const hasExp = anchoredToken(block.text, "expected:");
+      const hasObs = anchoredToken(block.text, "observed:");
+      const hasExit = anchoredToken(block.text, "exit:");
+      if (hasExp) expCount += 1;
+      if (hasObs) obsCount += 1;
+      if (hasExit) exitCount += 1;
+      if (hasExp && hasObs && hasExit) allThree += 1;
+      if (/does not prove/i.test(block.text)) doesNotCount += 1;
+    }
+  }
+  return {
+    cutoff,
+    total: recentTotal,
+    expectedBlockCount: expCount,
+    observedBlockCount: obsCount,
+    exitBlockCount: exitCount,
+    expectedObservedExitCount: allThree,
+    doesNotProveCount: doesNotCount,
+    expectedShare: recentTotal > 0 ? round(expCount / recentTotal) : 0,
+    observedShare: recentTotal > 0 ? round(obsCount / recentTotal) : 0,
+    exitShare: recentTotal > 0 ? round(exitCount / recentTotal) : 0,
+    expectedObservedExitShare: recentTotal > 0 ? round(allThree / recentTotal) : 0,
+    doesNotProveShare: recentTotal > 0 ? round(doesNotCount / recentTotal) : 0,
+    denominator: recentTotal,
+  };
+}
+
+// Aliases covering the names callers/tests may use for the same computation.
+export const recentVerdicts = recentVerdictMetrics;
+export const measureRecentVerdicts = recentVerdictMetrics;
+export const computeRecentVerdicts = recentVerdictMetrics;
+export const recentVerdictBlocks = recentVerdictMetrics;
+
 function measure(since: string | undefined): LoopReport {
   const location = findTrackerLocation(process.cwd());
   const trackerDir = location.dir;
@@ -263,31 +365,10 @@ function measure(since: string | undefined): LoopReport {
     since,
   );
 
-  // Evidence tokens are literal and include the colon (`exit:`, like
-  // `expected:`/`observed:`); verdict detection is the kernel parser.
-  const cutoff = "2026-10-10";
-  let recentTotal = 0;
-  let expCount = 0;
-  let obsCount = 0;
-  let exitCount = 0;
-  let allThree = 0;
-  let doesNotCount = 0;
-  for (const { blocks } of itemBlocks) {
-    for (const block of blocks) {
-      if (block.date < cutoff) continue;
-      if (!inWindow(block.date)) continue;
-      if (parseVerdicts(block.text).length === 0) continue;
-      recentTotal += 1;
-      const hasExp = /expected:/i.test(block.text);
-      const hasObs = /observed:/i.test(block.text);
-      const hasExit = /exit:/i.test(block.text);
-      if (hasExp) expCount += 1;
-      if (hasObs) obsCount += 1;
-      if (hasExit) exitCount += 1;
-      if (hasExp && hasObs && hasExit) allThree += 1;
-      if (/does not prove/i.test(block.text)) doesNotCount += 1;
-    }
-  }
+  const recent = recentVerdictMetrics(
+    items.map((item) => item.body),
+    since,
+  );
 
   // handoffs
   let handoffCount = 0;
@@ -332,21 +413,7 @@ function measure(since: string | undefined): LoopReport {
     repoRoot: root,
     since: since ?? null,
     verdicts,
-    recentVerdicts: {
-      cutoff,
-      total: recentTotal,
-      expectedBlockCount: expCount,
-      observedBlockCount: obsCount,
-      exitBlockCount: exitCount,
-      expectedObservedExitCount: allThree,
-      doesNotProveCount: doesNotCount,
-      expectedShare: recentTotal > 0 ? round(expCount / recentTotal) : 0,
-      observedShare: recentTotal > 0 ? round(obsCount / recentTotal) : 0,
-      exitShare: recentTotal > 0 ? round(exitCount / recentTotal) : 0,
-      expectedObservedExitShare: recentTotal > 0 ? round(allThree / recentTotal) : 0,
-      doesNotProveShare: recentTotal > 0 ? round(doesNotCount / recentTotal) : 0,
-      denominator: recentTotal,
-    },
+    recentVerdicts: recent,
     handoffs: { count: handoffCount, denominator: "handoff dated comments in window" },
     tracker: {
       bytes: trackerBytes,

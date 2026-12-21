@@ -110,3 +110,57 @@ describe("loop-report: CLI arguments", () => {
     expect(() => parseCliArgs(["--since"])).toThrow(/usage: npm run loop:report/);
   });
 });
+
+import { anchoredToken, recentVerdictMetrics } from "./loop-report.js";
+
+describe("loop-report: evidence tokens are line-anchored", () => {
+  it("a verdict whose only expected: is inside a sentence is not counted", () => {
+    const body = [
+      "### 2026-10-11 @alice",
+      "verdict: approve",
+      "",
+      "- R2 (lines 205 to 221): prose expected: mentioned in a bullet",
+      "and observed: also in prose",
+    ].join("\n");
+    const r = recentVerdictMetrics([body], "2026-10-10");
+    expect(r.expectedBlockCount).toBe(0);
+    expect(r.observedBlockCount).toBe(0);
+  });
+
+  it("a verdict with a line starting with expected: is counted", () => {
+    const body = [
+      "### 2026-10-11 @alice",
+      "verdict: approve",
+      "",
+      "expected: foo",
+      "observed: bar",
+      "exit: 0",
+    ].join("\n");
+    const r = recentVerdictMetrics([body], "2026-10-10");
+    expect(r.expectedBlockCount).toBe(1);
+    expect(r.observedBlockCount).toBe(1);
+    expect(r.exitBlockCount).toBe(1);
+  });
+
+  it("bulleted evidence lines count", () => {
+    const body = [
+      "### 2026-10-11 @alice",
+      "verdict: approve",
+      "",
+      "- expected: foo",
+      "* observed: bar",
+      "  exit: 0",
+    ].join("\n");
+    const r = recentVerdictMetrics([body], "2026-10-10");
+    expect(r.expectedBlockCount).toBe(1);
+    expect(r.observedBlockCount).toBe(1);
+    expect(r.exitBlockCount).toBe(1);
+  });
+
+  it("anchoredToken unit", () => {
+    expect(anchoredToken("prose expected: here", "expected:")).toBe(false);
+    expect(anchoredToken("expected: here", "expected:")).toBe(true);
+    expect(anchoredToken("  - expected: here", "expected:")).toBe(true);
+    expect(anchoredToken("exit code 1", "exit:")).toBe(false);
+  });
+});

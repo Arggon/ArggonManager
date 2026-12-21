@@ -41,10 +41,13 @@ protocol makes the mining repeatable.
      `parseVerdicts` finds a verdict in it; plain dated headings use the
      kernel's own `COMMENT_HEADING` (`lib/src/verdict.ts`); only the handoff
      heading has no kernel constant and stays local to the report.
-   - **Evidence tokens** are matched anywhere in a verdict block as literal,
-     case-insensitive tokens: `expected:`, `observed:`, `exit:` — the colon
-     included, so prose like "exit code" or "exit status" does not count —
-     and the phrase `does not prove`.
+   - **Evidence tokens** are line-anchored: a verdict block counts for
+     `expected:`, `observed:` or `exit:` only when a physical line starts with
+     that token, optionally indented and behind at most one Markdown list
+     bullet (`- ` or `* `), followed by end of line or whitespace; prose that
+     merely mentions a token does not count. Case-insensitive. The phrase
+     `does not prove` is still matched anywhere in the block (not
+     line-anchored).
    - **Window rule** (`--since D`): per-item metrics (sequences, first-pass
      approvals/request-changes and their rates, items with >=2
      request-changes rounds, the maximum) are computed over each item's
