@@ -8,6 +8,7 @@ labels: [methodology, agents]
 created: "2026-12-21"
 updated: "2026-12-21"
 ---
+
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-maker-restatement-first-action.md
   Leaves live only under a story. id is the filename stem: task-maker-restatement-first-action.
@@ -19,10 +20,28 @@ updated: "2026-12-21"
 
 ## Context
 
-Requested work: First-action restatement for dispatched makers: decision d5 on a duty measured at 1 in 8 sessions.
+Requested work: First-action restatement for dispatched makers: decision d5 on a duty measured at 1 in 8 sessions
+
+Split from `task-maker-self-verification-contract`. That item's maker contract asked a dispatched maker for two things: first one bounded comment restating the problem in the maker's own words and the smallest change that satisfies the acceptance contract, and before handoff a self-verification report per live acceptance criterion. On the product manager's decision at Gate B the self-verification report merges and the restatement comes out. This item carries what came out and the decision still open on it.
+
+What came out: the first-action bullet in `templates/docs/opencode/agents/arggon-maker.md`, `templates/docs/zcode/arggon/agents/arggon-maker.md` and `templates/docs/claude/agents/arggon-maker.md`, and its paragraph in `ArggonManager/docs/references/orchestration.md` under `### Maker self-verification (dispatched makers)`. PR #901 removes them, and its pinning test `cli/src/maker-self-verification-contract.test.ts` asserts that no maker template and no rule home carries the restatement.
+
+Measured compliance, as recorded on `task-maker-self-verification-contract` in its note reviewed at `f12f51c7e4f2af76974e0f615552929a0aaa551b`. Four live runs, each alone, on one bug and one task fixture, the dispatch prompt naming logistics only. The restatement check asks for the restatement as the first comment on the item.
+
+- Run 1, free tier `opencode/deepseek-v4.1-flash-free`, 81 s, exit 1: the restatement check failed on both items.
+- Run 2a, pinned default `opencode-go/deepseek-v4.1-flash`, 124 s, exit 1: the restatement check failed on both items; every other check passed.
+- Run 2b, `opencode-go/beam-contributor`, 96 s, exit 1: the restatement check failed on both items, and the bug item had no pre-fix block and no block for its title-derived row.
+- Run 3, pinned default, 151 s, exit 1, after the worked example and the ordering clause were added in `f12f51c7e`: the bug item passed every check; the task item failed the restatement check only.
+- Totals: 3 models over 4 runs, 8 dispatched sessions. The restatement was the first comment in 1 of 8 sessions and in no other.
+- The one occurrence: run 3, the bug fixture, in the example's two-part shape, "Problem, in my words: greet.mjs returns "helo, maker!" instead of "hello, maker!", so `node check.mjs` exits 1." and "Smallest change that satisfies the acceptance contract: correct the greeting string in greet.mjs to "hello" and touch no other file."
+- The self-verification report, the half that stayed, was followed completely by the pinned default in both runs after its wording defined the pair shape (2a and 3).
 
 ## Acceptance
 
-- [ ] First-action restatement for dispatched makers: decision d5 on a duty measured at 1 in 8 sessions
+- [ ] Nothing re-adds the restatement to a maker template or to `ArggonManager/docs/references/orchestration.md` before a `decided:` comment from the product owner names one of the three options in the d5 brief below
+- [ ] Until then the pin holds: `cli/src/maker-self-verification-contract.test.ts` asserts that no maker template and no rule home carries the restatement
+- [ ] A retry starts only from a spec that names the structural mechanism, with no prose returning first: the restatement as a required first comment that the delivery lead verifies before the maker continues, or a kernel or reviewer refusal. The retry counts only if a pre-registered live run shows at least 8 conclusive dispatched sessions over at least 2 models with the restatement as the first comment in at least 7 of 8, each session recorded on this item with its model, its duration and its outcome, an inconclusive session replaced and not counted
+- [ ] Keeping the prose against the recommendation travels as a PR that states the measured 1 in 8 on its face, and the d3 rule window on `methodology-evidence-loop` restarts from that merge
+- [ ] The closing comment names the option and its date; on `drop` the item is cancelled with the measurement above as its record
 
 ## Notes
