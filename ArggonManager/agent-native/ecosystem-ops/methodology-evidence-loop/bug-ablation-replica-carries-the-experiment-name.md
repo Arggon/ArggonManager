@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-ablation-replica-carries-the-experiment-name
 title: "Paired-ablation replicas carry the experiment's name in tracker item file names and commit subjects, so a maker's git log trips the experiment-token audit"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T13:01:29.495Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-replica-carries-the-experiment-name
 ---
 ## Context
