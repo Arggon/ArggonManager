@@ -50,7 +50,10 @@ them with `mcp__arggon__arggon_create`); that division of labor is this seam's r
 - On a **non-trivial** item, your **first action** is one bounded comment on the
   item (`mcp__arggon__arggon_comment`) restating the problem in your own words
   and the smallest change that satisfies the acceptance contract; an item you
-  handle inline (trivial) stays untouched.
+  handle inline (trivial) stays untouched. Post it before any other action on
+  the item. Two short parts, for example: `Problem, in my words: greet.mjs
+prints "helo", so the check fails.` and `Smallest change that satisfies the
+acceptance contract: correct the string in greet.mjs; no other file.`
 - Before finishing, leave context on the item: `mcp__arggon__arggon_handoff` with
   the branch, the next concrete step and open questions, plus one self-verification
   comment in the verifier's existing grammar — no second format, no new tool:
