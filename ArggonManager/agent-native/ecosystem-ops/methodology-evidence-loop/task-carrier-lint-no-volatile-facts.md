@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-carrier-lint-no-volatile-facts
 title: "Carrier lint: the methodology carriers state no volatile fact outside dated notes, with a committed allowlist that only shrinks"
+assignee: arggon-delivery-lead
+branch: feat/task-carrier-lint-no-volatile-facts
 parent: methodology-evidence-loop
 labels: [docs, ci, tooling]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T00:08:17.013Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-carrier-lint-no-volatile-facts
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-carrier-lint-no-volatile-facts.md
