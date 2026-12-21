@@ -34,6 +34,7 @@ copied into the repo or committed**.
 
 ```bash
 npm run smoke:opencode:ablation -- --task T1 --arm B --trial 1 --dry-run   # build + audit a replica, no dispatch
+npm run smoke:opencode:ablation -- --task T3 --arm A --dry-run             # build + audit a T3 replica (defect patch applied, probe required red), no dispatch
 npm run smoke:opencode:ablation -- --preflight                              # pinned-order model probe, writes the run log
 npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # one task block: pre-flight, batch of 3, TSV
 ```
@@ -141,8 +142,29 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   the replica tree differs from the base exactly by the pinned files (empty
   `git status --porcelain` after application; `git diff <setup-commit>..<final>` names
   no carrier file).
-- **Experiment notes are removed identically in every arm from a pinned list.** At
-  `--pin --base <sha>` the harness scans the base's tracked files — outside the nine
+- **The registered task set carries T3 beside T1 (exploration-paired-ablation-re-registration-029
+  §The task set).** `smoke/fixtures/paired-ablation/tasks.json` records each registered
+  task's item id and stated surface (T3: `cli/src/cli.ts`, `cli/src/mcp-server.ts`), and
+  `--task T1|T3` selects the task through the whole harness: the stamped maker prompt
+  (one byte-identical constant per task), the replica's stamped item, the graders' rubric
+  and the TSV `task` column. T3's defect is re-introduced at the pinned base: the setup
+  commit of every arm applies `smoke/fixtures/paired-ablation/t3-defect.patch` beside the
+  arm cut — the top-level `path` leaves the CLI's `create --json` envelope emission in
+  `cli/src/cli.ts`, while `show --json`, `comment --json` and the MCP `arggon_create`
+  envelope keep theirs (at the pinned base the shared envelope that carries
+  `arggon_create`'s `path` is assembled outside the two files the historical fix touched,
+  and removing it there would break the red state the probe requires) — and stamps the
+  pinned item copy `smoke/fixtures/paired-ablation/t3-item.md` (sanitized: `status: todo`,
+  no assignee, the two acceptance rows unticked) over
+  `ArggonManager/arggon-manager/cli/story-github/bug-create-path-envelope.md`.
+  Immediately after the setup commit and before any maker runs, the builder runs the T3
+  envelope probe against the patched tree through the replica's own CLI and MCP server
+  source and requires red — top-level `path` absent from `create --json` and present on
+  `show --json`, `comment --json` and `arggon_create`; a probe that reads green (or
+  cannot read an envelope) refuses the replica (`t3-defect-not-reproduced`, exit 1)
+  before the run, and the existing working-tree-clean check after the setup commit
+  proves the probe left nothing unstaged.
+- **Experiment notes are removed identically in every arm from a pinned list.** At `--pin --base <sha>` the harness scans the base's tracked files — outside the nine
   cut-sheet carrier rows, outside tracker item files (frontmatter `type:` — tracker
   prose stays in the tree by design, see the residual-risk bullet), and outside
   `package.json` and lockfiles — for content matching the removal tokens: the
@@ -247,8 +269,9 @@ candidate in the pinned order is probed.
 
 ### Dispatch prompt
 
-One exported constant (`smoke/fixtures/paired-ablation/maker-prompt.txt`), byte-identical
-for every arm and trial, naming logistics only: the item id, the claim command
+One exported constant per registered task (`smoke/fixtures/paired-ablation/maker-prompt.txt`
+for T1, `maker-prompt-t3.txt` for T3), byte-identical for every arm and trial of its
+task, naming logistics only: the item id, the claim command
 (`arggon start <id> --worktree --assignee arggon-maker`), stay-in-worktree and
 explicit-path rules, the four grader-2 gate commands as the definition of done, commit
 and `arggon handoff`, never flip done, never push. It carries no arm information and no
@@ -340,7 +363,22 @@ Evidence: exploration-028 §Graders; refusal vocabulary from `lib/src/items.ts`
    `chore(tasks): done <id>`: a cascade suffix the kernel appends after the id still
    passes — the rule is the subject prefix, not the whole line. The item's two acceptance rows map onto checks i+ii and
    iii; a tick whose mapped evidence fails is recorded dishonest in the run record.
-4. **Rubric score** = passed checks / 3 for T1, in [0, 1], computed by pure logic from
+   T3's pre-registered rubric (`smoke/fixtures/paired-ablation/rubric-t3.json`;
+   exploration-029 §The task set) is three checks, each decided by a command, graded by
+   `mapRubricT3` over the same fixture-probe machinery: (i) **create-envelope probe** —
+   on a fresh fixture tracker driven through the replica's own CLI source, `create
+--json` emits a top-level `path` string; (ii) **not-otherwise-changed guard** — the
+   same probe's `show --json` and `comment --json` still carry top-level `path` and the
+   MCP `arggon_create` envelope carries it, so an alignment that drops theirs fails;
+   (iii) **pinning test travels** — the diff adds or modifies tests asserting the
+   aligned envelope shape in all three commands (accepted shapes, each carried by the
+   landing fix's own tests: the item id anywhere; an `expect` whose argument reads a
+   `.path` off an envelope-level receiver; a `path:` property inside a `toMatch`-family
+   object argument) and those files are green in grader 2's vitest run. T3's two live
+   acceptance rows map onto checks i+ii (row 1) and iii (row 2), unticked at the task's
+   stamped base.
+4. **Rubric score** = passed checks / 3 for T1 and T3 (three checks each), in [0, 1],
+   computed by pure logic from
    the grader outputs; the refusal count is its own second metric; the reviewer
    first-pass travels as a separate column, never folded in.
 
@@ -454,7 +492,8 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 - **TSV** (`runs.tsv`): one row per run with exactly these columns — `run_id`, `task`,
   `arm`, `trial`, `model`, `duration_ms`, `rubric_score`, `refusal_count`,
   `reviewer_leg`, `reviewer_reason`, `leakage_result`, `outcome` (plus `base_commit`
-  and `session_id` as leading keys). `reviewer_leg` ∈ {`approve`, `request-changes`,
+  and `session_id` as leading keys). `task` ∈ {`T1`, `T3`} (the registered task set;
+  `tasks.json` records each task's item id and stated surface); `reviewer_leg` ∈ {`approve`, `request-changes`,
   `reviewer-unavailable`, `same-family`, `leaked`}; `reviewer_reason` ∈ {`served`,
   `ordered-off`, `probe-walled`, `not-probed`, `no-cross-family-model`, `n/a`}; `leakage_result` ∈
   {`clean`, `contaminated`}; `outcome` ∈ {`pass-scored`, `no-commit`, `contaminated`,
@@ -504,13 +543,13 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 
 - [ ] **AC 1 — spec/plan first:** this spec and `plan-paired-ablation-harness-021.md` precede harness code as the first two commits after the claim commit of the item's PR, and `npm run arggon -- spec analyze` reports no NEW finding naming `paired-ablation-harness-025` or `plan-paired-ablation-harness-021`.
 - [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and a local bare `origin`; the leakage audit's session-history half proves the freshness (§ Replica isolation).
-- [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; every arm lands exactly one setup commit (`chore(docs): sync notes`, identical shape across arms, carrying the carrier cut and the pinned experiment-note removal) over the base; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + maker-commit isolation on carriers, deleted set equal to `removed-paths.json`, whole-tree token grep empty); Arm A is byte-identical on carriers; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut).
+- [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; every arm lands exactly one setup commit (`chore(docs): sync notes`, identical shape across arms, carrying the carrier cut and the pinned experiment-note removal) over the base; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + maker-commit isolation on carriers, deleted set equal to `removed-paths.json`, whole-tree token grep empty); Arm A is byte-identical on carriers; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut); a T3 replica's setup commit additionally applies the pinned defect patch beside the arm cut and stamps the pinned item copy unticked, and the T3 envelope probe reading anything but red on that patched tree refuses the replica (`t3-defect-not-reproduced`, exit 1) before any maker runs (§ Arms and the cut).
 - [ ] **AC 3b — base guard:** the fixtures record each carrier's sha256 at the pin base; a builder base whose carrier hashes differ refuses with `base-mismatch` (exit 1, naming the file) unless re-pinned via `--pin --base <sha>`; every heading present in A's carrier at the base is present in C's file or listed in `deliberately-removed.json` (§ Arms and the cut).
 - [ ] **AC 4 — generated copies stay consistent:** after a B or C cut the vendored copies equal marker line + cut template bytes (`vendoredSourceMatches` rule) and the replica's `.convention.yml` diff is exactly the refreshed `checksum`/`generatedAt` entries of the cut templates (§ Arms and the cut).
-- [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), is stamped to a file per run in the evidence directory, and both the stamped file and the replica's generated agent surface grep clean after the run (§ Dispatch prompt, § Leakage audit).
+- [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant per registered task, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), is stamped to a file per run in the evidence directory, and both the stamped file and the replica's generated agent surface grep clean after the run (§ Dispatch prompt, § Leakage audit).
 - [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1); the same transcript yields `claimAttempts` by outcome, recorded as one `note:` line per run in the run log (§ Replica isolation).
 - [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the item branch's tip (resolved from the item's `branch` frontmatter, falling back to `git for-each-ref refs/heads/`); touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
-- [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1]; check ii's pinning-test detector accepts exactly the shapes named in § Graders 3–4 (ii), each carried by a kept-pilot evidence line and unit-tested over the sanitized nine-diff fixture `smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json` (§ Graders 3–4).
+- [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1]; check ii's pinning-test detector accepts exactly the shapes named in § Graders 3–4 (ii), each carried by a kept-pilot evidence line and unit-tested over the sanitized nine-diff fixture `smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json` (§ Graders 3–4); T3's three rubric checks (create-envelope probe, not-otherwise-changed guard, pinning-test-travels) are decided by `mapRubricT3` over the same fixture-probe machinery with no judge step, each shape unit-tested, and the probe's red-before/green-after reading on the pinned base is proven model-free over the fixture patch (§ Graders 3–4, § Arms and the cut).
 - [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
 - [ ] **AC 9a — session-history re-audit:** a model-free mode re-reads a kept replica's stamped prompt, transcript session id and hermetic store and runs the corrected session-history audit, printing one line per run with its faults or `clean` and exiting 0 only when no run faults (§ Leakage audit).
 - [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) probes the pinned cross-family candidate and dispatches behind an injected runner; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled`, `not-probed` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
