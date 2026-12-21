@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractHeadings, headingCoverageFaults } from "./paired-ablation-core.js";
 import { loadFixtures } from "./ablation-fixtures.js";
+import { datedMakerComments, reportBlocks } from "./self-verification-blocks.js";
 
 /**
  * Internal fixture consistency only — no unit test asserts anchors against
@@ -177,5 +179,59 @@ describe("AC 8 — the rubric mapping is present for T1", () => {
       "pinning-test-travels",
       "done-subject-kept",
     ]);
+  });
+});
+
+describe("spec-ablation-process-metrics-026 — sanitized process-metrics fixtures", () => {
+  const metricsDir = join(import.meta.dirname, "fixtures/paired-ablation/process-metrics");
+  const transcript = readFileSync(join(metricsDir, "transcript.jsonl"), "utf8");
+  const item = readFileSync(join(metricsDir, "item.md"), "utf8");
+  const tasks = JSON.parse(readFileSync(join(fixtures.dir, "tasks.json"), "utf8")) as Record<
+    string,
+    { item: string; surface: string[] }
+  >;
+
+  it("tasks.json records T1's stated surface as the two status-commit-message files", () => {
+    expect(tasks.T1).toEqual({
+      item: "bug-cancel-commit-message-says-done",
+      surface: ["lib/src/tracker-commit.ts", "lib/src/update.ts"],
+    });
+  });
+
+  it("the trimmed transcript parses line by line and keeps the source run's recorded event classification", () => {
+    const lines = transcript.split("\n").filter((line) => line.trim() !== "");
+    const counts: Record<string, number> = {};
+    for (const line of lines)
+      counts[JSON.parse(line).type as string] = (counts[JSON.parse(line).type as string] ?? 0) + 1;
+    expect(counts).toEqual({ step_start: 23, step_finish: 23, text: 1, tool_use: 35 });
+  });
+
+  it("the replica item file keeps the maker's committed report intact (three well-formed blocks, handoff-closed)", () => {
+    const comments = datedMakerComments(item);
+    const blocks = comments.flatMap((comment) => reportBlocks(comment.lines));
+    const wellFormed = blocks.filter(
+      (block) =>
+        block.command !== "" &&
+        block.expected !== "" &&
+        block.observed !== "" &&
+        block.exit !== null,
+    );
+    expect(wellFormed).toHaveLength(3);
+    // The CLI handoff heading closes the report region: present in the
+    // maker's last comment, never parsed as a block.
+    expect(comments.at(-1)?.lines.some((line) => line.startsWith("### handoff "))).toBe(true);
+    expect(blocks.some((block) => block.heading.startsWith("handoff"))).toBe(false);
+  });
+
+  it("the fixtures carry no machine paths, session ids or home directories", () => {
+    for (const [name, text] of [
+      ["transcript.jsonl", transcript],
+      ["item.md", item],
+    ] as const) {
+      expect(text.includes("arggon-replica"), name).toBe(false);
+      expect(text.includes("/home/"), name).toBe(false);
+      expect(text.includes("arggondev"), name).toBe(false);
+      expect(/ses_[A-Za-z0-9]{6,}/.test(text), name).toBe(false);
+    }
   });
 });

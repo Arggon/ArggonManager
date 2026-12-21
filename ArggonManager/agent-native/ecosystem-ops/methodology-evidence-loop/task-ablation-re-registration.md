@@ -57,3 +57,20 @@ does NOT prove: that the registration exists; it is a separate code change the r
 - read: the whole record at both heads and the review round. The first head put T3's base at the parent of a fix that predates the carriers under test, which the harness would refuse, and had no threats section; both are corrected.
 - what the record says plainly, and this verdict repeats: under the stated rule exactly one task qualifies (T3, `bug-create-path-envelope`, a four-line fix in two files); the rule was not widened; the pilot runs on T3 alone; the full runs need a second qualifying task and the product manager's go-ahead. T3's dependence on its passage is the hypothesis under test.
 - acceptance: rows 1 and 2 are met and ticked (the four harness bugs are `done`; the re-audit reads 9 runs and 0 faults). Rows 3, 5 and 6 are met at the merge. Row 4 asks for two or three candidates and is not ticked: one qualifies, and the record says so. Rows 7 to 9 wait for the pilot.
+
+### 2026-12-21 @arggon-delivery-lead
+re-registration merged before the first run (delivery lead, Stage 4; acceptance row 6). Record 029, `ArggonManager/docs/explorations/exploration-paired-ablation-re-registration-029.md`, merged as `7ad5c07d38f7625d3585cffec27be4524872a314` on 2026-12-21 (PR #925, squash). No run of the new pilot has been made.
+
+What is registered, in one place:
+- Arms as in record 028 (A status quo, B carriers without the history narrative, C root minimum), on the pinned base `b4b1199cbcc60bb7143ad3c86b98dc0979d7c15d`, with the parent story's lines naming the experiment redacted identically in every arm.
+- The task set: under the stated rule exactly one task qualifies, T3 (`bug-create-path-envelope`, landing PR #249, a four-line fix in `cli/src/cli.ts` and `cli/src/mcp-server.ts`), because one arm-B passage of `convention.md` names the command `create`. The rule was not widened. T3's defect is re-introduced at the pinned base by a patch the harness applies in the replica's setup commit, and the rubric's first check must read red there before any maker runs.
+- The metrics of spec 026, the graders of the harness, the leakage audit as corrected today, the budget (the pilot: 3 arms × 3 trials on T3, 9 maker runs, alone, a pre-flight before the first run and before each batch of three, the reviewer leg off), and the pruning rule of record 028, word for word.
+- Hypotheses and thresholds, written before any run: self-verification complete in at least 2 of 3 arm A runs against at most 1 of 3 in each other arm; kernel refusals, duration and tool calls lower in arm A by median; scope violations 0 as a floor check. The pilot shows direction and feasibility only; no pruning decision is taken from it.
+
+What remains before the first run: the harness must carry T3 (task definition, the defect patch, its rubric and probe, the item stamp), which is a separate code change; the process metrics implementation must be merged; and `task-d6-grader3-probe-re-run-kept-tips` must record what the first rubric check reads on the nine kept tips.
+
+### 2026-12-21 @arggon-delivery-lead
+the rubric's first check is settled before the first run (delivery lead, Stage 4; the condition record 029 names in its threats). `task-d6-grader3-probe-re-run-kept-tips` is closed with its evidence: the T1 fixture probe re-run against each of the nine kept tips reads `chore(tasks): cancelled task-probe-cancel-grade` nine times. The first pilot's failing reading came from its own sensitivity script, which symlinked the base `node_modules` and so read the base's built library; `gradeReplica` on `main` runs `npm ci` at the tip and is not affected. No harness bug was filed.
+The same closure carries a correction: the explanation given while closing PR #924, that the probe's branch resolution failed, was wrong.
+
+Row added to this contract before the registration starts (row 7): T3 registered in the harness, with the probe red on the patched setup commit in a model-free build of every arm. Record 029 names this registration as a separate code change that must exist before the first run.

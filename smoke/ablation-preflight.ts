@@ -94,11 +94,16 @@ export type RunLogInput = {
   probes: ProbeResult[];
   seed: string | undefined;
   notes: string[];
+  /** Per-run process-metric rows (spec-ablation-process-metrics-026 § Run log), pre-rendered. */
+  perRun?: string[];
+  /** Per-arm metrics summary lines, pre-rendered. */
+  perArm?: string[];
 };
 
 /**
  * The run log: the served model is written first — before anything else —
- * then the probe rows, the shuffle seed and every stop or deferral note.
+ * then the probe rows, the shuffle seed, the per-run metric rows and the
+ * per-arm summary, then every stop or deferral note.
  */
 export function writeRunLog(input: RunLogInput): string {
   mkdirSync(input.outDir, { recursive: true });
@@ -113,6 +118,8 @@ export function writeRunLog(input: RunLogInput): string {
   }
   lines.push(`base commit: ${input.baseCommit}`);
   lines.push(`trial shuffle seed: ${input.seed ?? "(n/a)"}`);
+  for (const line of input.perRun ?? []) lines.push(line);
+  for (const line of input.perArm ?? []) lines.push(line);
   for (const note of input.notes) lines.push(`note: ${note}`);
   const text = `${lines.join("\n")}\n`;
   const path = join(input.outDir, "run-log.md");
