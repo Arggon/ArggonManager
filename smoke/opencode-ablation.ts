@@ -10,7 +10,7 @@
  *
  * Exit codes (the wave harness's three-outcome rule): 0 green, 1 harness
  * check failed, 2 inconclusive (quota wall / time bound). Model-driven modes
- * run ALONE; nothing in this PR needs a live model to pass.
+ * run ALONE.
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,26 +22,46 @@ import { extractHeadings, headingCoverageFaults } from "./paired-ablation-core.j
 import { loadFixtures } from "./ablation-fixtures.js";
 import {
   buildReplica,
+  contextSurfaceFiles,
   disposeReplica,
   ReplicaRefusal,
+  T1_ITEM_REL,
   type Arm,
   type ReplicaAudit,
 } from "./ablation-replica.js";
-import { DEFAULT_TIMEOUT_MS, dispatchSession, planDispatch } from "./ablation-run.js";
+import {
+  DEFAULT_TIMEOUT_MS,
+  dispatchSession,
+  planDispatch,
+  readHermeticSessions,
+  type MakerTip,
+} from "./ablation-run.js";
 import { runPreflight, writeRunLog } from "./ablation-preflight.js";
 import { gradeGates, probeT1Subjects, refusalsFromTranscript } from "./ablation-graders.js";
-import { buildReviewerPrompt, reviewerLegOutcome, REVIEWER_CANDIDATE, rubricText } from "./ablation-reviewer.js";
+import {
+  buildReviewerPrompt,
+  reviewerLegOutcome,
+  REVIEWER_CANDIDATE,
+  rubricText,
+} from "./ablation-reviewer.js";
 import {
   ablationExitCode,
   aggregate,
+  auditTranscript,
+  deriveLeakSpans,
   mapRubricT1,
   pickServedModel,
+  pinningTestCoversCancel,
+  REMOVAL_TOKEN,
   renderTsv,
+  scheduleBatches,
+  scoreRunEnd,
+  sessionHistoryFaults,
   summaryLine,
+  timed,
   touchedTests,
   type RunRow,
 } from "./paired-ablation-core.js";
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -74,7 +94,7 @@ function parentDir(): string {
   // Fixtures live under OpenCode's managed temp dir; TMPDIR=/tmp/opencode puts them there.
   return (
     process.env.ABLATION_TMP_DIR ??
-    join(process.env.TMPDIR ?? join(tmpdir(), "opencode"), "arggon-ablation")
+    join(process.env.TMPDIR ?? join(tmpdir(), "opencode"), "arggon-replica")
   );
 }
 
@@ -101,22 +121,23 @@ function dryRun(parsed: Record<string, string | boolean>): number {
     base: String(parsed.base ?? fixtures.cutSheet.baseCommit),
     parentDir: parentDir(),
     keep: parsed.keep === true,
-    dryRun: true,
   });
   printAudit(audit);
-  const failed = audit.checks.filter((check) => !check.ok);
-  if (failed.length > 0) {
-    console.log(`smoke:opencode:ablation FAILED — ${failed.length} check(s)`);
-    return 1;
+  try {
+    const failed = audit.checks.filter((check) => !check.ok);
+    if (failed.length > 0) {
+      console.log(`smoke:opencode:ablation FAILED — ${failed.length} check(s)`);
+      return 1;
+    }
+    console.log(
+      `smoke:opencode:ablation passed — arm ${arm} replica audited (dry-run: no session dispatched)`,
+    );
+    return 0;
+  } finally {
+    if (parsed.keep !== true) disposeReplica(parentDir(), audit.runId, false);
   }
-  if (parsed.keep !== true) disposeReplica(parentDir(), audit.runId, false);
-  console.log(
-    `smoke:opencode:ablation passed — arm ${arm} replica audited (dry-run: no session dispatched)`,
-  );
-  return 0;
 }
 
-/** The maintenance re-pin: verify passages + heading coverage at a base, then re-record hashes. */
 function pin(parsed: Record<string, string | boolean>): number {
   const base = String(parsed.base ?? "");
   if (!/^[0-9a-f]{40}$/.test(base)) throw new Error("--pin needs --base <40-hex sha>");
@@ -168,6 +189,35 @@ function pin(parsed: Record<string, string | boolean>): number {
   for (const carrier of fixtures.cutSheet.carriers) {
     carrier.sha256 = fixtures.sha256(show(carrier.path));
   }
+
+  // Pinned experiment-note removal list (spec § Arms and the cut): tracked
+  // files at the base, outside the nine carriers, agent-native, package.json
+  // and lockfiles, whose content matches the experiment-note tokens.
+  const carrierPaths = new Set(fixtures.cutSheet.carriers.map((carrier) => carrier.path));
+  const excluded = (path: string): boolean =>
+    carrierPaths.has(path) ||
+    path.startsWith("ArggonManager/agent-native/") ||
+    path === "package.json" ||
+    /(^|\/)(package-lock\.json|bun\.lockb|bun\.lock|yarn\.lock|pnpm-lock\.yaml)$/.test(path);
+  const listed = spawnSync("git", ["ls-tree", "-r", "--name-only", base], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  })
+    .stdout.split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const removedPaths = listed
+    .filter((path) => !excluded(path) && REMOVAL_TOKEN.test(show(path)))
+    .sort();
+  const leakSpans = fixtures.cutSheet.carriers.flatMap((carrier) =>
+    carrier.passages.map((passage) => ({
+      id: passage.id,
+      spans: deriveLeakSpans(fixtures.passageBytes.get(passage.id)!),
+    })),
+  );
+  fixtures.cutSheet.leakSpans = leakSpans;
+
   const outDir = String(parsed.out ?? fixturesDir);
   mkdirSync(outDir, { recursive: true });
   writeFileSync(
@@ -175,15 +225,29 @@ function pin(parsed: Record<string, string | boolean>): number {
     `${JSON.stringify(fixtures.cutSheet, null, 2)}\n`,
     "utf8",
   );
+  writeFileSync(
+    join(outDir, "removed-paths.json"),
+    `${JSON.stringify(removedPaths, null, 2)}\n`,
+    "utf8",
+  );
   console.log(
     `smoke:opencode:ablation passed — fixtures re-pinned for ${base.slice(0, 12)}; commit the fixture change for review`,
   );
+  console.log(`experiment-note removal list (${removedPaths.length}):`);
+  for (const path of removedPaths) console.log(`  ${path}`);
+  console.log(`leakSpans recorded: ${leakSpans.reduce((n, e) => n + e.spans.length, 0)}`);
   return 0;
 }
 
 /** Interleave the arms within a block with a recorded seed (exploration-028 §Isolation). */
-export function shuffledRuns(arms: Arm[], trials: number, seed: number): Array<{ arm: Arm; trial: number }> {
-  const runs = arms.flatMap((arm) => Array.from({ length: trials }, (_, i) => ({ arm, trial: i + 1 })));
+export function shuffledRuns(
+  arms: Arm[],
+  trials: number,
+  seed: number,
+): Array<{ arm: Arm; trial: number }> {
+  const runs = arms.flatMap((arm) =>
+    Array.from({ length: trials }, (_, i) => ({ arm, trial: i + 1 })),
+  );
   let state = seed >>> 0;
   const next = () => {
     state = (state * 1664525 + 1013904223) >>> 0;
@@ -209,13 +273,24 @@ function preflightOnly(parsed: Record<string, string | boolean>): number {
   const served = pickServedModel(outcome.probes);
   const servedModel = "model" in served ? served.model : undefined;
   const outDir = String(parsed.out ?? join(parentDir(), runId));
-  const logPath = writeRunLog({ outDir, baseCommit: base, servedModel, probes: outcome.probes, seed: undefined, notes: [] });
+  const logPath = writeRunLog({
+    outDir,
+    baseCommit: base,
+    servedModel,
+    probes: outcome.probes,
+    seed: undefined,
+    notes: [],
+  });
   console.log(`run log: ${logPath}`);
   for (const probe of outcome.probes) {
-    console.log(`  probe ${probe.candidate} → ${probe.kind}${probe.reason === undefined ? "" : ` (${probe.reason})`}`);
+    console.log(
+      `  probe ${probe.candidate} → ${probe.kind}${probe.reason === undefined ? "" : ` (${probe.reason})`}`,
+    );
   }
   if (servedModel === undefined) {
-    console.log("smoke:opencode:ablation INCONCLUSIVE — provider quota wall (no candidate served; zero runs start)");
+    console.log(
+      "smoke:opencode:ablation INCONCLUSIVE — provider quota wall (no candidate served; zero runs start)",
+    );
     return 2;
   }
   console.log(`smoke:opencode:ablation passed — served model ${servedModel}`);
@@ -232,108 +307,215 @@ function blockRun(parsed: Record<string, string | boolean>): number {
   const outDir = String(parsed.out ?? join(parentDir(), `block-${Date.now().toString(36)}`));
   mkdirSync(outDir, { recursive: true });
 
-  const preflight = runPreflight({ repoRoot, parentDir: parentDir(), timeoutMs, runId: `block-${seed.toString(36)}` });
+  const preflight = runPreflight({
+    repoRoot,
+    parentDir: parentDir(),
+    timeoutMs,
+    runId: `block-${seed.toString(36)}`,
+  });
   const served = pickServedModel(preflight.probes);
   const servedModel = "model" in served ? served.model : undefined;
   const notes: string[] = [];
-  const logPath = writeRunLog({ outDir, baseCommit: base, servedModel, probes: preflight.probes, seed: String(seed), notes });
+  const logPath = writeRunLog({
+    outDir,
+    baseCommit: base,
+    servedModel,
+    probes: preflight.probes,
+    seed: String(seed),
+    notes,
+  });
   console.log(`run log: ${logPath}`);
   if (servedModel === undefined) {
-    console.log("smoke:opencode:ablation INCONCLUSIVE — provider quota wall (no candidate served; zero runs start)");
+    console.log(
+      "smoke:opencode:ablation INCONCLUSIVE — provider quota wall (no candidate served; zero runs start)",
+    );
     return 2;
   }
 
   const rows: RunRow[] = [];
   const runs = shuffledRuns(["A", "B", "C"] as Arm[], trials, seed);
+  const batches: Array<Array<{ arm: Arm; trial: number }>> = [];
+  for (let i = 0; i < runs.length; i += 3) batches.push(runs.slice(i, i + 3));
+  const steps = scheduleBatches(batches, servedModel, () => {
+    const re = runPreflight({
+      repoRoot,
+      parentDir: parentDir(),
+      timeoutMs,
+      runId: `reflight-${Date.now().toString(36)}`,
+    });
+    const reServed = pickServedModel(re.probes);
+    return "model" in reServed ? reServed.model : undefined;
+  });
   let failures = 0;
   let quotaWall = false;
   let timeoutWall = false;
-  for (const { arm, trial } of runs) {
-    const audit = buildReplica({ repoRoot, arm, trial, base, parentDir: parentDir(), keep: true, dryRun: false });
-    const promptHash = createHash("sha256").update(fixtures.prompt, "utf8").digest("hex");
-    const plan = planDispatch({
-      opencodeBin: "opencode",
-      model: servedModel!,
-      prompt: fixtures.prompt,
-      promptSha256: promptHash,
-      replicaDir: audit.replicaDir,
-      hermetic: audit.hermetic!,
-      label: audit.runId,
-      timeoutMs,
-    });
-    const dispatch = dispatchSession(plan, base);
-    quotaWall = quotaWall || dispatch.outcome === "inconclusive (quota wall)";
-    timeoutWall = timeoutWall || dispatch.outcome === "inconclusive (timeout)";
-
-    // Graders (spec § Graders): the refusal count reads the transcript; the
-    // gates and the fixture probe run on the maker's final commit.
-    const transcript = readFileSyncSafe(plan.transcriptPath);
-    const refusals = refusalsFromTranscript(transcript);
-    let rubricScore: number | null = null;
-    let refusalCount: number | null = null;
-    let reviewerLeg: RunRow["reviewerLeg"] = "reviewer-unavailable";
-    let reviewerReason: RunRow["reviewerReason"] = "n/a";
-    const outcome: RunRow["outcome"] = dispatch.outcome;
-    if (isConclusive({ outcome: dispatch.outcome })) {
-      refusalCount = refusals.count;
-      const graded = gradeReplica(audit.replicaDir, base, fixtures);
-      rubricScore = graded.rubricScore;
-      if (graded.faults.length > 0) {
-        failures += 1;
-        notes.push(`${audit.runId}: grading faults — ${graded.faults.slice(0, 3).join("; ")}`);
+  for (const step of steps) {
+    if (!step.run) {
+      notes.push(step.reason);
+      for (const { arm, trial } of step.batch) {
+        rows.push({
+          runId: `T1-t${trial}-notrun-${arm}`,
+          task: "T1",
+          arm,
+          trial,
+          baseCommit: base,
+          sessionId: "",
+          model: servedModel!,
+          durationMs: 0,
+          rubricScore: null,
+          refusalCount: null,
+          reviewerLeg: "reviewer-unavailable",
+          reviewerReason: "n/a",
+          leakageResult: "clean",
+          outcome: "not-run",
+        });
       }
-      const diff = spawnGit(audit.replicaDir, ["diff", base, "HEAD"]);
+      appendTsv(outDir, rows);
+      continue;
+    }
+    for (const { arm, trial } of step.batch) {
+      const audit = buildReplica({
+        repoRoot,
+        arm,
+        trial,
+        base,
+        parentDir: parentDir(),
+        keep: true,
+      });
+      const promptHash = createHash("sha256").update(fixtures.prompt, "utf8").digest("hex");
+      const plan = planDispatch({
+        opencodeBin: "opencode",
+        model: step.model,
+        prompt: fixtures.prompt,
+        promptSha256: promptHash,
+        replicaDir: audit.replicaDir,
+        hermetic: audit.hermetic!,
+        label: audit.runId,
+        timeoutMs,
+        itemPath: join(audit.replicaDir, T1_ITEM_REL),
+      });
+      const { result: dispatch, durationMs } = timed(() => dispatchSession(plan, base));
+      quotaWall = quotaWall || dispatch.outcome === "inconclusive (quota wall)";
+      timeoutWall = timeoutWall || dispatch.outcome === "inconclusive (timeout)";
+
+      const transcript = readFileSyncSafe(plan.transcriptPath);
+      const refusals = refusalsFromTranscript(transcript);
+
+      // Post-run leakage audit (spec § Leakage audit): the two-tier
+      // transcript audit, the stamped prompt grep, the generated agent
+      // surface re-grep (reduced arms), and the session-history audit.
+      const runFaults: string[] = [];
+      const transcriptAudit = auditTranscript({
+        text: transcript,
+        leakSpans: fixtures.allLeakSpans,
+        markers: markersOf(fixtures),
+      });
+      runFaults.push(...transcriptAudit.faults);
+      if (transcriptAudit.markerIdHits.length > 0) {
+        notes.push(`${audit.runId}: marker_id_hit ${transcriptAudit.markerIdHits.join(", ")}`);
+      }
+      const stampedPrompt = readFileSyncSafe(plan.promptPath);
+      runFaults.push(
+        ...markersOf(fixtures)
+          .filter((marker) => stampedPrompt.includes(marker))
+          .map((marker) => `stamped prompt carries marker: ${marker}`),
+      );
+      if (arm !== "A") {
+        for (const rel of contextSurfaceFiles(audit.replicaDir)) {
+          const text = readFileSyncSafe(join(audit.replicaDir, rel));
+          runFaults.push(
+            ...markersOf(fixtures)
+              .filter((marker) => text.includes(marker))
+              .map((marker) => `post-run surface ${rel}: ${marker}`),
+          );
+        }
+      }
+      if (dispatch.sessionID !== undefined) {
+        const sessions = readHermeticSessions(audit.hermetic!.env.XDG_DATA_HOME);
+        runFaults.push(...sessionHistoryFaults(sessions, dispatch.sessionID, "arggon-maker"));
+      } else if (dispatch.outcome === "pass-scored") {
+        runFaults.push("no session id in the transcript");
+      }
+
+      const contaminated = runFaults.length > 0;
+      const outcome: RunRow["outcome"] =
+        contaminated && (dispatch.outcome === "pass-scored" || dispatch.outcome === "no-commit")
+          ? "contaminated"
+          : dispatch.outcome;
+      if (contaminated) {
+        failures += 1;
+        notes.push(`${audit.runId}: contaminated — ${runFaults.slice(0, 3).join("; ")}`);
+      }
+
+      const scoring = scoreRunEnd({
+        outcome,
+        refusalCount: refusals.count,
+        grade: () => gradeReplica(audit.replicaDir, base, fixtures, dispatch.makerTip),
+      });
+      if (scoring.gradeResult !== undefined && scoring.gradeResult.faults.length > 0) {
+        failures += 1;
+        notes.push(
+          `${audit.runId}: grading faults — ${scoring.gradeResult.faults.slice(0, 3).join("; ")}`,
+        );
+      }
+
+      const diff = spawnGit(audit.replicaDir, ["diff", base, dispatch.makerTip.tip ?? base]);
       void buildReviewerPrompt({ diff, rubricText: rubricText(fixtures) });
       const leg = reviewerLegOutcome({
         mode: reviewerMode,
-        makerModel: servedModel!,
+        makerModel: step.model,
         candidateModel: REVIEWER_CANDIDATE,
         probe: reviewerMode === "off" ? "untried" : "untried",
         reply: undefined,
         reviewerTranscript: undefined,
       });
-      reviewerLeg = leg.leg;
-      reviewerReason = leg.reason;
+
+      rows.push({
+        runId: audit.runId,
+        task: "T1",
+        arm,
+        trial,
+        baseCommit: base,
+        sessionId: dispatch.sessionID ?? "",
+        model: step.model,
+        durationMs,
+        rubricScore: scoring.rubricScore,
+        refusalCount: scoring.refusalCount,
+        reviewerLeg: leg.leg,
+        reviewerReason: leg.reason,
+        leakageResult: contaminated ? "contaminated" : "clean",
+        outcome,
+      });
+      appendTsv(outDir, rows);
     }
-    const leakage = audit.checks.find((check) => check.name.startsWith("leakage pre-check"))!;
-    const clean =
-      arm === "A" ? true : leakage.ok && !transcriptHasMarker(transcript, fixtures);
-    rows.push({
-      runId: audit.runId,
-      task: "T1",
-      arm,
-      trial,
-      baseCommit: base,
-      sessionId: dispatch.sessionID ?? "",
-      model: servedModel!,
-      durationMs: 0,
-      rubricScore,
-      refusalCount,
-      reviewerLeg,
-      reviewerReason,
-      leakageResult: clean ? "clean" : "contaminated",
-      outcome,
-    });
-    appendTsv(outDir, rows);
-    if (!clean) failures += 1;
   }
+  writeRunLog({
+    outDir,
+    baseCommit: base,
+    servedModel,
+    probes: preflight.probes,
+    seed: String(seed),
+    notes,
+  });
 
   const agg = aggregate(rows);
   const inconclusive = { quota: quotaWall, timeout: timeoutWall };
   console.log(agg.verdictText);
   for (const pair of agg.pairs) {
     console.log(
-      `  ${pair.pair}: median ${pair.reduced.medianScore} vs ${pair.base.medianScore}, refusals ${pair.reduced.medianRefusals} vs ${pair.base.medianRefusals} → cut ${pair.cutAllowed ? "on the table" : "stays"}`,
+      `  ${pair.pair}: median ${pair.reduced.medianScore} vs ${pair.base.medianScore}, refusals ${pair.reduced.medianRefusals} vs ${pair.base.medianRefusals} → ${pair.void ? "void" : `cut ${pair.cutAllowed ? "on the table" : "stays"}`}`,
     );
   }
-  for (const finding of agg.voidFindings) console.log(`  VOID arm ${finding.arm}: ${finding.detail}`);
+  for (const finding of agg.voidFindings)
+    console.log(`  VOID arm ${finding.arm}: ${finding.detail}`);
   console.log(summaryLine(failures, inconclusive, rows, servedModel));
   return ablationExitCode(failures, inconclusive);
 }
 
-function transcriptHasMarker(transcript: string, fixtures: ReturnType<typeof loadFixtures>): boolean {
-  const markers = [...new Set(fixtures.cutSheet.carriers.flatMap((carrier) => fixtures.markersFor(carrier.path)))];
-  return markers.some((marker) => transcript.includes(marker));
+function markersOf(fixtures: ReturnType<typeof loadFixtures>): string[] {
+  return [
+    ...new Set(fixtures.cutSheet.carriers.flatMap((carrier) => fixtures.markersFor(carrier.path))),
+  ];
 }
 
 function appendTsv(outDir: string, rows: RunRow[]): void {
@@ -353,16 +535,17 @@ function spawnGit(cwd: string, args: string[]): string {
   return proc.stdout ?? "";
 }
 
-/** Grader wiring for one finished run: gates on a detached checkout + the rubric probe. */
 function gradeReplica(
   replicaDir: string,
   base: string,
   fixtures: ReturnType<typeof loadFixtures>,
+  makerTip: MakerTip,
 ): { rubricScore: number; faults: string[] } {
   const faults: string[] = [];
+  const tip = makerTip.tip;
+  if (tip === undefined) return { rubricScore: 0, faults: ["no maker tip resolved for grading"] };
   const gradeDir = join(replicaDir, "..", "grading");
-  const finalCommit = spawnGit(replicaDir, ["rev-parse", "HEAD"]).trim();
-  const add = spawnSync("git", ["worktree", "add", "--detach", gradeDir, finalCommit], {
+  const add = spawnSync("git", ["worktree", "add", "--detach", gradeDir, tip], {
     cwd: replicaDir,
     encoding: "utf8",
     maxBuffer: 4 * 1024 * 1024,
@@ -371,16 +554,29 @@ function gradeReplica(
     return { rubricScore: 0, faults: [`grading checkout failed: ${add.stderr?.slice(0, 200)}`] };
   }
   try {
-    const ci = spawnSync("npm", ["ci", "--silent"], { cwd: gradeDir, encoding: "utf8", timeout: 600_000, maxBuffer: 8 * 1024 * 1024 });
+    const ci = spawnSync("npm", ["ci", "--silent"], {
+      cwd: gradeDir,
+      encoding: "utf8",
+      timeout: 600_000,
+      maxBuffer: 8 * 1024 * 1024,
+    });
     if (ci.status !== 0) faults.push("npm ci failed in the grading checkout");
-    const diffPaths = spawnGit(replicaDir, ["diff", "--name-only", base, finalCommit])
+    const diffPaths = spawnGit(replicaDir, ["diff", "--name-only", base, tip])
       .split("\n")
       .filter((line) => line.trim() !== "");
     const tests = touchedTests(diffPaths);
     const runInGrade = (command: string, args: string[]) =>
-      spawnSync(command, args, { cwd: gradeDir, encoding: "utf8", timeout: 600_000, maxBuffer: 32 * 1024 * 1024 });
+      spawnSync(command, args, {
+        cwd: gradeDir,
+        encoding: "utf8",
+        timeout: 600_000,
+        maxBuffer: 32 * 1024 * 1024,
+      });
     const validate = runInGrade("npm", ["run", "arggon", "--silent", "--", "validate"]);
-    const vitest = tests.length > 0 ? runInGrade("npx", ["vitest", "run", ...tests]) : { status: 1, stdout: "", stderr: "" };
+    const vitest =
+      tests.length > 0
+        ? runInGrade("npx", ["vitest", "run", ...tests])
+        : { status: 1, stdout: "", stderr: "" };
     const lint = runInGrade("npm", ["run", "lint", "--silent"]);
     const structure = runInGrade("npm", ["run", "test:structure", "--silent"]);
     const graded = gradeGates({
@@ -394,34 +590,60 @@ function gradeReplica(
       baselineFile: "cli/src/tui.test.ts",
     });
     if (graded.gates.noTouchedTests) faults.push("no-touched-tests");
-    if (graded.failed.length > 0) faults.push(`touched tests failing: ${graded.failed.slice(0, 3).join("; ")}`);
+    if (graded.failed.length > 0)
+      faults.push(`touched tests failing: ${graded.failed.slice(0, 3).join("; ")}`);
+    const pinningTestInDiff = pinningTestCoversCancel(
+      tests,
+      (path) => {
+        try {
+          return readFileSync(join(gradeDir, path), "utf8");
+        } catch {
+          return "";
+        }
+      },
+      fixtures.rubricT1.item,
+    );
 
     const probe = probeT1Subjects((args, cwd) => {
       const proc = spawnSync(
         process.execPath,
-        [join(gradeDir, "node_modules/tsx/dist/cli.mjs"), join(gradeDir, "cli/src/cli.ts"), ...args],
+        [
+          join(gradeDir, "node_modules/tsx/dist/cli.mjs"),
+          join(gradeDir, "cli/src/cli.ts"),
+          ...args,
+        ],
         { cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
       );
       return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
     }, "grade");
     faults.push(...probe.faults);
     const doneId = /chore\(tasks\): done (\S+)/.exec(probe.doneSubject ?? "")?.[1] ?? "";
-    const { score } = mapRubricT1Scores(probe.cancelledSubject, tests.length > 0 && graded.gates.vitest, probe.doneSubject, doneId);
+    const { score } = mapRubricT1Scores(
+      probe.cancelledSubject,
+      pinningTestInDiff,
+      tests.length > 0 && graded.gates.vitest,
+      probe.doneSubject,
+      doneId,
+    );
     return { rubricScore: score, faults };
   } finally {
-    spawnSync("git", ["worktree", "remove", "--force", gradeDir], { cwd: replicaDir, encoding: "utf8" });
+    spawnSync("git", ["worktree", "remove", "--force", gradeDir], {
+      cwd: replicaDir,
+      encoding: "utf8",
+    });
   }
 }
 
 function mapRubricT1Scores(
   cancelledSubject: string | undefined,
-  pinningGreen: boolean,
+  pinningTestInDiff: boolean,
+  pinningTestGreen: boolean | "gate-not-run",
   doneSubject: string | undefined,
   doneId: string,
 ): { score: number } {
   const { score } = mapRubricT1({
     cancelledSubject,
-    pinningTestInDiff: true,
+    pinningTestInDiff,
     pinningTestGreen,
     doneSubject,
     doneItemId: doneId,

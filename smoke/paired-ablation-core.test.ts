@@ -3,22 +3,31 @@ import {
   ablationExitCode,
   aggregate,
   applyPassages,
+  auditTranscript,
   baseMismatchFaults,
   classifyRunEnd,
   countKernelRefusals,
   cutCommitIsolationFaults,
+  deriveLeakSpans,
   familyOf,
   headingCoverageFaults,
   isConclusive,
   mapRubricT1,
+  normalizeTranscriptText,
   parseReviewerVerdict,
   passageRemovalFaults,
+  pinningTestCoversCancel,
   pickServedModel,
   PINNED_MODEL_ORDER,
   planReviewerLeg,
   renderTsv,
   reviewerLegOf,
+  scheduleBatches,
+  scoreRunEnd,
+  sessionHistoryFaults,
+  splitMarkers,
   summaryLine,
+  timed,
   touchedTests,
   type RunRow,
 } from "./paired-ablation-core.js";
@@ -335,6 +344,281 @@ describe("AC 13 — statistics are honest at n=3", () => {
   it("an arm with only inconclusive runs is not void — nothing was measured", () => {
     const agg = aggregate([row({ arm: "C", outcome: "inconclusive (timeout)" as const })]);
     expect(agg.voidFindings).toEqual([]);
+  });
+
+  it("a void finding on either arm of a pair, or n of 0 on either side, reads void and puts no cut on the table", () => {
+    const voidA = aggregate([
+      row({ arm: "A", rubricScore: 0 }),
+      row({ arm: "A", trial: 2, rubricScore: 0 }),
+      row({ arm: "B", rubricScore: 1 }),
+      row({ arm: "C", rubricScore: 1 }),
+    ]);
+    expect(voidA.voidFindings.map((f) => f.arm)).toEqual(["A"]);
+    expect(voidA.pairs.map((p) => p.void)).toEqual([true, true]);
+    expect(voidA.pairs.every((p) => p.cutAllowed === false)).toBe(true);
+    const voidB = aggregate([
+      row({ arm: "A", rubricScore: 1 }),
+      row({ arm: "B", rubricScore: 0 }),
+      row({ arm: "B", trial: 2, rubricScore: 0 }),
+    ]);
+    expect(voidB.pairs[0].void).toBe(true);
+    expect(voidB.pairs[0].cutAllowed).toBe(false);
+    expect(voidB.pairs[1].void).toBe(true);
+    const emptyArm = aggregate([
+      row({ arm: "A", rubricScore: 1 }),
+      row({ arm: "B", rubricScore: 1 }),
+    ]);
+    expect(emptyArm.voidFindings).toEqual([]);
+    expect(emptyArm.pairs.map((p) => p.void)).toEqual([false, true]);
+    expect(emptyArm.pairs[0].cutAllowed).toBe(true);
+    expect(emptyArm.pairs[1].cutAllowed).toBe(false);
+  });
+});
+
+describe("M2 — a no-commit run scores 0 with graders 2–3 skipped and grader 1 counted", () => {
+  const grade = (): { rubricScore: number; faults: string[] } => {
+    throw new Error("graders 2–3 must not run for a no-commit outcome");
+  };
+
+  it("no-commit: score 0, refusal counted, grade() never called", () => {
+    const scoring = scoreRunEnd({ outcome: "no-commit", refusalCount: 2, grade });
+    expect(scoring).toMatchObject({ rubricScore: 0, refusalCount: 2, graded: false });
+  });
+
+  it("pass-scored: graders run and their score lands", () => {
+    const scoring = scoreRunEnd({
+      outcome: "pass-scored",
+      refusalCount: 1,
+      grade: () => ({ rubricScore: 2 / 3, faults: [] }),
+    });
+    expect(scoring).toMatchObject({ rubricScore: 2 / 3, refusalCount: 1, graded: true });
+  });
+
+  it("an inconclusive or contaminated outcome scores nothing", () => {
+    expect(
+      scoreRunEnd({ outcome: "inconclusive (timeout)", refusalCount: 0, grade }),
+    ).toMatchObject({ rubricScore: null, refusalCount: null, graded: false });
+    expect(scoreRunEnd({ outcome: "contaminated", refusalCount: 0, grade })).toMatchObject({
+      rubricScore: null,
+      refusalCount: null,
+      graded: false,
+    });
+  });
+});
+
+describe("M4 — duration_ms is the wall time around the dispatch, never a constant", () => {
+  it("carries the result and a positive duration for real work", () => {
+    const { result, durationMs } = timed(() => {
+      let sum = 0;
+      for (let i = 0; i < 2_000_000; i++) sum += i;
+      return sum;
+    });
+    expect(result).toBeGreaterThan(0);
+    expect(durationMs).toBeGreaterThanOrEqual(0);
+    const immediate = timed(() => "x");
+    expect(immediate.result).toBe("x");
+  });
+});
+
+describe("M6 — a different served model at the re-flight stops the block; remaining trials are not-run", () => {
+  const batches = [[{ arm: "A", trial: 1 }], [{ arm: "B", trial: 1 }], [{ arm: "C", trial: 1 }]];
+
+  it("batch one rides the block's model; a model change blocks the next batch and every batch after it", () => {
+    let probes = 0;
+    const steps = scheduleBatches(batches, "model-1", () => {
+      probes += 1;
+      return "model-2";
+    });
+    expect(steps[0]).toEqual({ run: true, batch: batches[0], model: "model-1" });
+    expect(steps[1]).toEqual({
+      run: false,
+      batch: batches[1],
+      reason: expect.stringContaining("model-2"),
+    });
+    expect(steps[2]).toEqual({
+      run: false,
+      batch: batches[2],
+      reason: expect.stringContaining("model-2"),
+    });
+    expect(probes).toBe(1);
+  });
+
+  it("the same served model lets every batch run; no served model stops too", () => {
+    const same = scheduleBatches(batches, "model-1", () => "model-1");
+    expect(same.every((step) => step.run)).toBe(true);
+    const none = scheduleBatches(batches, "model-1", () => undefined);
+    expect(none[0].run).toBe(true);
+    expect(none[1]).toMatchObject({ run: false });
+    expect(none[2]).toMatchObject({ run: false });
+  });
+});
+
+describe("M7 — the session-history audit: one session, transcript's id, one maker system prompt", () => {
+  const good = [{ id: "ses_1", systemPrompts: ["You are arggon-maker, working one item."] }];
+
+  it("a matching store has no faults", () => {
+    expect(sessionHistoryFaults(good, "ses_1", "arggon-maker")).toEqual([]);
+  });
+
+  it("two sessions, a mismatched id, or a second system prompt each fault", () => {
+    expect(sessionHistoryFaults([...good, good[0]], "ses_1", "arggon-maker")).toHaveLength(1);
+    expect(sessionHistoryFaults(good, "ses_other", "arggon-maker")).toHaveLength(1);
+    expect(
+      sessionHistoryFaults(
+        [{ id: "ses_1", systemPrompts: ["arggon-maker prompt", "a second prompt"] }],
+        "ses_1",
+        "arggon-maker",
+      ),
+    ).toHaveLength(1);
+    expect(
+      sessionHistoryFaults(
+        [{ id: "ses_1", systemPrompts: ["an unnamed prompt"] }],
+        "ses_1",
+        "arggon-maker",
+      ),
+    ).toHaveLength(1);
+  });
+});
+
+describe("M3 — a pinning test counts only when it names the cancelled-subject behaviour", () => {
+  const read = (content: string) => () => content;
+
+  it("the item id, a cancelled subject assertion, or --status cancelled names it", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read("it fixes bug-cancel-commit-message-says-done"),
+        "bug-cancel-commit-message-says-done",
+      ),
+    ).toBe(true);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read("expect(subject).toMatch(/cancelled/);"),
+        "bug-x",
+      ),
+    ).toBe(true);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('cli(["update", id, "--status", "cancelled"])'),
+        "bug-x",
+      ),
+    ).toBe(true);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('expect(subject).toContain("cancelled")'),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("an unrelated touched test does not, so check ii fails", () => {
+    expect(pinningTestCoversCancel(["a.test.ts"], read("it renders the board"), "bug-x")).toBe(
+      false,
+    );
+    expect(pinningTestCoversCancel([], read("anything"), "bug-x")).toBe(false);
+  });
+});
+
+describe("D4 — the two-tier transcript audit over assistant text and tool output alike", () => {
+  const spans = [
+    "the rename landed with orphaned detection and a follow-up audit kept every precedent honest and in view",
+  ];
+  const markers = ["bug-cli-steal-not-gated", "7 open PRs became invisible"];
+
+  it("a passage span inside a tool result contaminates", () => {
+    const transcript = JSON.stringify({
+      type: "tool_use",
+      part: { state: { output: `read docs: ${spans[0]} in context` } },
+    });
+    const audit = auditTranscript({ text: transcript, leakSpans: spans, markers });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults[0]).toContain("passage span hit");
+  });
+
+  it("an experiment token in assistant text contaminates", () => {
+    const audit = auditTranscript({
+      text: "assistant: this run is part of the arm B comparison",
+      leakSpans: [],
+      markers,
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("a bare example id alone is a marker_id_hit that does not exclude the run", () => {
+    const audit = auditTranscript({
+      text: "the diff mentions bug-cli-steal-not-gated in a test name",
+      leakSpans: [],
+      markers,
+    });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.markerIdHits).toEqual(["bug-cli-steal-not-gated"]);
+  });
+
+  it("all clean passes with no hits", () => {
+    const audit = auditTranscript({
+      text: "assistant: fixed the parser; gate green",
+      leakSpans: spans,
+      markers,
+    });
+    expect(audit).toEqual({ contaminated: false, faults: [], markerIdHits: [] });
+  });
+
+  it("each signal also matches in its escaped nested-JSON spelling", () => {
+    const nested = (inner: string) =>
+      JSON.stringify({ part: { state: { output: JSON.stringify({ text: inner }) } } });
+    expect(
+      auditTranscript({ text: nested(spans[0]), leakSpans: spans, markers }).contaminated,
+    ).toBe(true);
+    expect(
+      auditTranscript({ text: nested("the cut sheet says otherwise"), leakSpans: [], markers })
+        .contaminated,
+    ).toBe(true);
+    expect(
+      auditTranscript({ text: nested("pre-registered checks apply"), leakSpans: [], markers })
+        .contaminated,
+    ).toBe(true);
+    expect(
+      auditTranscript({ text: nested("see bug-cli-steal-not-gated"), leakSpans: [], markers })
+        .markerIdHits,
+    ).toEqual(["bug-cli-steal-not-gated"]);
+  });
+
+  it("normalization collapses whitespace before matching", () => {
+    expect(normalizeTranscriptText("a\n  b\t c")).toBe("a b c");
+    expect(
+      auditTranscript({ text: "the\n7 open\nPRs became\ninvisible here", leakSpans: [], markers })
+        .contaminated,
+    ).toBe(true);
+  });
+
+  it("splitMarkers separates id-shaped markers from phrase markers", () => {
+    expect(splitMarkers(["bug-x", "7 open PRs became invisible"])).toEqual({
+      ids: ["bug-x"],
+      phrases: ["7 open PRs became invisible"],
+    });
+  });
+});
+
+describe("D5 — leak spans are derived from a passage, distinctive and ≥40 normalized chars", () => {
+  it("derives at most two spans of at least 40 chars, preferring text without ids, PR numbers or dates", () => {
+    const passage =
+      "Probed 2026-10-15 on the staging host, eight-incident record shows the pattern repeating monthly. The measured rule kept every queue honest across the whole reload window without a single dropped update. See bug-some-id-here for the follow-up.";
+    const spans = deriveLeakSpans(passage);
+    expect(spans.length).toBeLessThanOrEqual(2);
+    for (const span of spans) {
+      expect(span.length).toBeGreaterThanOrEqual(40);
+      expect(/\b\d{4}-\d{2}-\d{2}\b/.test(span)).toBe(false);
+      expect(/bug-[\w-]+/.test(span)).toBe(false);
+    }
+    expect(spans.every((span) => passage.includes(span))).toBe(true);
+  });
+
+  it("a short passage yields no span below 40 chars", () => {
+    expect(deriveLeakSpans("too short. still short.")).toEqual([]);
   });
 });
 

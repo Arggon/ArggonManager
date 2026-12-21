@@ -5,10 +5,10 @@
  * run before anything is built.
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
-import { ARMS, type Arm } from "./paired-ablation-core.js";
+import { ARMS } from "./paired-ablation-core.js";
 
 const fixturesDir = resolve(dirname(fileURLToPath(import.meta.url)), "fixtures/paired-ablation");
 
@@ -25,6 +25,8 @@ export type CutSheet = {
   armC: { files: Record<string, string>; rules: Record<string, string> };
   deliberatelyRemoved: Record<string, string[]>;
   contextSurfaceGlobs: string[];
+  /** Up to two ≥40-char whitespace-normalized spans per passage (the transcript audit's tier one). */
+  leakSpans?: Array<{ id: string; spans: string[] }>;
 };
 
 export type FixtureSet = {
@@ -38,6 +40,10 @@ export type FixtureSet = {
     item: string;
     checks: Array<{ id: string; criterion: string; decidedBy: string[] }>;
   };
+  /** Sorted experiment-note paths removed in every arm's setup commit. */
+  removedPaths: string[];
+  leakSpans: Array<{ id: string; spans: string[] }>;
+  allLeakSpans: string[];
   sha256: (text: string) => string;
   carrierPaths: () => string[];
   markersFor: (carrierPath: string) => string[];
@@ -64,7 +70,9 @@ export function loadFixtures(): FixtureSet {
     if (!/^(sha256:)?[0-9a-f]{64}$/.test(carrier.sha256)) {
       throw new FixtureError(`cut-sheet.json: carrier ${carrier.path} carries a malformed sha256`);
     }
-    carrier.sha256 = carrier.sha256.startsWith("sha256:") ? carrier.sha256 : `sha256:${carrier.sha256}`;
+    carrier.sha256 = carrier.sha256.startsWith("sha256:")
+      ? carrier.sha256
+      : `sha256:${carrier.sha256}`;
     for (const passage of carrier.passages) {
       // The same passage id may be carried by several carriers (the pitfalls
       // tails ride three byte-equal copies); only an id pointing at two
@@ -93,6 +101,29 @@ export function loadFixtures(): FixtureSet {
   const baselineTuiFailures = baseline
     .split("\n")
     .filter((line) => line.trim() !== "" && !line.trim().startsWith("#"));
+  const removedPathFile = join(fixturesDir, "removed-paths.json");
+  const removedPaths: string[] = existsSync(removedPathFile)
+    ? (JSON.parse(readFileSync(removedPathFile, "utf8")) as string[])
+    : [];
+  if (!Array.isArray(removedPaths) || removedPaths.some((path) => typeof path !== "string")) {
+    throw new FixtureError("removed-paths.json must be an array of path strings");
+  }
+  if (removedPaths.some((path, i) => i > 0 && removedPaths[i - 1]! > path)) {
+    throw new FixtureError("removed-paths.json must be sorted");
+  }
+  const leakSpans = cutSheet.leakSpans ?? [];
+  for (const entry of leakSpans) {
+    if (!Array.isArray(entry.spans) || entry.spans.length === 0) {
+      throw new FixtureError(`cut-sheet.json: leakSpans entry ${entry.id} has no spans`);
+    }
+    for (const span of entry.spans) {
+      if (span.replace(/\s+/g, " ").length < 40) {
+        throw new FixtureError(
+          `cut-sheet.json: leakSpan of ${entry.id} is under 40 normalized chars`,
+        );
+      }
+    }
+  }
   const rubricT1 = JSON.parse(readFileSync(join(fixturesDir, "rubric-t1.json"), "utf8"));
   const sha256 = (text: string) =>
     `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
@@ -110,23 +141,14 @@ export function loadFixtures(): FixtureSet {
     prompt,
     baselineTuiFailures,
     rubricT1,
+    removedPaths,
+    leakSpans,
+    allLeakSpans: leakSpans.flatMap((entry) => entry.spans),
     sha256,
     carrierPaths: () => cutSheet.carriers.map((carrier) => carrier.path),
     markersFor: (carrierPath: string) => cutSheet.markers[carrierPath] ?? [],
     expectedCPath,
   };
-}
-
-/** The arm's cut rows: arm A none, B passage bytes, C whole files. */
-export function armPlan(arm: Arm): "none" | "passages" | "whole-files" {
-  switch (arm) {
-    case "A":
-      return "none";
-    case "B":
-      return "passages";
-    case "C":
-      return "whole-files";
-  }
 }
 
 export { ARMS };

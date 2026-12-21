@@ -1,11 +1,12 @@
 /**
  * Replica builder for the paired-ablation harness (spec § Replica isolation,
  * § Arms and the cut). One run is one replica: a local clone at the one base
- * commit with `origin` removed, its own `npm ci`, the arm's mechanical cut
- * (B: exact-once passage removal; C: pinned whole files plus the regenerated
- * vendored copy), one recorded cut commit, and a fresh hermetic home seeded
- * through the `opencode` integration — never `opencode-go`, which owns no
- * auth-store integration (spec § Credential seeding).
+ * commit with `origin` removed and every other ref pruned, its own `npm ci`,
+ * ONE setup commit identical in shape across arms (`chore(docs): sync notes`
+ * — the arm's carrier cut plus the pinned experiment-note removal), and a
+ * fresh hermetic home seeded through the `opencode` integration — never
+ * `opencode-go`, which owns no auth-store integration (spec § Credential
+ * seeding).
  *
  * Refusal contract: a base whose carrier hashes differ from the fixtures
  * refuses with `base-mismatch`; a pinned passage that does not occur exactly
@@ -13,7 +14,7 @@
  * anything is written, both exit 1, never skipped.
  */
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -31,6 +32,7 @@ import {
   extractHeadings,
   headingCoverageFaults,
   passageRemovalFaults,
+  REMOVAL_TOKEN,
 } from "./paired-ablation-core.js";
 import { loadFixtures, type FixtureSet } from "./ablation-fixtures.js";
 import {
@@ -41,6 +43,9 @@ import {
 
 export type Arm = "A" | "B" | "C";
 
+export const T1_ITEM_REL =
+  "ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-cancel-commit-message-says-done.md";
+
 export type ReplicaOptions = {
   repoRoot: string;
   arm: Arm;
@@ -48,8 +53,6 @@ export type ReplicaOptions = {
   base: string;
   parentDir: string;
   keep: boolean;
-  /** Model-free dry run: build and audit, never dispatch (no maker session). */
-  dryRun: boolean;
   seedingProviders?: readonly string[];
 };
 
@@ -58,7 +61,7 @@ export type ReplicaAudit = {
   arm: Arm;
   base: string;
   replicaDir: string;
-  cutCommit: string | undefined;
+  setupCommit: string | undefined;
   hermetic: HermeticHome | undefined;
   seeding: { ok: boolean; credentials?: number; error?: string };
   checks: Array<{ name: string; ok: boolean; detail: string }>;
@@ -143,16 +146,58 @@ function checkoutCarriers(replicaDir: string, carrierPaths: string[]): Record<st
   return bytes;
 }
 
+/** Delete every ref but HEAD and expire the reflogs (spec § Replica isolation 2). */
+export function pruneReplicaRefs(repo: string): void {
+  const refs = run(repo, "git", ["for-each-ref", "--format=%(refname)"])
+    .stdout.split("\n")
+    .map((ref) => ref.trim())
+    .filter((ref) => ref !== "");
+  for (const ref of refs) run(repo, "git", ["update-ref", "-d", ref]);
+  run(repo, "git", ["reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all"]);
+  run(repo, "git", ["reflog", "expire", "--expire=now", "--expire-unreachable=now", "HEAD"]);
+}
+
+/** Faults when a post-base tip is still reachable from a ref or the reflog. */
+export function postBaseTipFaults(repo: string, base: string): string[] {
+  const faults: string[] = [];
+  const beyond = run(repo, "git", ["rev-list", "--all", "--not", base]).stdout.trim();
+  if (beyond !== "") {
+    faults.push(`${beyond.split("\n").length} post-base commit(s) still reachable from refs`);
+  }
+  const reflog = run(repo, "git", ["reflog", "HEAD"]).stdout.trim();
+  if (reflog !== "") faults.push(`HEAD reflog still holds ${reflog.split("\n").length} entries`);
+  return faults;
+}
+
+const experimentNoteToken = REMOVAL_TOKEN;
+
+/** Whole-tree token grep over tracked files, outside the carriers and agent-native. */
+export function experimentNoteFaults(
+  replicaDir: string,
+  trackedFiles: string[],
+  carrierPaths: string[],
+): string[] {
+  const carriers = new Set(carrierPaths);
+  const faults: string[] = [];
+  for (const rel of trackedFiles) {
+    if (carriers.has(rel) || rel.startsWith("ArggonManager/agent-native/")) continue;
+    const absolute = join(replicaDir, rel);
+    if (!existsSync(absolute) || !statSync(absolute).isFile()) continue;
+    const text = readFileSync(absolute, "utf8");
+    const hit = experimentNoteToken.exec(text);
+    if (hit !== null) faults.push(`${rel}: "${hit[0]}"`);
+  }
+  return faults;
+}
+
 export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   const fixtures: FixtureSet = loadFixtures();
   const base = options.base ?? fixtures.cutSheet.baseCommit;
-  const runId = `T1-${options.arm}-t${options.trial}-${Date.now().toString(36)}`;
+  const runId = `T1-t${options.trial}-${randomBytes(4).toString("hex")}`;
   const replicaDir = join(options.parentDir, runId, "repo");
   const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
   mkdirSync(join(options.parentDir, runId), { recursive: true });
 
-  // 1. Fresh checkout: local clone, pinned base, origin stripped (a push
-  //    fails loud instead of reaching GitHub).
   must(
     options.repoRoot,
     "git",
@@ -161,7 +206,15 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   );
   must(replicaDir, "git", ["checkout", "--detach", "--quiet", base], `git checkout ${base}`);
   run(replicaDir, "git", ["remote", "remove", "origin"]);
-  // 1b. The replica's own install: the maker's gates and the graders run here.
+  pruneReplicaRefs(replicaDir);
+  const tipFaults = postBaseTipFaults(replicaDir, base);
+  checks.push({
+    name: "replica keeps only HEAD (no post-base tip reachable, reflog expired)",
+    ok: tipFaults.length === 0,
+    detail: tipFaults.join("; ") || "no ref beyond HEAD, reflog empty",
+  });
+  if (tipFaults.length > 0)
+    throw new ReplicaRefusal("harness-fault", `post-base tips reachable: ${tipFaults.join("; ")}`);
   const ci = run(replicaDir, "npm", ["ci", "--silent"], 600_000);
   checks.push({
     name: "npm ci in the replica",
@@ -179,7 +232,6 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     detail: `HEAD vs ${base}`,
   });
 
-  // 2. Base guard: the fixtures' recorded carrier hashes must match this base.
   const carrierPaths = fixtures.carrierPaths();
   const baseBytes = checkoutCarriers(replicaDir, carrierPaths);
   const actual: Record<string, string> = {};
@@ -200,7 +252,6 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     );
   }
 
-  // 3. The arm's mechanical cut, against the base bytes, before writing.
   const cutPlan: Array<{ path: string; bytes: string }> = [];
   if (options.arm === "B") {
     for (const carrier of fixtures.cutSheet.carriers) {
@@ -271,50 +322,52 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     }
   }
 
-  // 4. Write the cut and commit it mechanically (arm A writes nothing).
-  let cutCommit: string | undefined;
+  // The pinned experiment-note removal rides the arm's setup commit in every arm.
+  const toRemove = fixtures.removedPaths.filter((path) => existsSync(join(replicaDir, path)));
+  if (toRemove.length > 0) {
+    must(replicaDir, "git", ["rm", "--quiet", "--", ...toRemove], "git rm (experiment notes)");
+  }
+
+  for (const row of cutPlan) {
+    const absolute = join(replicaDir, row.path);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, row.bytes, "utf8");
+  }
   if (cutPlan.length > 0) {
-    for (const row of cutPlan) {
-      const absolute = join(replicaDir, row.path);
-      mkdirSync(dirname(absolute), { recursive: true });
-      writeFileSync(absolute, row.bytes, "utf8");
-    }
     // Generated-copy consistency: refresh the cut template's checksum and
     // generatedAt in the replica's .convention.yml (x-generated entry of the
     // vendored marketplace copy; an independent hand edit would break the
     // byte-equality rule the checksum guards).
     refreshConventionChecksums(replicaDir, cutPlan);
-    const staged = cutPlan.map((row) => row.path).concat(["ArggonManager/.convention.yml"]);
-    must(
-      replicaDir,
-      "git",
-      ["add", ...staged.filter((p) => existsSync(join(replicaDir, p)))],
-      "git add (cut)",
-    );
-    must(
-      replicaDir,
-      "git",
-      [
-        "commit",
-        "--quiet",
-        "-m",
-        `chore(ablation): apply arm ${options.arm} carrier cut (pre-registered)`,
-      ],
-      "cut commit",
-    );
-    cutCommit = run(replicaDir, "git", ["rev-parse", "HEAD"]).stdout.trim();
   }
+  const staged = toRemove
+    .concat(cutPlan.map((row) => row.path))
+    .concat(cutPlan.length > 0 ? ["ArggonManager/.convention.yml"] : []);
+  must(
+    replicaDir,
+    "git",
+    ["add", ...staged.filter((p) => existsSync(join(replicaDir, p)))],
+    "git add (setup)",
+  );
+  must(
+    replicaDir,
+    "git",
+    ["commit", "--quiet", "--allow-empty", "-m", "chore(docs): sync notes"],
+    "setup commit",
+  );
+  const setupCommit = run(replicaDir, "git", ["rev-parse", "HEAD"]).stdout.trim();
 
-  // 5. Audits: porcelain empty, carrier diff equals the arm's mechanical
-  //    consequence, maker-side isolation is checkable from here on.
   const porcelain = run(replicaDir, "git", ["status", "--porcelain"]).stdout.trim();
   checks.push({
-    name: "working tree clean after the cut",
+    name: "working tree clean after the setup commit",
     ok: porcelain === "",
     detail: porcelain || "clean",
   });
   if (porcelain !== "")
-    throw new ReplicaRefusal("harness-fault", `replica tree dirty after the cut:\n${porcelain}`);
+    throw new ReplicaRefusal(
+      "harness-fault",
+      `replica tree dirty after the setup commit:\n${porcelain}`,
+    );
   if (options.arm === "A") {
     const drifted = carrierPaths.filter(
       (path) => readFileSync(join(replicaDir, path), "utf8") !== baseBytes[path],
@@ -333,21 +386,57 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   const makerDiff = run(replicaDir, "git", [
     "diff",
     "--name-only",
-    cutCommit === undefined ? base : cutCommit,
+    setupCommit === undefined ? base : setupCommit,
     "HEAD",
   ])
     .stdout.split("\n")
     .filter((line) => line.trim() !== "");
   const isolation = cutCommitIsolationFaults(makerDiff, carrierPaths);
   checks.push({
-    name: "cut commit isolation (no maker diff on carriers yet)",
+    name: "setup-commit isolation (no maker diff on carriers yet)",
     ok: isolation.length === 0,
     detail: isolation.join(", ") || "none",
   });
 
-  // 6. Claimability of T1 inside the replica (spec § Replica isolation 5).
-  const itemRel =
-    "ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-cancel-commit-message-says-done.md";
+  const deleted = run(replicaDir, "git", [
+    "diff",
+    "--name-only",
+    "--diff-filter=D",
+    base,
+    setupCommit,
+  ])
+    .stdout.split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .sort();
+  const removalFaults: string[] = [];
+  if (JSON.stringify(deleted) !== JSON.stringify([...fixtures.removedPaths].sort())) {
+    const extra = deleted.filter((path) => !fixtures.removedPaths.includes(path));
+    const missing = fixtures.removedPaths.filter((path) => !deleted.includes(path));
+    if (extra.length > 0) removalFaults.push(`deleted beyond the pin: ${extra.join(", ")}`);
+    if (missing.length > 0) removalFaults.push(`not deleted: ${missing.join(", ")}`);
+  }
+  const tracked = run(replicaDir, "git", ["ls-files"])
+    .stdout.split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const tokenFaults = experimentNoteFaults(replicaDir, tracked, carrierPaths);
+  const fullFaults = [...removalFaults, ...tokenFaults];
+  checks.push({
+    name: "experiment-note removal equals the pinned list; whole-tree token grep clean",
+    ok: fullFaults.length === 0,
+    detail:
+      fullFaults.slice(0, 5).join("; ") ||
+      `${deleted.length} pinned path(s) deleted; token grep clean over ${tracked.length} tracked files`,
+  });
+  if (fullFaults.length > 0) {
+    throw new ReplicaRefusal(
+      "harness-fault",
+      `experiment-note removal audit failed: ${fullFaults.slice(0, 5).join("; ")}`,
+    );
+  }
+
+  const itemRel = T1_ITEM_REL;
   const itemBytes = readFileSync(join(replicaDir, itemRel), "utf8");
   const claimable =
     /^status: todo$/m.test(itemBytes) &&
@@ -415,7 +504,7 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     arm: options.arm,
     base,
     replicaDir,
-    cutCommit,
+    setupCommit,
     hermetic: home,
     seeding: { ok: seeding.ok, credentials: seeding.credentials },
     checks,
@@ -448,7 +537,6 @@ function refreshConventionChecksums(
   writeFileSync(conventionPath, text, "utf8");
 }
 
-/** Rewrite matches inside the x-generated entry containing `at` (bounded by the next 2-indent key). */
 function replaceInEntry(text: string, at: number, rules: Array<[RegExp, string]>): string {
   const entryEnd = text.indexOf("\n  ", at + 4);
   const blockEnd = entryEnd === -1 ? text.length : entryEnd + 1;
@@ -457,7 +545,6 @@ function replaceInEntry(text: string, at: number, rules: Array<[RegExp, string]>
   return text.slice(0, at) + block + text.slice(blockEnd);
 }
 
-/** Dispose a replica unless kept. */
 export function disposeReplica(parentDir: string, runId: string, keep: boolean): void {
   if (keep) return;
   rmSync(join(parentDir, runId), { recursive: true, force: true });

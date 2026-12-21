@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { extractHeadings, headingCoverageFaults } from "./paired-ablation-core.js";
-import { armPlan, loadFixtures } from "./ablation-fixtures.js";
+import { loadFixtures } from "./ablation-fixtures.js";
 
 /**
  * Internal fixture consistency only — no unit test asserts anchors against
@@ -85,12 +85,6 @@ describe("AC 3 — passage and marker sets are self-consistent", () => {
         if (id !== otherId) expect(haystack.includes(needle)).toBe(false);
       }
     }
-  });
-
-  it("arm B's plan is passage removal, arm C's is whole files, arm A's is none", () => {
-    expect(armPlan("A")).toBe("none");
-    expect(armPlan("B")).toBe("passages");
-    expect(armPlan("C")).toBe("whole-files");
   });
 });
 
