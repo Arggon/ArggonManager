@@ -36,6 +36,24 @@ Layer: **reference**. Read for client permissions, binding diagnostics, multi-ag
 - **Evidence harness**: `npm run smoke:opencode:wave` runs headless `opencode run` sessions on a fixture with a **local bare remote** — permission probes (standards reviewer edit denied, maker subagent denied, delivery-lead allow-list), then a scripted four-phase wave (plan → two foreground makers in disjoint worktrees → reviewer verdicts → merge verification and done flips) and the run's context accounting. Separate from `npm test` and from `npm run smoke:opencode`; both are **model-driven and timing sensitive — run each one alone**, never beside a test suite or another headless harness (a stalled provider call can leave a scenario half-done past the per-command timeout); exits 0 with `skipped: opencode not installed` when the binary is absent.
 - **Deterministic native-start gate**: `npm run smoke:native-start-cold` is the model-free, offline counterpart for the worktree path itself (needs `npm run build` first): on a disposable fixture it proves a dependency-requiring `pre-commit` gate fails in a cold worktree, then drives the real `tools.arggon.start` seam and requires a bounded readiness/claim-commit receipt, a claim commit containing only the item file, a deterministic re-run attach, and untouched primary installs. Run it whenever `start`/worktree behavior changes — it needs no provider, so it is safe beside anything and it complements (never replaces) the wave transcripts above.
 
+### Maker self-verification (dispatched makers)
+
+`task-maker-self-verification-contract` (Behavioral per ADR 0016 — an agent's
+operating contract changes; ADR 0021 §6 amendment, 2026-12-21): a dispatched
+maker on a non-trivial item opens with **one bounded comment** restating the
+problem in its own words and the smallest change that satisfies the acceptance
+contract; an item handled inline (trivial) is untouched. Before handoff it
+posts **one** self-verification comment reusing the verifier's grammar above —
+one grammar, no second format, no new tool, no new command: per live acceptance
+criterion one block, `### <criterion>` / `command:` / `expected:` / `observed:`
+(trimmed to the decisive lines) / `exit:`. On a `type: bug` item the criterion
+carries a red-to-green pair: the same check failing on the pre-fix state
+(`exit:` non-zero) and passing on the new one (`exit:` 0). The wording is
+domain-neutral — the project's own gate terms, software only the worked
+example, the way `engineering.md` words its review bar. The three maker
+templates carry the rule, and `npm run smoke:opencode:maker-contract` proves a
+live dispatched maker follows it (model-driven: run alone).
+
 ### Worktree ownership and collisions
 
 One claimed item → one worktree → one writer: the worktree belongs to the

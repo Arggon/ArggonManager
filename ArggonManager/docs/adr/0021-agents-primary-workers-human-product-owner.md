@@ -390,6 +390,15 @@ which items ever reach them.
 > restated as "verifier".** §6.2a′ renamed that id; the remap it describes is the
 > verifier's. "Architect / reviewer" are role nouns that outlived the ids.
 
+> **Amendment (2026-12-21, `task-maker-self-verification-contract`): the maker
+> role gained a self-verification contract.** A dispatched maker now posts
+> first one bounded comment restating the problem and the smallest change that
+> satisfies the acceptance contract, and before handoff one self-verification
+> report in the verifier's existing grammar — per live acceptance criterion a
+> `### <criterion>` block with `command:` / `expected:` / `observed:` /
+> `exit:`, on a bug item a red-to-green pair. The remap above is untouched;
+> the rule lives in `docs/references/orchestration.md` §Maker self-verification.
+
 ## Consequences
 
 - **The stated rule finally matches the code.** Four human-only gates stop being
