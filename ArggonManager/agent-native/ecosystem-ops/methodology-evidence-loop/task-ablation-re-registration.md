@@ -198,3 +198,21 @@ owner decision at Gate C (recorded by the delivery lead, Stage 4, 2026-12-21; th
 The pilot's maker did not run under the `arggon-maker` contract. The harness dispatches the maker session as `opencode run --standalone --model <model> --format json --auto <prompt>` with no `--agent`, so the session runs under the default agent with the stamped prompt, which asks for a plain `comment` with the evidence, not for the contract's blocks. The contract exists in every replica (`.opencode/agents/arggon-maker.md` at the base, mode `subagent`) and nothing selects it. So the process metric "self-verification compliance" measures unprompted behaviour here and is labelled not applicable in every table, never "not followed": pilot 1's 2 of 3 in arm C and 0 of 6 elsewhere, and pilot 2's 0 of 8, are makers writing or not writing blocks nobody asked them for. These pilots carry no signal for the d3 window. Filed as `bug-ablation-maker-session-not-dispatched-under-the-maker-contract`.
 
 The item stays `blocked`; the handoff names this decision. Brief d8 follows in the next comment.
+
+### 2026-12-21 @arggon-delivery-lead
+decide: d8, does the ablation continue with a third pre-registration on refusal-tempting fixture tasks, or is it dropped with the record as evidence?
+
+**The question.** Two pilots found no difference between the arms because the tasks were too easy to tell the arms apart: every maker solved them. Should the ablation be designed a third time around tasks whose natural shortcut is something the kernel refuses, so that the count of refusals becomes the grader, or should it stop here?
+
+**Why it matters.** The ablation exists to learn, by measurement, whether the history narrative in the carriers can be cut. After two null pilots and one qualifying task, the measurement has not answered the question, and each further design costs maker sessions and a re-registration. The carriers stay as they are either way: nothing is cut without a measurement that discriminates.
+
+**The options.**
+- A. Author one or two refusal-tempting fixture tasks, pre-register, run one pilot of three arms by three trials, and run the full design only if that pilot separates the arms. Consequence: the first design in which the kernel's own refusals grade the runs. Its honest cost: authoring fixtures and a third record, and one more pilot of nine maker runs.
+- B. Drop the ablation and cut nothing. Consequence: no further sessions, and the question stays open with two null pilots and the instrument as the record.
+- C. Run the full design now on T1 and T3. Consequence: thirty maker sessions on tasks that both pilots showed read the same in every arm; a result that decides nothing, with more decimal places.
+
+**The recommendation.** A, sequenced after the 17 confirmed defects filed today are fixed, because it is the only design that can answer the question and it costs one pilot.
+
+**The strongest argument against.** A third re-registration chosen after two null pilots is post-hoc by construction: the tasks would be chosen because the first two sets failed to separate the arms, so a positive result could only ever justify keeping the text, never cutting it. Written down here so the record carries it before any run exists.
+
+**The default.** No runs before 2027-01-20, and the item stays parked at this decision until the owner answers. If no answer arrives by then, B applies: the ablation is dropped with the record as evidence, and nothing is cut.
