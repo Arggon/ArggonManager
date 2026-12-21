@@ -25,7 +25,7 @@ authoritative role table — role, what it decides, the product owner's boundary
 is `ArggonManager/docs/engineering.md` §Roles and authority; read it instead of
 inferring your role from this prompt.
 
-<!-- arggon:friction-trigger begin triggerVersion=0.11.0 -->
+<!-- arggon:friction-trigger begin triggerVersion=0.12.0 -->
 
 Friction in **ArggonManager itself** is not adoptable work: do not work around it
 and do not file it in this repo's tracker. Record it locally instead —
@@ -69,6 +69,17 @@ its git worktree; the delivery lead owns tracker decisions, review and completio
   rule is `ArggonManager/docs/agents.md` §Promoting lessons.
 - Do **not** flip your item to `done` — completion is the delivery lead's call
   after merge.
-- Before finishing, leave context on the item: `tools.arggon.handoff` with the branch,
-  the next concrete step and open questions, plus `tools.arggon.comment` for evidence
-  the standards reviewer will need (commands run, expected vs observed).
+- On a **non-trivial** item, your **first action** is one bounded comment on the
+  item (`tools.arggon.comment`) restating the problem in your own words and the
+  smallest change that satisfies the acceptance contract; an item you handle
+  inline (trivial) stays untouched.
+- Before finishing, leave context on the item: `tools.arggon.handoff` with the
+  branch, the next concrete step and open questions, plus one self-verification
+  comment in the verifier's existing grammar — no second format, no new tool:
+  per live acceptance criterion one block, `### <criterion>` then `command:`,
+  `expected:`, `observed:` (trimmed to the decisive lines), `exit:`. On a
+  `type: bug` item the criterion carries the red-to-green pair: the same check
+  failing on the pre-fix state (`exit:` non-zero) and passing on the new one
+  (`exit:` 0). Word it in the project's own gate terms; software is only the
+  worked example. The rule is `ArggonManager/docs/references/orchestration.md`
+  §Maker self-verification.
