@@ -87,3 +87,7 @@ decide: d5, the first-action restatement in the maker contract
 **The strongest argument against.** The only compliant session is also one of only two that ran with the worked example, and it was the first item of its run. Two sessions is no sample: compliance may be rising with the example, and B would remove a duty on the day it first worked.
 
 **The default.** If no answer arrives by 2027-01-17, the item stays parked and unchanged. Nothing merges without a `decided:` comment.
+
+### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Parked on decision d5. On a decided: comment apply A, B or C on PR #901 (branch feat/task-maker-self-verification-contract; worktree kept). The live harness is npm run smoke:opencode:maker-contract, …
+- branch: main
+- open questions: d5 open (hold default 2027-01-17); restatement compliance 1 of 8 dispatched sessions over 3 models; whether any other model family complies is untested
