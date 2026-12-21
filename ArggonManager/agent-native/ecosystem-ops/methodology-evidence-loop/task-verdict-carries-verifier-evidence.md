@@ -32,7 +32,7 @@ Impact class: Behavioral (ADR 0016). The rule's home is the verdict convention i
 - [x] A test pins the lead template's new lines and fails when they are removed; no new format ships and the verifier gains no tracker write (option 2 stays closed)
 - [ ] The adoption rule is recorded on this item before the merge with the merge sha: adopted means at least 24 of the first 30 verdicts dated after the merge carry line-anchored `command:`, `expected:`, `observed:` and `exit:` fields, measured with `npm run loop:report -- --since <merge-date>`; otherwise option 2 is re-briefed
 - [ ] The item's own verdict demonstrates the format: it carries the verifier's evidence blocks verbatim below `verdict:` and `reviewed:`, or states in one line that no verifier ran
-- [ ] Unit and structure gates, `npm run context:report -- --strict`, `npm run workflow:check`, the lint and `npm run arggon -- validate` exit 0 on the PR head
+- [x] Unit and structure gates, `npm run context:report -- --strict`, `npm run workflow:check`, the lint and `npm run arggon -- validate` exit 0 on the PR head
 
 ### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
 Work order (Stage 4, wave 2) and risk triage at claim.
