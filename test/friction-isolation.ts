@@ -3,12 +3,16 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, afterAll } from "vitest";
-import { worktreeStateBase } from "@arggondev/lib";
 
 const realEnv = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => k !== "ARGGON_STATE_DIR" && k !== "XDG_STATE_HOME" && k !== "LOCALAPPDATA"),
 );
-const realStateBase = worktreeStateBase(realEnv, homedir());
+const realStateBase =
+  process.platform === "darwin"
+    ? join(homedir(), "Library", "Application Support")
+    : process.platform === "win32"
+      ? (realEnv.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"))
+      : (realEnv.XDG_STATE_HOME ?? join(homedir(), ".local", "state"));
 const realLogPath = join(realStateBase, "arggon", "friction.jsonl");
 
 function snapshot(): { exists: boolean; sha256: string | null } {
