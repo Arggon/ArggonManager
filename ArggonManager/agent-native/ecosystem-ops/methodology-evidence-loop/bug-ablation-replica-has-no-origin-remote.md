@@ -64,3 +64,18 @@ does NOT prove: nothing beyond the reading
 - the model-free proofs are the maker's report, not reproduced: three arms built in dry-run with a local bare origin, a passing push dry run and an identity, and one claim inside a replica returning `ok: true, pushed: true`.
 - acceptance: rows 1 to 4 met; the tick commit is exactly four flips.
 - still open after this fix: one harness defect of the first pilot (`bug-ablation-pinning-test-detector-too-narrow`).
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (unchanged; the replica test now builds from a fixture repository and passes in a shallow clone)
+reviewed: 96bc122848bc39638bb83910264e5e6c1a03060d
+impact class: not applicable, as before.
+This supersedes the verdict at `a54f1cedf`, which CI then contradicted: the new replica test built from the ablation's pinned base commit, present in a full clone and absent from CI's checkout (`fatal: unable to read tree`). Everything that verdict says stands. No separate verifier ran; the delivery lead executed the probe below at the reviewed head.
+
+### the harness tests pass without the repository's history
+command: `npm test -- smoke/paired-ablation-core.test.ts smoke/ablation-replica.test.ts smoke/ablation-reaudit.test.ts smoke/ablation-run.test.ts` and a grep for the pinned sha over the four test files
+expected: all pass; no test file names the pinned base
+observed: ` Tests 94 passed (94)`; pinned-sha references in the four harness test files: `0`
+exit: 0
+does NOT prove: the shallow-clone run; the maker reports it (`Tests 4 passed (4)` in a depth-1 clone after `npm ci`), not reproduced by the lead
+
+- acceptance: rows 1 to 4 met; four flips.
