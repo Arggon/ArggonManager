@@ -60,3 +60,34 @@ does NOT prove: that the harness computes anything yet; this pull request is doc
 - the first head was refused for a wrong T1 surface (`lib/src/update.ts` alone) and an undefined provenance of the maker's blocks. The second head corrects both: tests, documentation and generated copies of in-surface sources are never violations; the maker's report region is the dated comment headings the run added to the item.
 - two readings the re-registration must carry: under the corrected rules all nine kept runs score 0 scope violations, so T1 does not discriminate on scope either; and self-verification compliance reconciles with the pilot record, 2 of 3 in arm C and none in arms A and B (the maker's first count of 3 of 9 was its miscount).
 - acceptance: row 1 is the lead's to tick after the merge, because it requires the documents merged. No other row is claimed by this pull request.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (four process metrics computed per run through pure functions, one shared block parser, and the kept pilot read model-free)
+reviewed: 38fbb7da71dbac3322bcc59a990b559d67dfe61c
+impact class: not applicable. Test harness under `smoke/`, its fixtures and one line of its spec; no carrier, template or skill file.
+No separate verifier ran for this verdict; the delivery lead executed the probes below at the reviewed head.
+
+### the head is clean and the harness tests pass
+command: `git rev-parse HEAD && git status --short && npm test -- smoke/paired-ablation-core.test.ts smoke/ablation-reaudit.test.ts smoke/ablation-replica.test.ts smoke/ablation-run.test.ts smoke/ablation-graders.test.ts smoke/opencode-maker-contract.test.ts` in the item worktree
+expected: the reviewed head, an empty status, every file passing
+observed: `ea2eb987cd873beae1b85e2b8652c53005c338e9` before the merge and tick commits, status empty, `Test Files 6 passed (6)`, `Tests 163 passed (163)`
+exit: 0
+does NOT prove: a live block writing the row while a maker runs; no maker session was started in this item
+
+### the four metrics read the kept pilot, model-free
+command: `npx tsx smoke/ablation-reaudit.ts --process-metrics /tmp/opencode/s9-pilot-20261221T052327Z/arggon-replica --runs-tsv /tmp/opencode/s9-pilot-20261221T052327Z/out/runs.tsv`
+expected: self-verification complete in the two arm C runs and none elsewhere; 0 scope violations on all nine; tool calls and durations per the record
+observed: complete with 3 blocks on `T1-t1-e8266c58` and 4 on `T1-t2-a0065f05`, none on the other seven; `scope_violations=0` nine times; `tool_calls` 35, 56, 82, 58, 66, 51, 56, 55, 51 (sum 510, the spec's aggregate); every `duration_ms` equal to the pilot's recorded value
+exit: 0
+does NOT prove: the classification of a live run's comment; the kept item files are the evidence here
+
+### one parser, no speculative exports
+command: `grep -cE "^export (function|const|type)" smoke/self-verification-blocks.ts` and a grep for the parser's former helpers in `smoke/opencode-maker-contract.ts`
+expected: the shared module exports its parser and its type only; no second copy of the grammar
+observed: `2`; the maker reports no second copy and the maker-contract tests unchanged in what they assert (23 passing)
+exit: 0
+does NOT prove: byte-level identity of the moved text; the maker moved it verbatim and the tests pin its behavior
+
+- read: the diff of the 15 files, the spec's one added line, and the report's two honest departures: tool calls span 35 to 82 (the spec's example named two transcripts; the lead's brief wrongly generalised them), and one arm C run carries four well-formed blocks, a pre-fix and a post-fix block for each criterion.
+- consequence for the re-registered pilot: on T1 the instrument now reads what the first pilot could not. Self-verification: 2 of 3 complete in arm C, 0 of 6 elsewhere. Tool calls by median: A 56, B 51, C 66. Duration by median in ms: A 160,163; B 161,732; C 251,073. Those are nine excluded runs of a broken batch; the record 029 treats them as history, not as a result.
+- acceptance: rows 1 to 8 met; the tick commit is exactly seven flips.
