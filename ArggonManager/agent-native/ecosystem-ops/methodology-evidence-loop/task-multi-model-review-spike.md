@@ -89,3 +89,8 @@ decide: d4, may completed diffs be sent to a second model family for review
 ### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: On a decided: comment for d4, run the 18-review protocol on the diff set recorded here, one run at a time, with the rule written down first; otherwise this item is cancelled on 2027-01-17
 - branch: main
 - open questions: d4 open (hold default 2027-01-17); DeepSeek V4 Pro through deepseek/ is paid and was not probed; opencode-go models cannot be seeded into a hermetic home on this host
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+decided: A: send all 18 diffs to DeepSeek V4 Pro, paid provider included (product owner, in session 2026-12-21; the owner's words: "ok", quoting "A. El repo es público.").
+Reason on record, the owner's own: the repository is public, so the second provider learns nothing that is not already public; only the full set calibrates the reviewer.
+Scope: the 18 diffs as recorded below (9 items with two or more rounds, 9 first-pass approvals), on DeepSeek V4 Pro, capped at 18 reviews plus at most 2 retries for infrastructure failures and no other paid use; the reviewer is blind to the recorded verdicts and to which group a diff is in, and every finding is adjudicated by an execution on merged `main`. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does.
