@@ -21,6 +21,7 @@ import {
   syncOperation,
   updateOperation,
   validateOperation,
+  runFrictionContext,
   type CommandOutcome,
 } from "@arggondev/lib";
 import {
@@ -973,7 +974,15 @@ export function runMcpServer(opts: McpServerOptions): void {
         return;
       case "tools/call": {
         try {
-          respond(message.id as string | number, callTool(params));
+          const metaSession = sessionIDFromMeta(params);
+          const frictionCtx = {
+            session: metaSession ?? `mcp:${process.pid}`,
+            version: arggonVersion(),
+          };
+          respond(
+            message.id as string | number,
+            runFrictionContext(frictionCtx, () => callTool(params)),
+          );
         } catch (err) {
           // Unknown tool name: a tool-level failure, not a protocol error.
           const message2 = err instanceof Error ? err.message : String(err);
