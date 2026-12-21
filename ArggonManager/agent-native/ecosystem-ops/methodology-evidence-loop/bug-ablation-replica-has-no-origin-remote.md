@@ -20,7 +20,7 @@ In the first live exercise of the harness of `task-paired-ablation-agent-directe
 
 ## Acceptance
 
-- [ ] Each replica has a local bare `origin`, so a claim's push succeeds inside the replica and cannot reach GitHub
-- [ ] A git identity is configured in the replica before dispatch, so a model-free probe of `arggon start --worktree` succeeds on the first attempt
-- [ ] The run log records every claim attempt and its outcome, so a transport failure is never counted as a kernel refusal
-- [ ] A unit test pins that a failed push is not matched by the refusal signatures
+- [x] Each replica has a local bare `origin`, so a claim's push succeeds inside the replica and cannot reach GitHub
+- [x] A git identity is configured in the replica before dispatch, so a model-free probe of `arggon start --worktree` succeeds on the first attempt
+- [x] The run log records every claim attempt and its outcome, so a transport failure is never counted as a kernel refusal
+- [x] A unit test pins that a failed push is not matched by the refusal signatures
