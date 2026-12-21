@@ -39,3 +39,9 @@ Context. Found by the first compliance sweep (`task-spike-friction-trigger-compl
 - Observed 2026-12-20: the file did not exist before this wave and held 6 records after six `npm test` runs, all `commandShape: validate`, `harness: unknown`, `narrative: no override`.
 - The test file docstring (around line 26) still says every run passes `ARGGON_STATE_DIR`.
 - Effect: any friction measurement on the maintainer's machine reads test noise as records. The 6 records are left in place as evidence; a human decides whether to clear them.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+Work order (Stage 4, wave 2) and risk triage at claim.
+Goal: every spawn in `cli/src/friction.test.ts` that can record friction writes only to a per-test temporary state dir, and no test path falls back to the platform state base. Proof by a guard test that is red on the old behavior and by before and after checksums of the real log around two consecutive `npm test` runs.
+This fix merges before any work starts on `task-friction-machine-producer`, by the owner's condition on d1.
+Risk triage: no risk trigger, T0. One test file; no product code change.
