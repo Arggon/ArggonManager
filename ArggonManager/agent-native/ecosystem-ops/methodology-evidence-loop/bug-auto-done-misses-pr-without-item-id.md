@@ -28,3 +28,6 @@ Reported problem: auto-done skips a merged pull request whose title and body no 
 - [ ] A comment on this item records PR #888 and commit dd7472576 as the observed case
 
 ## Notes
+
+### 2026-12-21 @arggon-delivery-lead
+Second occurrence. The auto-done run for PR #907 (`50733801272`) ended with `no status flips to commit`, and no flip PR followed. The PR body named the item `task-paired-ablation-agent-directed-harness` zero times: a review round rewrote the body and the reference did not survive. The branch name carried the id, as PR #901's body did for its item, and that one flipped as #906. The lead verified the merge and the checklist and flipped the item in `16c508e5c`. For the fix: match on the branch name as well as the body, or refuse a merge whose PR names no item id.
