@@ -28,3 +28,14 @@ does NOT prove: that parseFrontmatter itself fails on BOM (it strips BOM correct
 
 - [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
 - [ ] The pull request names this item and the d4 finding `c05-f2` in its body
+
+### 2026-12-21 @arggon-delivery-lead
+second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
+
+### c05-f2 confirmed again
+claim: a valid item file with a BOM-prefixed frontmatter block is reported MISSING_FRONTMATTER at a reserved position.
+command: `TMPDIR=/tmp/opencode/arggon-stage4/recheck/adj ./node_modules/.bin/tsx /tmp/opencode/arggon-stage4/recheck/adj/probe-validate.mts` (same fixture: `task-bom.md` = `\uFEFF` + a complete valid item block at the reserved leaf position; `task-clean.md` = identical bytes without the BOM as control)
+expected: if the claim is true, MISSING_FRONTMATTER for the BOM-prefixed item and no error for the clean control.
+observed: `error MISSING_FRONTMATTER ArggonManager/gen-init/gen-epic/gen-story/task-bom.md`; no error for `task-clean.md`
+exit: 0
+does NOT prove: that `parseFrontmatter` mishandles the BOM (it strips it, `lib/src/frontmatter.ts:41`); the pre-parse sniff at `lib/src/items.ts:197` (`raw.startsWith("---")`) sees the BOM first and reports `no-frontmatter`, which validate promotes. Real callers reach it: any editor/OS that saves an item file with a BOM.
