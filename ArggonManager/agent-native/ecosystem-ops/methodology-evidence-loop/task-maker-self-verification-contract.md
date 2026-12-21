@@ -1,0 +1,36 @@
+---
+type: task
+status: todo
+id: task-maker-self-verification-contract
+title: "Maker self-verification contract: a dispatched maker restates the problem first and posts its evidence per criterion before handoff"
+parent: methodology-evidence-loop
+labels: [methodology, agents]
+created: "2026-12-21"
+updated: "2026-12-21"
+---
+<!--
+  Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-maker-self-verification-contract.md
+  Leaves live only under a story. id is the filename stem: task-maker-self-verification-contract.
+  CLI `arggon create task maker-self-verification-contract` adds the task- prefix (do not pass it twice).
+  parent MUST be the story id. Omit assignee when unassigned. Omit blocked_reason unless status is blocked.
+-->
+
+# Maker self-verification contract: a dispatched maker restates the problem first and posts its evidence per criterion before handoff
+
+## Context
+
+Requested work: Maker self-verification contract: a dispatched maker restates the problem first and posts its evidence per criterion before handoff.
+
+## Acceptance
+
+- [ ] The three maker templates (opencode, zcode, claude) tell a dispatched maker to post first one bounded comment restating the problem in its own words and the smallest change that satisfies the acceptance contract, and before handoff a self-verification report in the existing verifier grammar: per live acceptance criterion one block with the criterion heading, command, expected, observed (trimmed to the decisive lines) and exit; items handled inline are untouched
+- [ ] For bug items the report carries a red to green pair: the same check failing on the pre-fix state and passing on the new one, stated in the project gate terms
+- [ ] The rule home is ArggonManager/docs/references/orchestration.md only; agents.md, engineering.md and convention.md are untouched; agents.md stays at or under 20,480 bytes; npm run context:report -- --strict and npm run workflow:check exit 0
+- [ ] One grammar, no second format, no new tool and no new command: the verifier grammar is reused as is, and the reviewer prompt is unchanged unless it must point at the maker report (the PR says which)
+- [ ] ADR 0021 section 6 carries a dated amendment note recording the contract change and the ADR text is not rewritten
+- [ ] A test pins the new lines of each maker template, and the generated agent files are byte-equal after npm run arggon -- init, npm run skills:sync and npm run workflow:sync
+- [ ] Unit and structure gates are green on the PR head: npm test with only the four known local tui failures, npm run lint, npm run lint:structure, npm run test:structure, npm run build, npm run check:plugin
+- [ ] Live run, merge blocker: a real dispatched-maker run, alone, on one bug and one task fixture item shows the restatement comment and the self-verification blocks on the item before any verdict; if no model can carry it this row stays unticked and the PR is not merged, with the blocker named live run pending provider quota
+- [ ] The PR states its methodology impact class, Behavioral with the ADR 0016 reference
+
+## Notes
