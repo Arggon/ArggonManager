@@ -65,3 +65,21 @@ pilot record, batch 1: inconclusive by instrument defect. 9 runs recorded, 0 sco
 - the s7 self-verification contract, carried in every arm's agent file, was followed with per-criterion blocks before the handoff by 2 makers of 3 in arm C and by 0 of 3 in A and 0 of 3 in B. Three per arm; suggestive, nothing more.
 - kept artifacts: `/tmp/opencode/s9-pilot-20261221T052327Z` on the orchestrator host: `runs.tsv`, the run log, per-run evidence, the nine final diffs, nine replicas with transcripts and stores, and the sensitivity reading under `out/sensitivity/`.
 - follow-ups: `bug-ablation-harness-session-history-audit`, `bug-ablation-replica-carries-the-experiment-name`, `bug-ablation-replica-has-no-origin-remote`, `bug-ablation-pinning-test-detector-too-narrow`, `task-paired-ablation-agent-directed-pilot-rerun`.
+
+### 2026-12-21 @arggon-delivery-lead
+decide: d6, the paired ablation's task set and metrics before any further maker runs
+
+**The question.** All nine pilot runs solved T1. If every arm solves the task, the rubric cannot separate the arms, and the remaining 21 sessions would buy medians that are equal by construction. Should the remaining runs stay as pre-registered, be re-registered on a task set and metrics that can discriminate, or be dropped?
+
+**Why it matters.** The ablation exists to decide, by measurement, whether the history narrative in the carriers can be cut. A measurement whose rubric reads equal on every arm decides nothing, and the pruning rule then falls back on the refusal count, which this batch showed to be a measure of the harness.
+
+**The options.**
+- A. Stay as pre-registered. Fix the four harness bugs, re-run the nine-run pilot on T1, then the two-task by three-arm by five-trial runs. Consequence: 30 more maker sessions, a rubric that will most likely read equal, and a verdict resting on refusals and durations.
+- B. Re-register first. Fix the harness, then re-register the task set on tasks where the history narrative plausibly changes what a maker does, and name the process metrics this pilot showed to vary: self-verification compliance, scope discipline, duration, tool calls. Consequence: one more pre-registration record before the first run, and a pilot with the power to show an effect.
+- C. Drop the ablation. Cut nothing and record the design as not run beyond the pilot, with this record as the evidence. Consequence: no further sessions, and the carriers stay as they are.
+
+**The recommendation.** B. The pilot cost nine sessions and showed that T1 cannot separate the arms. Spending 21 more on the same rubric would repeat that result with more decimal places.
+
+**The strongest argument against.** The process metrics that varied come from nine excluded runs, three per arm. Two of three against zero of six is suggestive and nothing more, and re-registering on metrics chosen after seeing the data is how a pre-registration loses its force. A re-registration would need its own pilot before the full runs.
+
+**The default.** If no answer arrives by 2027-01-17, no further runs start and this design stays on record as not run beyond the pilot. Nothing is spent without a `decided:` comment.
