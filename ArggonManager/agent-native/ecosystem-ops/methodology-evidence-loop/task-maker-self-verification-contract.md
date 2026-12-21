@@ -34,7 +34,7 @@ Requested work: Maker self-verification contract: a dispatched maker restates th
 - [x] ADR 0021 section 6 carries a dated amendment note recording the contract change and the ADR text is not rewritten
 - [x] A test pins the new lines of each maker template, and the generated agent files are byte-equal after npm run arggon -- init, npm run skills:sync and npm run workflow:sync
 - [x] Unit and structure gates are green on the PR head: npm test with only the four known local tui failures, npm run lint, npm run lint:structure, npm run test:structure, npm run build, npm run check:plugin
-- [ ] Live run, merge blocker: a real dispatched-maker run, alone, on one bug and one task fixture item shows the self-verification blocks on the item before any verdict; if no model can carry it this row stays unticked and the PR is not merged, with the blocker named live run pending provider quota
+- [x] Live run, merge blocker: a real dispatched-maker run, alone, on one bug and one task fixture item shows the self-verification blocks on the item before any verdict; if no model can carry it this row stays unticked and the PR is not merged, with the blocker named live run pending provider quota
 - [x] The PR states its methodology impact class, Behavioral with the ADR 0016 reference
 
 ## Notes
