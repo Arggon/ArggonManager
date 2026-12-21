@@ -20,3 +20,6 @@ The kernel parser (`lib/src/verdict.ts`) is right to stop there for verdict line
 - [ ] A test pins it and fails on the old behavior: a verdict comment carrying one evidence block under a `### <what it proves>` heading counts its `command:`, `expected:`, `observed:` and `exit:` lines
 - [ ] The kernel's verdict classification and the `reviewed:` binding are unchanged for the same fixture, pinned in the same test
 - [ ] The measured value on this tracker is recorded before and after the change on `task-verdict-carries-verifier-evidence`
+
+- [ ] The report counts line-anchored `command:` lines and, for verdicts dated in the window, how many carry `command:`, `expected:`, `observed:` and `exit:` together, each with a test, and the lab doc states both definitions
+
