@@ -2,7 +2,7 @@
 plan_id: paired-ablation-harness-021
 title: Plan for Paired-ablation agent-directed harness (three-arm replica runner)
 spec: ArggonManager/docs/specs/spec-paired-ablation-harness-025.md
-status: proposed
+status: implemented
 created: 2026-12-20
 ---
 

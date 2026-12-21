@@ -1,7 +1,7 @@
 ---
 spec_id: paired-ablation-harness-025
 title: Paired-ablation agent-directed harness (three-arm replica runner under smoke/)
-status: proposed
+status: implemented
 created: 2026-12-20
 ---
 
