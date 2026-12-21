@@ -1,0 +1,40 @@
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeAll, afterAll } from "vitest";
+import { worktreeStateBase } from "@arggondev/lib";
+
+const realEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([k]) => k !== "ARGGON_STATE_DIR" && k !== "XDG_STATE_HOME" && k !== "LOCALAPPDATA"),
+);
+const realStateBase = worktreeStateBase(realEnv, homedir());
+const realLogPath = join(realStateBase, "arggon", "friction.jsonl");
+
+function snapshot(): { exists: boolean; sha256: string | null } {
+  try {
+    const buf = readFileSync(realLogPath);
+    return { exists: true, sha256: createHash("sha256").update(buf).digest("hex") };
+  } catch {
+    return { exists: false, sha256: null };
+  }
+}
+
+const baseline = snapshot();
+let platformStateBase = "";
+
+beforeAll(() => {
+  platformStateBase = mkdtempSync(join(tmpdir(), "arggon-friction-platform-"));
+  process.env.XDG_STATE_HOME = platformStateBase;
+  process.env.LOCALAPPDATA = platformStateBase;
+});
+
+afterAll(() => {
+  const now = snapshot();
+  if (now.exists !== baseline.exists || now.sha256 !== baseline.sha256) {
+    throw new Error(
+      `friction isolation guard: real friction log changed (before: ${JSON.stringify(baseline)}, after: ${JSON.stringify(now)})`,
+    );
+  }
+  if (platformStateBase) rmSync(platformStateBase, { recursive: true, force: true });
+});

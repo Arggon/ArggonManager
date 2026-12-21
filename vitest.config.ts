@@ -66,6 +66,7 @@ export default defineConfig({
     // anything moved them, so a lane cannot rebuild the shared `lib/dist` under
     // the readers. Order is irrelevant — the two share nothing.
     globalSetup: ["./test/teardown-tmp.ts", "./test/kernel-artifacts.ts"],
+    setupFiles: ["./test/friction-isolation.ts"],
     // bug-spawn-sync-test-timeout-flake: the cli/ files mix fast in-process
     // unit tests with spawnSync e2e tests that launch `node + tsx + cli.ts`
     // per invocation (~400ms warm, multiple seconds cold or when the machine
