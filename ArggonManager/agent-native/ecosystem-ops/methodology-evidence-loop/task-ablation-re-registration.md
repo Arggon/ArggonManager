@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: blocked
 id: task-ablation-re-registration
 title: "Ablation re-registration: a new task set and process metrics with their own pilot before any full run (decision d6, option B)"
 assignee: arggon-delivery-lead
@@ -9,7 +9,7 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T14:49:51.335Z"
+blocked_reason: "pilot measured on T3 alone; the full runs need the product manager's decision on a second qualifying task or a widened task rule, and a go-ahead after this pilot report"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-re-registration
 ---
 # Ablation re-registration: a new task set and process metrics with their own pilot before any full run (decision d6, option B)
