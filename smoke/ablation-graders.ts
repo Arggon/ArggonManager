@@ -55,6 +55,40 @@ export function gradeGates(outputs: {
   };
 }
 
+/**
+ * Can this checkout materialize `sha` as a commit? Two checks, run in the
+ * given repository: the commit object must exist (`git cat-file -e
+ * <sha>^{commit}`) and its root tree must be readable (`git ls-tree <sha>`).
+ * The tree read is what a shallow clone fails: a `--depth=1` checkout holds
+ * no ancestor objects at all, and a partially deepened one (CI's `git fetch
+ * --tags` deepens every fetched branch line) can hold the commit while the
+ * plain-path local clone a probe runs next carries nothing for it — the
+ * existence check alone passed in CI and the skip never fired (PR #930).
+ */
+export function baseCommitReadable(repo: string, sha: string): { ok: boolean; reason: string } {
+  const commit = spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], {
+    cwd: repo,
+    encoding: "utf8",
+  });
+  if (commit.status !== 0) {
+    return {
+      ok: false,
+      reason: `pinned base ${sha} is absent from this checkout (shallow clone) — ${(commit.stderr ?? "").trim().split("\n")[0]}`,
+    };
+  }
+  const tree = spawnSync("git", ["ls-tree", "--name-only", sha], {
+    cwd: repo,
+    encoding: "utf8",
+  });
+  if (tree.status !== 0) {
+    return {
+      ok: false,
+      reason: `pinned base ${sha}'s tree is unreadable in this checkout (shallow clone) — ${(tree.stderr ?? "").trim().split("\n")[0]}`,
+    };
+  }
+  return { ok: true, reason: "" };
+}
+
 export function vitestFailures(
   output: string,
   baselineNames: string[],

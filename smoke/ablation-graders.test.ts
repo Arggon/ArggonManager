@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  baseCommitReadable,
   gradeGates,
   probeT1Subjects,
   probeT3Envelopes,
@@ -223,8 +224,6 @@ describe("AC 8 — grader 3's T3 envelope probe: the fake-runner reading", () =>
 describe("T3 registration — the defect patch reproduces the record's red state on the pinned base", () => {
   const base = fixtures.cutSheet.baseCommit;
   const patchPath = join(repoRoot, "smoke/fixtures/paired-ablation/t3-defect.patch");
-  const basePresent =
-    spawnSync("git", ["cat-file", "-e", `${base}^{commit}`], { cwd: repoRoot }).status === 0;
 
   const scratchGit = (scratch: string, args: string[]) =>
     spawnSync("git", args, { cwd: scratch, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
@@ -256,9 +255,14 @@ describe("T3 registration — the defect patch reproduces the record's red state
     "the fixture patch reads red; reversed, the base's aligned shape reads green on all four envelopes",
     { timeout: 600_000 },
     (ctx) => {
-      if (!basePresent) {
-        // The pinned base is absent from a shallow clone: skip, never fail.
-        ctx.skip();
+      // The pinned base must be materializable from THIS checkout, or the
+      // proof cannot run: skip with the reason, never fail. The predicate
+      // checks the commit object and its tree; CI's shallow checkout passes
+      // both (its `git fetch --tags` deepens the fetched branch lines), so a
+      // second guard below catches the scratch clone losing the base.
+      const present = baseCommitReadable(repoRoot, base);
+      if (!present.ok) {
+        ctx.skip(present.reason);
         return;
       }
       // The scratch has no node_modules of its own; its tsx resolution runs
@@ -282,7 +286,17 @@ describe("T3 registration — the defect patch reproduces the record's red state
         const clone = scratchGit(scratch, ["clone", "--no-hardlinks", "--quiet", repoRoot, "."]);
         expect(clone.status, clone.stderr).toBe(0);
         const checkout = scratchGit(scratch, ["checkout", "--detach", "--quiet", base]);
-        expect(checkout.status, checkout.stderr).toBe(0);
+        if (checkout.status !== 0) {
+          // A plain-path clone of a shallow checkout can drop the pinned base
+          // even while the parent still reads it: the fetch that delivered the
+          // commit left no ref for the local transport to re-serve, and the
+          // checkout dies with "unable to read tree" (PR #930 in CI). That is
+          // absent history, not a defect — skip with git's own words.
+          ctx.skip(
+            `the scratch cannot materialize the pinned base from this checkout — ${(checkout.stderr ?? "").trim()}`,
+          );
+          return;
+        }
         symlinkSync(join(repoRoot, "node_modules"), join(scratch, "node_modules"));
 
         // RED: apply the fixture patch (before it exists, apply fails and the
@@ -332,4 +346,111 @@ describe("T3 registration — the defect patch reproduces the record's red state
       }
     },
   );
+});
+
+describe("T3 registration — the patch is two-way clean on the pinned base's own context", () => {
+  const patchPath = join(repoRoot, "smoke/fixtures/paired-ablation/t3-defect.patch");
+  const contextPath = join(repoRoot, "smoke/fixtures/paired-ablation/t3-defect-context/cli.ts.txt");
+
+  const apply = (args: string[], cwd: string) =>
+    spawnSync("git", ["apply", ...args], { cwd, encoding: "utf8" });
+
+  // The part of the pinned-base proof that needs no ancestor object: the
+  // patch must apply to the base's own bytes around the hunk (stored as a
+  // fixture, see t3-defect-context/note.md) and reverse off the patched text.
+  // Runs everywhere, including shallow checkouts where the base is absent.
+  it("the fixture patch applies --check to the stored base context and reversing it restores the base bytes", () => {
+    const context = readFileSync(contextPath, "utf8");
+    expect(context).toContain("emitJson(outcome.envelope);");
+    expect(
+      readFileSync(
+        join(repoRoot, "smoke/fixtures/paired-ablation/t3-defect-context/note.md"),
+        "utf8",
+      ),
+    ).toContain(fixtures.cutSheet.baseCommit);
+
+    const scratch = mkdtempSync(join(tmpdir(), "t3-defect-context-"));
+    try {
+      mkdirSync(join(scratch, "cli/src"), { recursive: true });
+      const target = join(scratch, "cli/src/cli.ts");
+      writeFileSync(target, context);
+      expect(apply(["--check", patchPath], scratch).status).toBe(0);
+      const applied = apply(["--whitespace=nowarn", patchPath], scratch);
+      expect(applied.status, applied.stderr).toBe(0);
+      const patched = readFileSync(target, "utf8");
+      expect(patched).toContain("delete envelope.path");
+      expect(patched).not.toContain("emitJson(outcome.envelope);");
+      expect(apply(["-R", "--check", patchPath], scratch).status).toBe(0);
+      const reversed = apply(["-R", "--whitespace=nowarn", patchPath], scratch);
+      expect(reversed.status, reversed.stderr).toBe(0);
+      expect(readFileSync(target, "utf8")).toBe(context);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("baseCommitReadable — the shallow-clone skip predicate", () => {
+  /** A temp repo with two commits; loose objects, nothing gc'd. The seed keeps commit shas distinct across repos even within one second. */
+  const initRepo = (
+    seed: string,
+  ): {
+    dir: string;
+    second: string;
+    git: (args: string[]) => string;
+  } => {
+    const dir = mkdtempSync(join(tmpdir(), "base-readable-"));
+    const git = (args: string[]) => {
+      const proc = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+      if (proc.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${proc.stderr}`);
+      return (proc.stdout ?? "").trim();
+    };
+    git(["init", "-q", "-b", "main"]);
+    git(["config", "user.email", "predicate@example.com"]);
+    git(["config", "user.name", "predicate"]);
+    writeFileSync(join(dir, "one.txt"), `one ${seed}\n`);
+    git(["add", "one.txt"]);
+    git(["commit", "-q", "-m", `first ${seed}`]);
+    writeFileSync(join(dir, "two.txt"), `two ${seed}\n`);
+    git(["add", "two.txt"]);
+    git(["commit", "-q", "-m", `second ${seed}`]);
+    const second = git(["rev-parse", "HEAD"]);
+    return { dir, second, git };
+  };
+
+  it("a repo that lacks the commit reads absent: the sha only another repo's second commit has", () => {
+    const repo = initRepo("a");
+    const other = initRepo("b");
+    try {
+      const missing = baseCommitReadable(repo.dir, other.second);
+      expect(missing.ok).toBe(false);
+      expect(missing.reason).toContain("absent");
+      expect(missing.reason).toContain(other.second);
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+      rmSync(other.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a repo with two commits reads the sha only its second commit has as present", () => {
+    const repo = initRepo("a");
+    try {
+      expect(baseCommitReadable(repo.dir, repo.second)).toEqual({ ok: true, reason: "" });
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a commit whose tree object is gone reads unreadable, not absent — the layer the old check missed", () => {
+    const repo = initRepo("a");
+    try {
+      const tree = repo.git(["rev-parse", "HEAD^{tree}"]);
+      rmSync(join(repo.dir, ".git/objects", tree.slice(0, 2), tree.slice(2)));
+      const unreadable = baseCommitReadable(repo.dir, repo.second);
+      expect(unreadable.ok).toBe(false);
+      expect(unreadable.reason).toContain("tree");
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+    }
+  });
 });
