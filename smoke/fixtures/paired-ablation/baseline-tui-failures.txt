@@ -1,0 +1,7 @@
+# The four known local baseline failures in cli/src/tui.test.ts (captured 2026-12-20
+# on base d3f327ed0 with npx vitest run cli/src/tui.test.ts; excluded by exact name
+# in grader 2). One test name per line; the file path prefix is implicit.
+pages with PgDn/End (CSI keys) and keeps the window valid across a resize
+a PgDn split across chunks scrolls instead of clearing the filter
+repaints a tracker change without a keypress and preserves the selection
+a watcher that cannot open (null or throwing) degrades to keypress reads

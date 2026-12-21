@@ -1,0 +1,4 @@
+Before this rule the worst possible corruption was the only shape `validate` accepted: required-field checks are
+skipped when there is no block to check them against, so a file whose whole block was deleted — by a conflict-resolution
+script, a truncated write — was read as body prose and the tree reported `ok`, while the item could not be listed, claimed,
+gated on `done` or resolved by `depends_on`. 

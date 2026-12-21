@@ -1,0 +1,1 @@
+ — because a dated comment block is append-only history: an unticked box inside one records what the criteria _were_, so counting it made an item's verdict depend on its comment record rather than on the work

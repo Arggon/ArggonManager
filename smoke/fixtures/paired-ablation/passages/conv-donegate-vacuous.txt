@@ -1,0 +1,1 @@
+ — that is vacuous success, the defect class `bug-verification-regex-matching-nothing` and `bug-wave-probe-file-check-model-dependent` already name

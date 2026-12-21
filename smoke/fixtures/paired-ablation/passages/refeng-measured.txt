@@ -1,0 +1,1 @@
+ (measured: 0 paired deletions across the last 500 commits, out of 40 `D` rows)

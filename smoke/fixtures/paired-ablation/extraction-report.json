@@ -1,0 +1,201 @@
+{
+  "base": "d3f327ed050c395c4a0f5faee3aad8dffff5ca52",
+  "carriers": [
+    {
+      "path": "ArggonManager/docs/engineering.md",
+      "sha256": "39025f24eb812f1f3a6f36daf98b3335ee6287acdfd6da6434c91828aed69b15",
+      "passages": [
+        {
+          "id": "eng-adr-precedent",
+          "file": "passages/eng-adr-precedent.txt"
+        },
+        {
+          "id": "eng-rename-clause",
+          "file": "passages/eng-rename-clause.txt"
+        },
+        {
+          "id": "eng-verifier-citation",
+          "file": "passages/eng-verifier-citation.txt"
+        }
+      ]
+    },
+    {
+      "path": "ArggonManager/docs/convention.md",
+      "sha256": "ad86ce270ce6e5ea2d7161b243a4a6a0d4b813c5920a8096293b46bb5b0b0c16",
+      "passages": [
+        {
+          "id": "conv-frontmatter-corruption",
+          "file": "passages/conv-frontmatter-corruption.txt"
+        },
+        {
+          "id": "conv-acceptance-decided",
+          "file": "passages/conv-acceptance-decided.txt"
+        },
+        {
+          "id": "conv-donegate-history",
+          "file": "passages/conv-donegate-history.txt"
+        },
+        {
+          "id": "conv-donegate-vacuous",
+          "file": "passages/conv-donegate-vacuous.txt"
+        },
+        {
+          "id": "conv-authoring-rejected",
+          "file": "passages/conv-authoring-rejected.txt"
+        },
+        {
+          "id": "conv-depends-citation",
+          "file": "passages/conv-depends-citation.txt"
+        },
+        {
+          "id": "conv-steal-citation",
+          "file": "passages/conv-steal-citation.txt"
+        },
+        {
+          "id": "conv-reopen-citation",
+          "file": "passages/conv-reopen-citation.txt"
+        }
+      ]
+    },
+    {
+      "path": "ArggonManager/docs/references/convention.md",
+      "sha256": "666f0675ae54b439f3de39b811d367a89deda4137b696aedd1eb949de138fac8",
+      "passages": [
+        {
+          "id": "refconv-inversion",
+          "file": "passages/refconv-inversion.txt"
+        }
+      ]
+    },
+    {
+      "path": "ArggonManager/docs/references/agent-runtime.md",
+      "sha256": "f07093a1ce96bdb634e3dc23a79088c9dfb2fb13d54853626d9439d68ab5b11b",
+      "passages": [
+        {
+          "id": "ar-install-ordering",
+          "file": "passages/ar-install-ordering.txt"
+        },
+        {
+          "id": "ar-probed",
+          "file": "passages/ar-probed.txt"
+        }
+      ]
+    },
+    {
+      "path": "ArggonManager/docs/references/engineering.md",
+      "sha256": "ee3c800e7f25db31e7e77440a55e0e9d3b3d4aeca85ba0b0bed0ad27337c20de",
+      "passages": [
+        {
+          "id": "refeng-pr586",
+          "file": "passages/refeng-pr586.txt"
+        },
+        {
+          "id": "refeng-measured",
+          "file": "passages/refeng-measured.txt"
+        },
+        {
+          "id": "refeng-recipe",
+          "file": "passages/refeng-recipe.txt"
+        }
+      ]
+    },
+    {
+      "path": "ArggonManager/docs/references/orchestration.md",
+      "sha256": "07fc7e4a9cb8f5d22ed6dd685aa856ef1ae49840aeeab0aa012d4aadebd0e307",
+      "passages": [
+        {
+          "id": "reforch-invisible",
+          "file": "passages/reforch-invisible.txt"
+        }
+      ]
+    },
+    {
+      "path": "skills/arggon-cli/references/pitfalls.md",
+      "sha256": "0a8a4107b938d3bd2a374d2eb35cfd8ecb222e836182def5784ac9263075cfa2",
+      "passages": [
+        {
+          "id": "pit-merge-tail",
+          "file": "passages/pit-merge-tail.txt"
+        },
+        {
+          "id": "pit-hygiene-tail",
+          "file": "passages/pit-hygiene-tail.txt"
+        }
+      ]
+    },
+    {
+      "path": "templates/docs/claude/arggon/skills/arggon-cli/references/pitfalls.md",
+      "sha256": "0a8a4107b938d3bd2a374d2eb35cfd8ecb222e836182def5784ac9263075cfa2",
+      "passages": [
+        {
+          "id": "pit-merge-tail",
+          "file": "passages/pit-merge-tail.txt"
+        },
+        {
+          "id": "pit-hygiene-tail",
+          "file": "passages/pit-hygiene-tail.txt"
+        }
+      ]
+    },
+    {
+      "path": ".claude-marketplace/arggon/skills/arggon-cli/references/pitfalls.md",
+      "sha256": "50ce3b42129fd5b6eb4d8e02e6181eddc18c6c07f408860d21729e1d365fcbcc",
+      "passages": [
+        {
+          "id": "pit-merge-tail",
+          "file": "passages/pit-merge-tail.txt"
+        },
+        {
+          "id": "pit-hygiene-tail",
+          "file": "passages/pit-hygiene-tail.txt"
+        }
+      ]
+    }
+  ],
+  "markers": {
+    "ArggonManager/docs/engineering.md": [
+      "Precedent on record: ADR 0021",
+      "bug-adr-status-drift-merged-adr-proposed",
+      "the rename landed with `orphaned` detection",
+      "`bug-verifier-cannot-read-the-tracker-no-allow-side`; `agents.md` §Orchestration"
+    ],
+    "ArggonManager/docs/convention.md": [
+      "worst possible corruption was the only shape",
+      "Decided and documented by",
+      "dated comment block is append-only history",
+      "vacuous success, the defect class",
+      "The two rejected alternatives: a mandatory body flag",
+      "bug-update-depends-on-multiline-rejected",
+      "bug-cli-steal-not-gated",
+      "bug-reopen-ungated-cli"
+    ],
+    "ArggonManager/docs/references/convention.md": [
+      "That inversion is what had the goal contract"
+    ],
+    "ArggonManager/docs/references/agent-runtime.md": [
+      "eight-incident record",
+      "Probed 2026-10-15"
+    ],
+    "ArggonManager/docs/references/engineering.md": [
+      "recreates the PR #586 false positive",
+      "measured: 0 paired deletions",
+      "proven on the live-reload race"
+    ],
+    "ArggonManager/docs/references/orchestration.md": [
+      "7 open PRs became invisible"
+    ],
+    "skills/arggon-cli/references/pitfalls.md": [
+      "bug-start-claim-branch-inherits-unpushed-tracker-commits",
+      "bug-zcode-agents-brace-elided-retired-ids"
+    ],
+    "templates/docs/claude/arggon/skills/arggon-cli/references/pitfalls.md": [
+      "bug-start-claim-branch-inherits-unpushed-tracker-commits",
+      "bug-zcode-agents-brace-elided-retired-ids"
+    ],
+    ".claude-marketplace/arggon/skills/arggon-cli/references/pitfalls.md": [
+      "bug-start-claim-branch-inherits-unpushed-tracker-commits",
+      "bug-zcode-agents-brace-elided-retired-ids"
+    ]
+  },
+  "faults": []
+}

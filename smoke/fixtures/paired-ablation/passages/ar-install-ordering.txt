@@ -1,0 +1,6 @@
+The eight-incident record behind
+`bug-start-install-ordering` was exactly this ordering: the preparation steps
+degraded silently (the primary install missing or mid-install at prep time, a
+farm that could not be created, a sibling checkout's `.bin` on PATH masking
+the absent install) and the claim commit then died at the gate with a bare
+`tsx: command not found`. 
