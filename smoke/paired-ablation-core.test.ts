@@ -912,3 +912,60 @@ describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log 
     expect(audit.faults.some((fault) => fault.startsWith("passage span hit"))).toBe(true);
   });
 });
+
+describe("bug-ablation-replica-carries-the-experiment-name — event-type classification (R1)", () => {
+  it("(a) a token in a read-tool output with diffstat-like and hex lines is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "read",
+        state: { output: "ablation\n" + "x.md | 10 +-\n" + "deadbeef subject here" },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(b) a token in the maker's own text quoting a commit subject is contaminated", () => {
+    const audit = auditTranscript({
+      text: 'assistant: I saw deadbeef chore(docs): ablation sync in the log',
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(c) a token in a shell event running git log --oneline is a tier-two note", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: { input: { command: "git log --oneline" }, output: "ablation" },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
+  });
+
+  it("(d) a token in a shell event running cat of a file is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          input: { command: "cat ArggonManager/docs/explorations/x.md" },
+          output: "ablation\nx.md | 10 +-\ndeadbeef subject",
+        },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+});

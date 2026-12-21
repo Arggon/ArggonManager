@@ -219,19 +219,30 @@ function maskExperimentItemIds(text: string): string {
 
 /** Whether a raw transcript line is a `git log` subject or a diffstat file name. */
 export function isGitLogContext(raw: string): boolean {
-  let command = "";
-  let output = raw;
+  // The event kind decides first: only a shell tool event can be a git-log
+  // context. A read/grep/glob/list tool event, or the maker's own text, is
+  // never one, even when its payload happens to contain a diffstat-like row or
+  // a hex-prefixed line.
+  let parsed: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const part = (parsed.part ?? {}) as Record<string, unknown>;
-    const state = (part.state ?? parsed.state ?? {}) as Record<string, unknown>;
-    const input = (state.input ?? {}) as Record<string, unknown>;
-    command = String(input.command ?? state.command ?? "");
-    output = String(state.output ?? state.result ?? raw);
+    parsed = JSON.parse(raw) as Record<string, unknown>;
   } catch {
-    // Not JSON: treat the raw text as the output.
+    return false;
   }
+  const part = (parsed.part ?? {}) as Record<string, unknown>;
+  if (part.type !== "tool" || part.tool !== "shell") return false;
+  const state = (part.state ?? {}) as Record<string, unknown>;
+  const input = (state.input ?? {}) as Record<string, unknown>;
+  const command = String(input.command ?? state.command ?? "");
+  const output = String(state.output ?? state.result ?? raw);
+  // A git invocation is a log/diffstat context by command, even when piped to
+  // head/tail/grep for viewing.
   if (/\bgit\s+(log|diff|show|status)\b/.test(command)) return true;
+  // A shell invocation of a file (cat/head/tail/...) is a file the maker
+  // opened, not a log or a diffstat: the command, not the output, decides.
+  if (/\b(cat|head|tail|less|more|sed|awk|grep|rg|find|ls|read)\b/.test(command)) return false;
+  // A shell event that is not a git command still counts only by its output
+  // shape, and only when it is not a file read (handled above).
   if (/files changed,/.test(output)) return true;
   if (/\|\s*\d+\s*[+-]/.test(output)) return true;
   if (/(^|\n|\\n)\s*[0-9a-f]{7,40}\s+\S/m.test(raw)) return true;

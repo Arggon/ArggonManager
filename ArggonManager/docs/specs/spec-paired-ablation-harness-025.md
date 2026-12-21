@@ -336,13 +336,18 @@ silently dropped.
    two item ids are masked out of the text before this test. Tier two records, without
    excluding the run: a `marker_id_hit` (one of the cut sheet's example ids alone) and
    an experiment token that appears only in a `git log` subject or a diffstat file name.
-   The audit tells the two apart by the event and the part it inspects: a tier-two note
-   only when the token occurs in a shell tool result whose inspected part is a `git log`,
-   `git diff`, `git show` or `git status` invocation (command in
-   `part.state.input.command`) or whose output matches a commit-subject line
-   (`^[0-9a-f]{7,40} `) or a diffstat file row (`| <n> [+-]` / `files changed,`); a
-   token in any other event, or in the maker's own text, is tier one and records
-   `contaminated`. **Passage spans:** at pin time each pinned
+   The audit tells the two apart by the event kind first, then the command: only a
+   shell tool event (`part.type === "tool"`, `part.tool === "shell"`) can be a
+   git-log context; a read/grep/glob/list tool event, or the maker's own text, is
+   never one, even when its payload contains a diffstat-like row or a hex-prefixed
+   line. Inside a shell event a `git (log|diff|show|status)` command is a context by
+   command, even when piped to head/tail/grep for viewing; a shell command that reads
+   a file (`cat`/`head`/`tail`/`sed`/`awk`/`grep`/`rg`/`find`/`ls`/`read`) is a file
+   the maker opened and never a context, regardless of its output. A non-git shell
+   event is judged by its output shape (commit-subject line `^[0-9a-f]{7,40} `,
+   diffstat file row `| <n> [+-]`, or `files changed,`). A token in any other event,
+   or in the maker's own text, is tier one and records `contaminated`. **Passage
+   spans:** at pin time each pinned
    passage yields up to two distinctive spans of at least 40 whitespace-normalized
    characters, preferring text that is not an item id, a PR number or a date; they
    travel in `cut-sheet.json` as `leakSpans`.
