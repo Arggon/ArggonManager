@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: blocked
 id: task-multi-model-review-spike
 title: "Multi-model review spike: prepare the diff set, the protocol and the decision brief; no diff leaves without a decided comment"
+assignee: arggon-delivery-lead
+branch: feat/task-multi-model-review-spike
 parent: methodology-evidence-loop
 labels: [review, methodology]
 created: "2026-12-21"
 updated: "2026-12-21"
+blocked_reason: "DeepSeek V4 Pro is not payable: the account behind DEEPSEEK_API_KEY answers is_available false (balance zero); the owner must top up before any run"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-multi-model-review-spike
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-multi-model-review-spike.md
@@ -27,6 +31,13 @@ Requested work: Multi-model review spike: prepare the diff set, the protocol and
 - [ ] The diff set is prepared: the items with two or more request-changes rounds plus an equal number of first-pass approvals sampled deterministically, with the sampling rule written down
 - [ ] The protocol and a decide: brief are prepared; no diff leaves for a second provider without a recorded decided: comment
 - [ ] If no second family is configured, the item records not run with the evidence
+
+- [ ] The rule is written on this item before the first run: diff set, reviewer prompt, one run at a time, adjudication by an execution on merged `main`, and the decision rule
+- [ ] Each of the 18 items is reviewed on DeepSeek V4 Pro, or its shortfall is explained on this item
+- [ ] Every finding is adjudicated by an execution on merged `main` as confirmed, refuted or not-checkable, with command, expected, observed and exit recorded
+- [ ] The numbers are recorded on this item with n: agreement on the 9 first-pass approvals, confirmed misses in each group, and tokens and cost if the provider reports them
+- [ ] Every confirmed miss is filed as a follow-up `bug` or `task` under `methodology-evidence-loop`
+- [ ] A recommendation is recorded as a `decide:` brief only if it proposes a change
 
 ## Notes
 
