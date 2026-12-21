@@ -33,6 +33,12 @@
  * — never a second grammar. Each check prints ok, FAIL or INCONCLUSIVE with a
  * trimmed quote of the item's own words.
  *
+ * `--re-read <fixture-root>` audits a KEPT fixture (ARGON_SMOKE_KEEP, or any
+ * failure run) without a model: it re-runs only the pure verdict phase over
+ * the claimed items' worktree copies, prints the same check table, and exits
+ * 0 (every check ok) or 1. `npm run smoke:opencode:maker-contract -- --re-read
+ * <kept-fixture-root>`.
+ *
  * RUN IT ALONE. Model-driven and timing sensitive, same as
  * `npm run smoke:opencode:wave`: never beside a test suite or another headless
  * harness (a stalled provider call can leave a session half-done past the
@@ -60,13 +66,15 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
+  type Dirent,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { liveAcceptanceCriteria, tryLoadItem } from "../lib/src/items.js";
 import { COMMENT_HEADING, parseVerdicts } from "../lib/src/verdict.js";
@@ -377,6 +385,70 @@ export function checkVerdictOrder(body: string): MakerCheck {
           `a verdict ("${offending.value}") sits at ordinal ${offending.order}, not after the last maker comment (ordinal ${lastOrdinal})`,
         ),
       );
+}
+
+// ---------------------------------------------------------------------------
+// Re-read input handling — pure, so a kept run can be audited without a model
+// ---------------------------------------------------------------------------
+
+/** One claimed item rediscovered in a kept fixture: its id, type and body. */
+export interface KeptItem {
+  id: string;
+  type: string | undefined;
+  body: string;
+}
+
+/**
+ * The claimed-item worktrees next to a kept fixture root, in id order:
+ * `arggon start --worktree` records each claim in a sibling directory named
+ * `<fixture>-<item-id>`, beside the `<fixture>-remote.git` bare remote. Pure
+ * over the directory listing so tests feed fixture strings only — the caller
+ * passes the DIRECTORY names beside the fixture root (already filtered to
+ * directories) and gets the worktree paths with their item ids.
+ */
+export function keptWorktrees(
+  rootDir: string,
+  entries: string[],
+): Array<{ dir: string; id: string }> {
+  const stem = basename(rootDir);
+  return entries
+    .filter((name) => name.startsWith(`${stem}-`) && name !== `${stem}-remote.git`)
+    .map((name) => ({ dir: join(dirname(rootDir), name), id: name.slice(stem.length + 1) }))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * Read one kept item the way the live run did: its worktree copy under
+ * `ArggonManager/` (`<id>.md` — the item file's stem is the id), through the
+ * kernel's `tryLoadItem`, with the same raw-read fallback `itemVerdicts` uses.
+ */
+function readKeptItem(worktree: { dir: string; id: string }): KeptItem | undefined {
+  const found = findFile(join(worktree.dir, "ArggonManager"), `${worktree.id}.md`);
+  if (found === undefined) return undefined;
+  const loaded = tryLoadItem(found);
+  const body = loaded?.body ?? (existsSync(found) ? readFileSync(found, "utf8") : "");
+  const type = loaded?.type ?? /^type:\s*(\S+)/m.exec(body)?.[1];
+  return { id: worktree.id, type, body };
+}
+
+/** Depth-first search for one file name under `dir`; undefined when absent. */
+function findFile(dir: string, name: string): string | undefined {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return undefined;
+  }
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const hit = findFile(full, name);
+      if (hit !== undefined) return hit;
+    } else if (entry.name === name) {
+      return full;
+    }
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -722,7 +794,75 @@ export function itemVerdicts(fixture: MakerFixture, item: FixtureItem): MakerChe
   return bodyVerdicts(body, type);
 }
 
+/** Print one check row, the live run's table format; false when it failed. */
+function printVerdict(id: string, verdict: MakerCheck): boolean {
+  const good = verdict.status === "ok";
+  console.log(
+    `${good ? "  ok  " : "  FAIL"} ${id}: ${verdict.name}\n      quote: ${verdict.quote.split("\n")[0]}`,
+  );
+  return good;
+}
+
+/**
+ * `--re-read <kept-fixture-root>`: the pure verdict phase only, over the
+ * claimed items' worktree copies of a kept fixture — no model, no provider
+ * quota, no fixture creation. Same check table, exit 0 or 1, so a kept run
+ * can be audited (and its verdict re-derived) after the fact.
+ */
+function reReadMain(rootArg: string): void {
+  const root = resolve(rootArg);
+  console.log(`smoke:opencode:maker-contract --re-read ${root}`);
+  let worktrees: Array<{ dir: string; id: string }>;
+  try {
+    worktrees = keptWorktrees(
+      root,
+      readdirSync(dirname(root), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name),
+    );
+  } catch (error) {
+    console.log(`  FAIL re-read input: cannot list ${dirname(root)}\n      ${String(error)}`);
+    process.exit(1);
+  }
+  if (worktrees.length === 0) {
+    console.log(
+      `  FAIL re-read input: no claimed-item worktree (<fixture>-<item-id>) beside ${root}`,
+    );
+    process.exit(1);
+  }
+  let failures = 0;
+  for (const worktree of worktrees) {
+    const item = readKeptItem(worktree);
+    if (item === undefined) {
+      console.log(
+        `  FAIL ${worktree.id}: no item file ${worktree.id}.md under ${join(worktree.dir, "ArggonManager")}`,
+      );
+      failures += 1;
+      continue;
+    }
+    for (const verdict of bodyVerdicts(item.body, item.type)) {
+      if (!printVerdict(item.id, verdict)) failures += 1;
+    }
+  }
+  console.log(
+    failures === 0
+      ? `\nsmoke:opencode:maker-contract re-read passed — ${worktrees.length} item(s), 0 failures`
+      : `\nsmoke:opencode:maker-contract re-read FAILED — ${failures} check(s)`,
+  );
+  process.exit(failures === 0 ? 0 : 1);
+}
+
 async function main(): Promise<void> {
+  const reReadAt = process.argv.indexOf("--re-read");
+  if (reReadAt !== -1) {
+    const rootArg = process.argv[reReadAt + 1];
+    if (rootArg === undefined || rootArg.startsWith("--")) {
+      console.log("usage: npm run smoke:opencode:maker-contract -- --re-read <kept-fixture-root>");
+      process.exit(1);
+    }
+    reReadMain(rootArg);
+    return;
+  }
   console.log("smoke:opencode:maker-contract — dispatched-maker self-verification harness");
   const runtimeVersion = opencodeVersion();
   if (runtimeVersion === undefined) {
@@ -802,11 +942,7 @@ async function main(): Promise<void> {
         [...run.stdout.split("\n").slice(-4), ...run.stderr.split("\n").slice(-4)].join("\n"),
       );
       for (const verdict of itemVerdicts(fixture, item)) {
-        const good = verdict.status === "ok";
-        console.log(
-          `${good ? "  ok  " : "  FAIL"} ${item.id}: ${verdict.name}\n      quote: ${verdict.quote.split("\n")[0]}`,
-        );
-        if (!good) failures += 1;
+        if (!printVerdict(item.id, verdict)) failures += 1;
       }
     }
   }

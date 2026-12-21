@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   analyzeMakerContract,
+  bodyVerdicts,
   checkVerdictOrder,
   datedMakerComments,
+  keptWorktrees,
   reportBlocks,
   resolveMakerModel,
 } from "./opencode-maker-contract.js";
@@ -509,5 +511,56 @@ describe("opencode-maker-contract: kept live-run items (run B / run A)", () => {
     expect(before.blocks).toEqual([]);
     expect(before.perCriterion.status).toBe("FAIL");
     expect(before.perCriterion.quote).toContain(`no block for criterion "${criterion}"`);
+  });
+});
+
+describe("opencode-maker-contract: --re-read input handling", () => {
+  it("keptWorktrees picks the <fixture>-<item-id> siblings in id order and drops the bare remote and the root itself", () => {
+    const worktrees = keptWorktrees("/keep/arggon-maker-contract-x", [
+      "arggon-maker-contract-x-task-record-handoff-notes",
+      "arggon-maker-contract-x-remote.git",
+      "arggon-maker-contract-x-bug-greet-says-helo",
+      "arggon-maker-contract-x",
+      "unrelated-dir",
+    ]);
+    expect(worktrees).toEqual([
+      { dir: "/keep/arggon-maker-contract-x-bug-greet-says-helo", id: "bug-greet-says-helo" },
+      {
+        dir: "/keep/arggon-maker-contract-x-task-record-handoff-notes",
+        id: "task-record-handoff-notes",
+      },
+    ]);
+  });
+
+  it("bodyVerdicts is the same check list the live run prints for one item", () => {
+    const body = itemBody({
+      type: "bug",
+      criteria: ["node check.mjs exits 0"],
+      comments: [
+        ...comment(
+          "arggon-maker",
+          "### node check.mjs exits 0 (pre-fix)",
+          "command: node check.mjs",
+          "expected: FAIL pre-fix",
+          "observed: FAIL",
+          "exit: 1",
+          "### node check.mjs exits 0 (post-fix)",
+          "command: node check.mjs",
+          "expected: ok post-fix",
+          "observed: ok",
+          "exit: 0",
+        ).split("\n"),
+      ],
+    });
+    expect(bodyVerdicts(body, "bug").map((check) => check.name)).toEqual([
+      "one report block per live acceptance criterion",
+      "bug item states the red-to-green pair",
+      "every maker comment precedes any verdict",
+    ]);
+    // A task carries no pair duty.
+    expect(bodyVerdicts(body, "task").map((check) => check.name)).toEqual([
+      "one report block per live acceptance criterion",
+      "every maker comment precedes any verdict",
+    ]);
   });
 });
