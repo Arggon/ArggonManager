@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-d6-grader3-probe-re-run-kept-tips
 title: "Re-run grader 3's fixture probe against the nine kept pilot tips, model-free, and record what the first rubric check reads"
+assignee: arggon-delivery-lead
+branch: feat/task-d6-grader3-probe-re-run-kept-tips
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T16:11:48.623Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-d6-grader3-probe-re-run-kept-tips
 ---
 ## Context
 
