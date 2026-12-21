@@ -113,3 +113,22 @@ Outcomes with n: agreement on the 9 group E items (approve against a recorded ap
 Decision rule: `confirmed` misses in the first-pass approvals lead to a `decide:` brief proposing an opt-in per-role `model` for the reviewer; full agreement with zero `confirmed` misses records that the single-family rate is credible and closes the spike; anything between is recorded with its numbers, and a brief is written only if the lead recommends a change.
 
 Risk triage at claim: no risk label. Nothing is sent that is not public (the repository is public), no code is written, and the data boundary is the owner's `decided:` A of 2026-12-21.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+blocked: DeepSeek V4 Pro is configured on this host and not payable (delivery lead, Stage 4). Measured read-only; no secret printed; no run made, nothing sent.
+
+### the provider is configured
+command: `opencode models | grep -i deepseek` and `opencode auth list` (ids only)
+expected: `deepseek/deepseek-v4-pro` listed and a `DeepSeek` credential present
+observed: `deepseek/deepseek-flash` and `deepseek/deepseek-v4-pro` listed; `DeepSeek DEEPSEEK_API_KEY environment`
+exit: 0
+does NOT prove: that the account can pay for a run
+
+### the account cannot fund a run
+command: `printf 'header = "Authorization: Bearer %s"\n' "$DEEPSEEK_API_KEY" | curl -s -K - https://api.deepseek.com/user/balance` (key through stdin config, never argv; run by a read-only worker, re-run by the lead)
+expected: `"is_available":true` and a positive balance
+observed: HTTP 200, `{"is_available":false,"balance_infos":[{"currency":"USD","total_balance":"-0.00","granted_balance":"0.00","topped_up_balance":"-0.00"}]}`
+exit: 0
+does NOT prove: the price of a run; only that the balance is zero or below
+
+What the owner must do: top up the DeepSeek account behind the existing `DEEPSEEK_API_KEY` (the key is valid and reachable) until the balance endpoint answers `is_available: true`. No new provider, credential or model id is needed: provider `deepseek`, model `deepseek/deepseek-v4-pro` and the credential `DEEPSEEK_API_KEY` in the environment are all in place. The cap stays at 18 reviews plus at most 2 retries and no other paid use. Until then nothing is sent and no other provider is used.
