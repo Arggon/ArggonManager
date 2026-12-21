@@ -112,3 +112,8 @@ reviewed: 6ff8eb9f5
 
 ### 2026-12-21 @arggon-delivery-lead
 Impact class: not applicable. PR #891 is tracker-only: the claim commit and the acceptance ticks.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+decided: B: keep the prose trigger and add a machine producer, started only after `bug-friction-test-writes-real-friction-log` is fixed (product owner, in session 2026-12-21; the owner's words: "Acepto B", quoting the recommendation's "B, después de arreglar el bug del test").
+Reason on record: the prose trigger produced zero adopter-attributable records in 65 days, while the one machine capture, the October harness, named the two most common refusals within days.
+Scope: the brief's option B stands as written, one redacted record per kernel refusal and per eval failure with the existing opt-out and a per-session dedup, and the volume review written before the merge. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does; the work is `task-friction-machine-producer` and its first step is that bug fix.
