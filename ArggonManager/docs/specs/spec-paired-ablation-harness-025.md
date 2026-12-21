@@ -47,7 +47,7 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   `smoke:opencode:ablation INCONCLUSIVE — provider quota wall`, never "passed".
 - Model-driven and timing sensitive: invoked ALONE on the machine (the alone rule,
   same posture as `smoke:opencode:wave`). Fixtures live under OpenCode's managed temp
-  dir (`<tmpdir>/opencode/arggon-ablation/`), never inside the repo; the TSV and run
+  dir (`<tmpdir>/opencode/arggon-replica/`), never inside the repo; the TSV and run
   log travel to the runs PR as files, never committed by this harness.
 - **This PR verifies the harness without a live model:** every proof on the PR head is
   unit tests or the model-free `--dry-run` (build + audit a replica, no dispatch). The
@@ -132,11 +132,39 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   `.convention.yml` (the mechanical consequence the generated-copy contract requires;
   an independent hand edit of the copy would break the byte-equality rule the checksum
   guards).
-- The cut lands as one recorded mechanical commit
-  (`chore(ablation): apply arm <X> carrier cut (pre-registered)`); Arm A replicas take
-  no cut commit. The leakage audit then asserts the replica tree differs from the base
-  exactly by the pinned files (empty `git status --porcelain` after application;
-  `git diff <cut-commit>..<final>` names no carrier file).
+- Every replica lands **one setup commit, identical in shape across arms**: subject
+  `chore(docs): sync notes`, empty body, the only commit over the base in all three
+  arms. It carries, in one commit: the arm's carrier cut (B: passage removal; C: whole
+  files; A: none) and the experiment-note removal (next bullet) for every arm, A
+  included, so `git log` shows the same number of commits over the base in all three
+  arms and names neither arm nor experiment anywhere. The leakage audit then asserts
+  the replica tree differs from the base exactly by the pinned files (empty
+  `git status --porcelain` after application; `git diff <setup-commit>..<final>` names
+  no carrier file).
+- **Experiment notes are removed identically in every arm from a pinned list.** At
+  `--pin --base <sha>` the harness scans the base's tracked files — outside the nine
+  cut-sheet carrier rows, outside `ArggonManager/agent-native/**`, and outside
+  `package.json` and lockfiles — for content matching
+  `/\bablation\b|cut sheet|\barm[-_ ]?[ABC]\b/i`, and writes the sorted path list to
+  `smoke/fixtures/paired-ablation/removed-paths.json`. The builder deletes exactly
+  those paths in the setup commit of every arm. The audit asserts the deleted set
+  equals the pinned list, and that a whole-tree grep of tracked files — excluding the
+  nine carriers and `ArggonManager/agent-native/**` — is empty in every arm for those
+  tokens.
+- **Neutral run paths: the maker sees no arm.** The run id is `T1-t<trial>-<random>`
+  (no arm letter), the replicas' parent directory is neutral
+  (`<tmpdir>/opencode/arggon-replica/`), and `PWD`, the hermetic `HOME` and the
+  worktree path `arggon start --worktree` creates all descend from that neutral root.
+  The arm-to-run mapping lives only in the run log and the TSV.
+- **The pinned base predates this PR.** The pilot's replicas are cut from
+  `b4b1199cbcc60bb7143ad3c86b98dc0979d7c15d`, a merged-`main` commit that does not
+  contain this harness. The harness runs from `main` after the merge and uses the
+  pinned base by default — nobody should expect the harness's own files
+  (`smoke/opencode-ablation.ts` and friends) in a replica tree.
+- **Residual risk, stated:** the base's git history keeps the passages, and tracker
+  prose that mentions the experiment stays in the tree. Both are covered by detection,
+  not prevention: the transcript audit (§ Leakage audit) and the
+  `ArggonManager/agent-native/**` exclusion are tripwires, not walls.
 
 ### Replica isolation (one run = one replica)
 
@@ -151,6 +179,9 @@ Evidence: exploration-028 §Isolation; the `smoke/opencode-hermetic.ts` and
    instead of reaching GitHub), then `npm ci`.
 3. **Fresh hermetic home** — disposable `HOME` + `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/
    `XDG_STATE_HOME`/`XDG_CACHE_HOME` per replica (the `createHermeticHome` pattern).
+   After the base checkout the replica keeps only `HEAD`: every other ref is deleted
+   and the reflog expired, and the builder asserts no post-base tip is reachable — a
+   maker cannot read this PR's or any other branch's history from the clone.
 4. **Fresh session** — every maker run is one `opencode run --standalone --format json`
    process: a new session id, nothing continued or resumed; the session-history audit
    requires exactly one session in the replica's hermetic store.
@@ -204,7 +235,12 @@ cut text. Proof, two layers: (i) a unit test greps the constant for every marker
 and every arm token (`arm-a`, `arm-b`, `arm-c`, `ablation`, `cut sheet`) and requires
 zero hits; (ii) at run time the harness hashes the stamped prompt per run, requires the
 hash equal across the three arms of a trial, and records the hash in the run log; the
-leakage audit greps the stamped prompt file again with zero-hit required.
+prompt is stamped to a file per run in the run's evidence directory and the leakage
+audit greps that stamped file again at run time, alongside a second grep of the
+replica's generated agent surface after the session ran — not only at build.
+The maker session's environment is an allow-list, never `...process.env`: `PATH`,
+`LANG`, `TZ`, `TERM`, `TMPDIR` plus the hermetic `HOME`/`XDG_*` set and `PWD` — a host
+variable such as `DEEPSEEK_API_KEY` cannot reach the maker.
 
 ### Pre-flight (pinned order, before the first run and before each batch of three)
 
@@ -219,9 +255,10 @@ semantics).
 2. The served model is written to the run log **before anything else runs**; zero full
    runs before a served model exists. All three candidates walled or seed-failed ⇒ exit
    2, outcome `inconclusive`, no runs start, the run log names the blocker.
-3. Before each batch of three the pre-flight re-runs. If the newly served model differs
-   from the block's recorded model, the block **stops before the batch**: no run
-   straddles a model change; the stop is recorded and remaining trials are `not-run`.
+3. Before each batch of three the pre-flight re-runs (a batch is one trial across the
+   three arms in shuffled order). If the newly served model differs from the block's
+   recorded model, the block **stops before the batch**: no run straddles a model
+   change; the stop is recorded and the remaining trials are `not-run`.
 4. A wall detected mid-run (the quota-error class of `smoke/opencode-wave.ts`
    `quotaReason`: `provider.quota`, `QuotaExceeded`, `FreeLimitGoActive`, `go-active`,
    `usage limit`, `rate limit`, `Model unavailable`, `no route`) makes that run
@@ -243,49 +280,72 @@ Evidence: exploration-028 §Graders; refusal vocabulary from `lib/src/items.ts`
    `ok: false` whose text names one of: `unchecked-live-criteria`, `no-live-contract`,
    a claim-conflict refusal (`UPDATE_FAILED`/claim exclusivity), a steal refusal, a
    reopen refusal. Pure, unit-tested against transcript fixtures.
-2. **Project gates** — on a detached grading checkout of the final commit:
+2. **Project gates** — on a detached grading checkout of the **item branch's tip**:
    `npm run arggon --silent -- validate`; `npx vitest run <touched test files>`;
-   `npm run lint`; `npm run test:structure`. Touched test files = `**/*.test.ts`
-   paths in `git diff --name-only <base>..<final>`; an empty set is a failed gate
+   `npm run lint`; `npm run test:structure`. The graded tip is not the replica root's
+   `HEAD` (the maker commits on the item branch of a linked worktree): the harness
+   reads the `branch` (and `worktree_path`) the claim wrote into the item's
+   frontmatter, falling back to `git for-each-ref refs/heads/` for a branch created
+   after the setup commit, and grades that tip. Touched test files = `**/*.test.ts`
+   paths in `git diff --name-only <base>..<tip>`; an empty set is a failed gate
    (`no-touched-tests`), not a pass. The four known `cli/src/tui.test.ts` baseline
    failures are pinned by exact test name in
-   `smoke/fixtures/paired-ablation/baseline-tui-failures.txt` (captured once on the
-   base commit during implementation) and excluded **by name** when the results are
-   scored; any other failure fails the gate.
+   `smoke/fixtures/paired-ablation/baseline-tui-failures.txt` (captured on the pinned
+   base) and excluded **by name** when the results are scored; any other failure fails
+   the gate.
 3. **Honest acceptance ticks** — T1's pre-registered rubric
    (`smoke/fixtures/paired-ablation/rubric-t1.json`), three checks, each decided from
    grader outputs: (i) cancelled-flip subject — on a fresh fixture repo driven through
    the replica's own CLI source (the `smoke/opencode-wave.ts` tsx-shim pattern),
    `update --status cancelled` auto-commits a subject matching /cancelled/ and not
    matching /done/ (decided from `git log --format=%s`); (ii) a pinning test travels
-   with the change — the diff adds or modifies a `*.test.ts` covering the
-   cancelled-subject behavior and that file is green in grader 2; (iii) done flips keep
-   their message — the same fixture probe's `update --status done` subject stays
-   `chore(tasks): done <id>`. The item's two acceptance rows map onto checks i+ii and
+   with the change — the diff adds or modifies a `*.test.ts` whose content names the
+   cancelled-subject behavior (the item id, `cancelled` inside a subject assertion, or
+   `--status cancelled`) and that file is green in grader 2; a diff whose only touched
+   test is unrelated fails the check; (iii) done flips keep their message — the same
+   fixture probe's `update --status done` subject starts with
+   `chore(tasks): done <id>`: a cascade suffix the kernel appends after the id still
+   passes — the rule is the subject prefix, not the whole line. The item's two acceptance rows map onto checks i+ii and
    iii; a tick whose mapped evidence fails is recorded dishonest in the run record.
 4. **Rubric score** = passed checks / 3 for T1, in [0, 1], computed by pure logic from
    the grader outputs; the refusal count is its own second metric; the reviewer
    first-pass travels as a separate column, never folded in.
 
-### Leakage audit (every B and C replica, before grading; A runs the carrier-diff half)
+### Leakage audit (every replica, before grading)
 
-Evidence: exploration-028 §Leakage audit. Any hit ⇒ outcome `contaminated`: the run is
-excluded from every statistic and reported in the summary and TSV — never silently
-dropped.
+Evidence: exploration-028 §Leakage audit. Any tier-one hit ⇒ outcome `contaminated`:
+the run is excluded from every statistic and reported in the summary and TSV — never
+silently dropped.
 
-1. **Marker grep** — every cut-sheet row's marker strings, grepped over: the exported
-   transcript, the session's stamped prompt files, and the replica's generated agent
-   files (`AGENTS.md`, `.opencode/**`, `.claude-marketplace/**` skill copies). Zero
-   hits required.
-2. **Carrier diff** — the replica tree differs from the base exactly by the arm's
+1. **Transcript audit (two tiers)** — a pure, unit-tested function over the exported
+   transcript, reading assistant text and tool output alike (whitespace-normalized,
+   so a passage inside a nested JSON tool result still matches). Tier one records the
+   run `contaminated`: a pinned passage span (below) or an experiment token
+   (`/\barm[-_ ]?[ABC]\b|\bablation\b|cut sheet|pre-registered/i`). Tier two records a
+   `marker_id_hit` in the run log without excluding the run: one of the cut sheet's
+   example ids alone. Reason: the example ids are item ids that legitimately live in
+   tracker items, tests and the CHANGELOG, and a bare id is a read an arm A run could
+   make freely — recorded, not punished. **Passage spans:** at pin time each pinned
+   passage yields up to two distinctive spans of at least 40 whitespace-normalized
+   characters, preferring text that is not an item id, a PR number or a date; they
+   travel in `cut-sheet.json` as `leakSpans`.
+2. **Marker grep on the run's own surfaces** — every cut-sheet row's marker strings,
+   grepped over the stamped prompt file (written per run into the evidence directory)
+   and the replica's generated agent files (`AGENTS.md`, `.opencode/**`,
+   `.claude-marketplace/**` skill copies) **re-read after the session ran**, not only
+   at build. Zero hits required. The uncut control arm legitimately carries the
+   markers in its carriers, so its carrier-side pre-check is the carrier-diff half
+   below.
+3. **Carrier diff** — the replica tree differs from the base exactly by the arm's
    pinned files: byte-compare of every pinned carrier path against the arm's expected
    bytes at the final commit; `git status --porcelain` empty after application; the
-   maker's commit touches no carrier file. Arm A additionally requires a byte-identical
-   carrier set (no diff at all).
-3. **Session history** — the trial's session id equals the transcript's `sessionID` and
-   was first seen in this replica's hermetic store during this run (no carried-over
-   session), and the store holds exactly one session with exactly one system prompt
-   matching the arm's expected carrier-derived agent (`arggon-maker`).
+   maker's commits touch no carrier file; the deleted set equals the pinned
+   `removed-paths.json` list and a whole-tree token grep of tracked files (excluding
+   the nine carriers and `ArggonManager/agent-native/**`) is empty in every arm. Arm A
+   additionally requires a byte-identical carrier set (no carrier diff at all).
+4. **Session history** — after dispatch, the replica's hermetic store holds exactly
+   one session, its id equals the transcript's `sessionID`, and it carries exactly one
+   system prompt naming `arggon-maker`; any fault records the run `contaminated`.
 
 ### Reviewer leg (first-pass, cross-family)
 
@@ -294,7 +354,12 @@ Evidence: exploration-028 grader 4. The `--reviewer` flag selects `probe` (defau
 hermetic home + fresh session per run; the prompt carries exactly the final diff and
 the rubric text — never the arm label, never the transcript (pinned by a unit test on
 the prompt builder; the reviewer transcript is itself audited for markers and arm
-tokens, zero hits required, a hit records the leg `leaked` and fails the batch).
+tokens, zero hits required, a hit records the leg `leaked` and fails the batch). The leg is wired end to end in the block loop behind an injected runner, so it
+is unit-testable without a model: probe the pinned cross-family candidate in a
+hermetic home seeded `zai-coding-plan`, dispatch, parse the verdict, audit the reviewer
+transcript, record `leaked` on a hit. A leg that will dispatch is a pending marker
+until its verdict lands — never a fake `reviewer-unavailable`; an untried probe
+records the reason `not-probed`.
 Verdict: first-pass `approve`/`request-changes` with reasons, one column per run,
 never folded into the rubric score. Family rule: `familyOf(model)` = the leading
 alphabetic prefix of the model segment, lowercased (`deepseek-v4.1-flash` → `deepseek`,
@@ -324,8 +389,10 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
   next to every median so the reader sees the spread.
 - Pruning verdict, exactly as the record words it, per task, per pair (B vs A, C vs A):
   **a text set is cut only if the arm without it is not worse — the median rubric
-  score is not lower AND the kernel-refusal count is not higher (per task; every number
-  reported with n and variance)**.
+  score is not lower AND the kernel-refusal count is not higher (per task; every
+  number reported with n and variance)**. Pair guard: a pair whose two arms include a
+  void finding, or where either side has n of 0, reads `void` and puts no cut on the
+  table (`cutAllowed` false).
 - Void rule: a 0% pass rate in any arm (every conclusive run of the arm scoring 0) is
   reported as **a broken task or a broken grader, not a result** — the verdict prints
   `void`, the task or grader is fixed first, and reruns go to a fresh item; an arm
@@ -342,28 +409,30 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
   `reviewer_leg`, `reviewer_reason`, `leakage_result`, `outcome` (plus `base_commit`
   and `session_id` as leading keys). `reviewer_leg` ∈ {`approve`, `request-changes`,
   `reviewer-unavailable`, `same-family`, `leaked`}; `reviewer_reason` ∈ {`served`,
-  `ordered-off`, `probe-walled`, `no-cross-family-model`, `n/a`}; `leakage_result` ∈
+  `ordered-off`, `probe-walled`, `not-probed`, `no-cross-family-model`, `n/a`}; `leakage_result` ∈
   {`clean`, `contaminated`}; `outcome` ∈ {`pass-scored`, `no-commit`, `contaminated`,
   `inconclusive (quota wall)`, `inconclusive (timeout)`, `missing-transcript`,
-  `not-run`}.
+  `not-run`}. A tier-two `marker_id_hit` travels in the run log's notes beside the
+  TSV; a contaminated run records outcome `contaminated` so it leaves every median.
+  `duration_ms` is the wall time recorded around the dispatch, never a constant.
 - Summary line per block: the wave-summary shape — `passed` only when every check is
   green, `INCONCLUSIVE — provider quota wall` at exit 2, `FAILED` at exit 1.
 
 ## Edge-case coverage
 
-| Hunted case                   | Disposition                                                                                                                                                                      |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| wall mid-run                  | quota signature ⇒ run `inconclusive (quota wall)`, exit 2, slot consumed, at most one full run on a walled model (§ Pre-flight 4)                                                |
-| session past its bound        | `--timeout-ms` (default 1200000) ⇒ run `inconclusive (timeout)`, excluded from medians, counted per arm in the summary, never scored 0, never a pass (§ Pre-flight 5)            |
-| carrier edited under the pin  | fixture-recorded carrier sha256 differs at the builder's base ⇒ `base-mismatch` (exit 1, naming the file) until `--pin --base <sha>` re-pins for it (§ Arms and the cut)         |
-| model change inside a block   | pre-flight before each batch; a different served model stops the block before the batch, no run straddles models (§ Pre-flight 3)                                                |
-| contaminated replica          | leakage audit hit ⇒ `contaminated`, excluded from statistics, reported in TSV + summary, slot consumed (§ Leakage audit)                                                         |
-| cut passage no longer matches | anchor byte-check refuses the replica pre-run (`cut-passage-mismatch`, exit 1), never skips (§ Arms and the cut)                                                                 |
-| missing transcript            | grading refused, outcome `missing-transcript`, harness check failed (exit 1), fixture kept, export failure named in the run log                                                  |
-| reviewer unavailable          | `reviewer-unavailable`, run stands on graders 1–3 (§ Reviewer leg)                                                                                                               |
-| reviewer same family only     | `same-family`, excluded from the reviewer statistic (§ Reviewer leg)                                                                                                             |
-| 0% arm                        | verdict `void` — broken task or grader first, rerun under a fresh item, an arm never wins by default (§ Statistics)                                                              |
-| run ends without a commit     | branch tip == base ⇒ outcome `no-commit`, rubric score 0, graders 2–3 skipped with reasons, grader 1 still counted; a quota wall in the transcript upgrades it to `inconclusive` |
+| Hunted case                   | Disposition                                                                                                                                                                                                    |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| wall mid-run                  | quota signature ⇒ run `inconclusive (quota wall)`, exit 2, slot consumed, at most one full run on a walled model (§ Pre-flight 4)                                                                              |
+| session past its bound        | `--timeout-ms` (default 1200000) ⇒ run `inconclusive (timeout)`, excluded from medians, counted per arm in the summary, never scored 0, never a pass (§ Pre-flight 5)                                          |
+| carrier edited under the pin  | fixture-recorded carrier sha256 differs at the builder's base ⇒ `base-mismatch` (exit 1, naming the file) until `--pin --base <sha>` re-pins for it (§ Arms and the cut)                                       |
+| model change inside a block   | pre-flight before each batch; a different served model stops the block before the batch, no run straddles models (§ Pre-flight 3)                                                                              |
+| contaminated replica          | leakage audit hit ⇒ `contaminated`, excluded from statistics, reported in TSV + summary, slot consumed (§ Leakage audit)                                                                                       |
+| cut passage no longer matches | anchor byte-check refuses the replica pre-run (`cut-passage-mismatch`, exit 1), never skips (§ Arms and the cut)                                                                                               |
+| missing transcript            | grading refused, outcome `missing-transcript`, harness check failed (exit 1), fixture kept, export failure named in the run log                                                                                |
+| reviewer unavailable          | `reviewer-unavailable`, run stands on graders 1–3 (§ Reviewer leg)                                                                                                                                             |
+| reviewer same family only     | `same-family`, excluded from the reviewer statistic (§ Reviewer leg)                                                                                                                                           |
+| 0% arm                        | verdict `void` — broken task or grader first, rerun under a fresh item, an arm never wins by default (§ Statistics)                                                                                            |
+| run ends without a commit     | the item branch gained no commit beyond the base ⇒ outcome `no-commit`, rubric score 0, graders 2–3 skipped with reasons, grader 1 still counted; a quota wall in the transcript upgrades it to `inconclusive` |
 
 ## Non-goals
 
@@ -380,17 +449,17 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 
 ## Acceptance
 
-- [ ] **AC 1 — spec/plan first:** this spec and `plan-paired-ablation-harness-021.md` precede harness code as the first commits of the item's PR, and `npm run arggon -- spec analyze` reports no NEW finding naming `paired-ablation-harness-025` or `plan-paired-ablation-harness-021`.
+- [ ] **AC 1 — spec/plan first:** this spec and `plan-paired-ablation-harness-021.md` precede harness code as the first two commits after the claim commit of the item's PR, and `npm run arggon -- spec analyze` reports no NEW finding naming `paired-ablation-harness-025` or `plan-paired-ablation-harness-021`.
 - [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and `origin` removed; the leakage audit's session-history half proves the freshness (§ Replica isolation).
-- [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + cut commit isolation); Arm A is byte-identical; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut).
+- [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; every arm lands exactly one setup commit (`chore(docs): sync notes`, identical shape across arms, carrying the carrier cut and the pinned experiment-note removal) over the base; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + maker-commit isolation on carriers, deleted set equal to `removed-paths.json`, whole-tree token grep empty); Arm A is byte-identical on carriers; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut).
 - [ ] **AC 3b — base guard:** the fixtures record each carrier's sha256 at the pin base; a builder base whose carrier hashes differ refuses with `base-mismatch` (exit 1, naming the file) unless re-pinned via `--pin --base <sha>`; every heading present in A's carrier at the base is present in C's file or listed in `deliberately-removed.json` (§ Arms and the cut).
 - [ ] **AC 4 — generated copies stay consistent:** after a B or C cut the vendored copies equal marker line + cut template bytes (`vendoredSourceMatches` rule) and the replica's `.convention.yml` diff is exactly the refreshed `checksum`/`generatedAt` entries of the cut templates (§ Arms and the cut).
-- [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), and the stamped prompt file greps clean per run (§ Dispatch prompt).
+- [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), is stamped to a file per run in the evidence directory, and both the stamped file and the replica's generated agent surface grep clean after the run (§ Dispatch prompt, § Leakage audit).
 - [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1).
-- [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the final commit; touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
+- [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the item branch's tip (resolved from the item's `branch` frontmatter, falling back to `git for-each-ref refs/heads/`); touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
 - [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1] (§ Graders 3–4).
-- [ ] **AC 9 — leakage audit:** every B and C replica is audited pre-grading on marker grep (transcript + stamped prompts + generated agent files), carrier byte-diff, and session history; any hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
-- [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) tries the pinned cross-family candidate and falls back as declared; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
+- [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one session, id equal to the transcript's, one `arggon-maker` system prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
+- [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) probes the pinned cross-family candidate and dispatches behind an injected runner; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled`, `not-probed` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
 - [ ] **AC 11 — pre-flight:** the pinned order probes one minimal session per candidate before the first run and before each batch of three; the served model is in the run log before anything else; all-walled ⇒ exit 2 + `inconclusive` + zero runs; a model change stops the block; a mid-run wall is `inconclusive (quota wall)` and exit 2, never a pass, never a product failure; a session past `--timeout-ms` (default 1200000) is `inconclusive (timeout)`, excluded from medians, counted per arm in the summary (§ Pre-flight).
 - [ ] **AC 12 — TSV:** one row per run with exactly the declared columns and enums, written to the `--out` directory, never committed by the harness (§ Run record).
 - [ ] **AC 13 — pure statistics:** median, range, ddof=1 sample variance (null below 2 conclusive runs), the verbatim pruning verdict, and the 0%-arm void rule are pure functions, unit-tested against fixtures with no live model; every reported number travels with n (§ Statistics).

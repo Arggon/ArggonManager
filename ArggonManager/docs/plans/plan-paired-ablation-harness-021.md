@@ -12,12 +12,13 @@ Derived from
 `ArggonManager/docs/specs/spec-paired-ablation-harness-025.md` (the contract;
 exploration-paired-ablation-agent-directed-text-028 is the design input). Ordered
 tasks, each naming the files it touches and the command that proves it done, with
-dependencies. Phase discipline: T1 lands first (spec + plan precede harness code in
-the same PR, item acceptance row 1); unit tests never depend on a live model; every
+dependencies. Phase discipline: T1 lands first (spec + plan precede harness code as
+the first two commits after the claim commit, in the same PR, item acceptance row 1);
+unit tests never depend on a live model; every
 model-driven proof is gated on a passed pre-flight and runs alone. No task edits a
 tracker item or cuts carrier text by hand at runtime — cuts are pinned fixtures (T3).
 
-## T1: Spec and plan (this PR's first two commits)
+## T1: Spec and plan (the first two commits after the claim commit)
 
 - Files: `ArggonManager/docs/specs/spec-paired-ablation-harness-025.md`,
   `ArggonManager/docs/plans/plan-paired-ablation-harness-021.md`.
@@ -36,7 +37,12 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
   sample variance (null below 2), the verbatim pruning verdict, the 0%-arm void rule;
   `pickServedModel(probes)` (pinned order, seed-failure and wall cases);
   `familyOf(model)`; `reviewerDecision(candidates, mode)` — the `probe`/`off` switch
-  with leg + `reviewer_reason`; `renderTsv(rows)` with the exact
+  with leg + `reviewer_reason`; `auditTranscript` (two tiers: passage spans and
+  experiment tokens contaminate, bare example ids record); `scheduleBatches` (re-flight
+  per batch, model-change stop, remaining trials not-run); `timed` (wall time around a
+  dispatch); `sessionHistoryFaults` (one session, id match, one maker system prompt);
+  `pinningTestCoversCancel` (a touched test naming the cancelled behaviour);
+  `deriveLeakSpans` (pin-time passage spans); `renderTsv(rows)` with the exact
   column list of spec § Run record; `ablationExitCode(failures, inconclusive)`
   and the summary line (the `smoke/opencode-wave.ts` three-outcome rule, timeout and
   wall both inconclusive).
@@ -59,9 +65,13 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
   whole pinned files (reduced, deletion-only, from B's bytes by judgment in this
   fixture commit, per-file rule string recorded in `cut-sheet.json`);
   `deliberately-removed.json` — headings absent from a C file on purpose;
-  `maker-prompt.txt` (the logistics-only constant); `baseline-tui-failures.txt` (the
-  four known `cli/src/tui.test.ts` test names, captured once on the base commit with a
-  model-free `npx vitest run cli/src/tui.test.ts` during this task);
+  `maker-prompt.txt` (the logistics-only constant); `removed-paths.json` (the sorted
+  experiment-note paths the pin scan produces at the pinned base, deleted in every
+  arm's setup commit); `cut-sheet.json` also carries `leakSpans` (up to two
+  ≥40-char whitespace-normalized spans per passage, for the transcript audit);
+  `baseline-tui-failures.txt` (the
+  four known `cli/src/tui.test.ts` test names, captured on the pinned base with a
+  model-free `npx vitest run cli/src/tui.test.ts`);
   `rubric-t1.json` (the pre-registered mapping of spec § Graders 3).
 - Test file: `smoke/paired-ablation-fixtures.test.ts` — **internal consistency only,
   never the working tree**: no unit test asserts anchors against the live tree or a
@@ -73,8 +83,11 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
   or deliberately-removed heading passes); the sha256 map is well-formed.
 - Re-pin: `npm run smoke:opencode:ablation -- --pin --base <sha>` re-reads the
   carriers at the named base, requires every pinned passage to still occur exactly
-  once there, re-records carrier hashes and re-runs the arm C heading audit at that
-  base, refusing loudly where judgment must re-derive a fixture.
+  once there, re-records carrier hashes, re-runs the arm C heading audit at that base,
+  scans the base for experiment-note tokens (`/\bablation\b|cut
+sheet|\barm[-_ ]?[ABC]\b/i`, outside the nine carriers, `ArggonManager/agent-native/**`,
+  `package.json` and lockfiles) into `removed-paths.json`, and derives the passages'
+  `leakSpans`, refusing loudly where judgment must re-derive a fixture.
 - Proof: `npx vitest run smoke/paired-ablation-fixtures.test.ts` green.
 - Depends on: T1 (independent of T2).
 
@@ -82,16 +95,22 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
 
 - Builder (spec § Replica isolation, § Arms and the cut): `--task --arm --trial
 --base --out --keep --dry-run --pin --preflight --block --timeout-ms --reviewer`
-  flags; local clone at the base commit; `git remote remove origin`; `npm ci`;
+  flags; local clone at the base commit; `git remote remove origin`; every ref but
+  `HEAD` deleted and the reflog expired (no post-base tip reachable); `npm ci`;
   carrier-sha256 guard (`base-mismatch`) and live passage check
-  (`cut-passage-mismatch`) against that clone's bytes; arm B exact-once passage
-  removal, arm C whole-file write; vendored-copy regeneration (marker line + cut
-  bytes) and `.convention.yml` checksum/`generatedAt` refresh; one mechanical cut
-  commit; claimability pre-check of `bug-cancel-commit-message-says-done`; hermetic
+  (`cut-passage-mismatch`) against that clone's bytes; the pinned experiment-note
+  removal (`removed-paths.json`) plus the arm cut (B exact-once passage removal, C
+  whole-file write; A removals only) in ONE setup commit
+  `chore(docs): sync notes`, identical in shape across arms; vendored-copy
+  regeneration (marker line + cut
+  bytes) and `.convention.yml` checksum/`generatedAt` refresh; claimability pre-check
+  of `bug-cancel-commit-message-says-done`; hermetic
   home via
   `createHermeticHome` + `seedHermeticCredentials({ providers: ["opencode"] })` from
   `smoke/opencode-hermetic.ts`; leakage pre-check (stamped prompt + generated agent
-  files marker grep, carrier byte-diff, prompt-hash equality across arms).
+  files marker grep, carrier byte-diff, prompt-hash equality across arms). Run ids are
+  neutral (`T1-t<trial>-<random>`) and the parent dir is `arggon-replica` — no maker-
+  visible path names arm or experiment.
 - `--dry-run` builds and audits a replica and exits without dispatching a model — the
   model-free proof of the whole build path.
 - Proof: `npm run smoke:opencode:ablation -- --dry-run --arm B --trial 1 --keep` exits
@@ -103,12 +122,17 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
 
 ## T5: Dispatch and transcript export (`smoke/ablation-run.ts`)
 
-- Alone on the machine; hermetic env; one `opencode run --standalone --print-logs
+- Alone on the machine; hermetic env (an allow-list — `PATH`, `LANG`, `TZ`, `TERM`,
+  `TMPDIR` — plus the hermetic `HOME`/`XDG_*` set and `PWD`, never `...process.env`);
+  one `opencode run --standalone --print-logs
 --log-level info --model <served> --format json --auto` per trial with the pinned
-  prompt, under the `--timeout-ms` bound (default 1200000); transcript saved as
+  prompt (stamped to a file per run in the evidence directory), under the
+  `--timeout-ms` bound (default 1200000); transcript saved as
   `.jsonl` + `.stderr.log` beside the replica; sessionID captured; wall detection via
   the shared quota signature and timeout detection feeding `ablationExitCode`;
-  duration recorded. A missing or unparseable transcript is the
+  wall-time duration recorded; the graded tip is the item branch's tip resolved from
+  the item's `branch` frontmatter with a `git for-each-ref refs/heads/` fallback. A
+  missing or unparseable transcript is the
   `missing-transcript` outcome (exit 1, spec § Edge-case coverage); a run past the
   bound is `inconclusive (timeout)` (exit 2, excluded from medians).
 - Proof: unit tests for the dispatch plan and transcript path handling
@@ -135,8 +159,11 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
   built from exactly the final diff + rubric text (unit test pins the builder's inputs,
   AC 10); verdict parse (`approve`/`request-changes`); `familyOf` gate for the
   cross-family candidate `zai-coding-plan/glm-5.3`; `--reviewer probe|off` — `probe`
-  is the behaviour above, `off` dispatches no reviewer session and records the leg
-  `reviewer-unavailable` with `reviewer_reason: ordered-off`; fallbacks
+  probes the candidate then dispatches behind an injected runner (unit-testable
+  without a model), `off` dispatches no reviewer session and records the leg
+  `reviewer-unavailable` with `reviewer_reason: ordered-off`; a leg that will dispatch
+  is a pending marker until its verdict lands; an untried probe records
+  `not-probed`; fallbacks
   `reviewer-unavailable` / `same-family` with reasons `probe-walled` /
   `no-cross-family-model`; reviewer-transcript audit for markers and
   arm tokens (`leaked` fails the batch).
@@ -158,7 +185,9 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
 
 - `runs.tsv` + run log written to `--out` (spec § Run record, with `reviewer_reason`
   after `reviewer_leg`); the block loop: pre-flight → batch of three with re-flight
-  and model-change stop → rows appended → summary line. `package.json` gains
+  and model-change stop (a batch is one trial across the three arms in shuffled
+  order; a stop or a different served model leaves the remaining trials `not-run`) →
+  rows appended → summary line. `package.json` gains
   `"smoke:opencode:ablation": "tsx smoke/opencode-ablation.ts"` (no new dependency).
 - Proof (amendment B — no live batch in this PR): `--dry-run` for each of A, B and C
   exits 0 and prints the audit; the corrupted-anchor case exits 1 with
