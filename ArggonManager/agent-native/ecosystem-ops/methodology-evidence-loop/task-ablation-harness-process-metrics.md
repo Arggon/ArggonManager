@@ -21,13 +21,13 @@ Without these metrics the re-registration cannot state a hypothesis it can measu
 ## Acceptance
 
 - [x] The item records its classification under ADR 0017 with reasons, and a spec and a plan are merged before harness code
-- [ ] Each of the four metrics is defined with its source of truth and emitted per run in the block's machine-readable output, with a unit test per metric
-- [ ] Self-verification compliance reads the maker's item comment through the same block grammar as `smoke/opencode-maker-contract.ts`, without duplicating the parser
-- [ ] Scope discipline is defined as the set of paths a run touched outside the task's stated surface, taken from the final diff, with the stated surface recorded per task
-- [ ] Tool calls are counted from the exported transcript, with what counts as a call written down
-- [ ] Duration stays the measured wall time of the maker session and is not redefined
-- [ ] The leakage audit, the graders and the existing `runs.tsv` columns are unchanged, pinned by the existing tests
-- [ ] `npm test -- smoke/paired-ablation-core.test.ts smoke/ablation-run.test.ts` and `npm run lint` exit 0 on the PR head
+- [x] Each of the four metrics is defined with its source of truth and emitted per run in the block's machine-readable output, with a unit test per metric
+- [x] Self-verification compliance reads the maker's item comment through the same block grammar as `smoke/opencode-maker-contract.ts`, without duplicating the parser
+- [x] Scope discipline is defined as the set of paths a run touched outside the task's stated surface, taken from the final diff, with the stated surface recorded per task
+- [x] Tool calls are counted from the exported transcript, with what counts as a call written down
+- [x] Duration stays the measured wall time of the maker session and is not redefined
+- [x] The leakage audit, the graders and the existing `runs.tsv` columns are unchanged, pinned by the existing tests
+- [x] `npm test -- smoke/paired-ablation-core.test.ts smoke/ablation-run.test.ts` and `npm run lint` exit 0 on the PR head
 
 ### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
 Work order (Stage 4) and risk triage at claim.
