@@ -35,6 +35,7 @@ import {
   REMOVAL_TOKEN,
 } from "./paired-ablation-core.js";
 import { loadFixtures, type FixtureSet } from "./ablation-fixtures.js";
+import { readHermeticSessions } from "./ablation-run.js";
 import {
   createHermeticHome,
   seedHermeticCredentials,
@@ -502,6 +503,13 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   });
   if (!seeding.ok)
     throw new ReplicaRefusal("harness-fault", `hermetic seeding failed: ${seeding.error}`);
+
+  const storeSessions = readHermeticSessions(home.env.XDG_DATA_HOME);
+  checks.push({
+    name: "hermetic session store is fresh (zero sessions before dispatch)",
+    ok: storeSessions.length === 0,
+    detail: `${storeSessions.length} session(s) in the store; the session-history audit requires exactly one after dispatch`,
+  });
 
   const audit: ReplicaAudit = {
     runId,
