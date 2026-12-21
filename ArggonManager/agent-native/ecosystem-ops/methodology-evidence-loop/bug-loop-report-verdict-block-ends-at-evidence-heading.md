@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-loop-report-verdict-block-ends-at-evidence-heading
 title: "loop:report closes a dated comment at any ### line, so evidence blocks written under ### headings inside a verdict comment are invisible to the evidence counts"
+assignee: arggon-delivery-lead
+branch: fix/bug-loop-report-verdict-block-ends-at-evidence-heading
 parent: methodology-evidence-loop
 labels: [telemetry, tooling]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T11:45:40.282Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-loop-report-verdict-block-ends-at-evidence-heading
 ---
 ## Context
 
