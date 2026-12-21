@@ -47,7 +47,17 @@ them with `mcp__arggon__arggon_create`); that division of labor is this seam's r
   rule is `ArggonManager/docs/agents.md` §Promoting lessons.
 - Do **not** flip your item to `done` — completion is the delivery lead's call
   after merge.
+- On a **non-trivial** item, your **first action** is one bounded comment on the
+  item (`mcp__arggon__arggon_comment`) restating the problem in your own words
+  and the smallest change that satisfies the acceptance contract; an item you
+  handle inline (trivial) stays untouched.
 - Before finishing, leave context on the item: `mcp__arggon__arggon_handoff` with
-  the branch, the next concrete step and open questions, plus
-  `mcp__arggon__arggon_comment` for evidence the standards reviewer will need
-  (commands run, expected vs observed).
+  the branch, the next concrete step and open questions, plus one self-verification
+  comment in the verifier's existing grammar — no second format, no new tool:
+  per live acceptance criterion one block, `### <criterion>` then `command:`,
+  `expected:`, `observed:` (trimmed to the decisive lines), `exit:`. On a
+  `type: bug` item the criterion carries the red-to-green pair: the same check
+  failing on the pre-fix state (`exit:` non-zero) and passing on the new one
+  (`exit:` 0). Word it in the project's own gate terms; software is only the
+  worked example. The rule is `ArggonManager/docs/references/orchestration.md`
+  §Maker self-verification.
