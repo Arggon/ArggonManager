@@ -234,19 +234,10 @@ export function isGitLogContext(raw: string): boolean {
   const state = (part.state ?? {}) as Record<string, unknown>;
   const input = (state.input ?? {}) as Record<string, unknown>;
   const command = String(input.command ?? state.command ?? "");
-  const output = String(state.output ?? state.result ?? raw);
-  // A git invocation is a log/diffstat context by command, even when piped to
-  // head/tail/grep for viewing.
-  if (/\bgit\s+(log|diff|show|status)\b/.test(command)) return true;
-  // A shell invocation of a file (cat/head/tail/...) is a file the maker
-  // opened, not a log or a diffstat: the command, not the output, decides.
-  if (/\b(cat|head|tail|less|more|sed|awk|grep|rg|find|ls|read)\b/.test(command)) return false;
-  // A shell event that is not a git command still counts only by its output
-  // shape, and only when it is not a file read (handled above).
-  if (/files changed,/.test(output)) return true;
-  if (/\|\s*\d+\s*[+-]/.test(output)) return true;
-  if (/(^|\n|\\n)\s*[0-9a-f]{7,40}\s+\S/m.test(raw)) return true;
-  return false;
+  // A shell event is a git-log context if and only if its command invokes
+  // git log, git diff, git show or git status (piped or not). The output's
+  // shape never decides: any other command is tier one when it carries a token.
+  return /\bgit\s+(log|diff|show|status)\b/.test(command);
 }
 
 export function auditTranscript(input: {

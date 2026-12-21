@@ -930,7 +930,7 @@ describe("bug-ablation-replica-carries-the-experiment-name — event-type classi
 
   it("(b) a token in the maker's own text quoting a commit subject is contaminated", () => {
     const audit = auditTranscript({
-      text: 'assistant: I saw deadbeef chore(docs): ablation sync in the log',
+      text: "assistant: I saw deadbeef chore(docs): ablation sync in the log",
       leakSpans: [],
       markers: [],
     });
@@ -960,6 +960,23 @@ describe("bug-ablation-replica-carries-the-experiment-name — event-type classi
         tool: "shell",
         state: {
           input: { command: "cat ArggonManager/docs/explorations/x.md" },
+          output: "ablation\nx.md | 10 +-\ndeadbeef subject",
+        },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(e) a token echoed by npm run arggon show is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          input: { command: "npm run arggon -- show some-item" },
           output: "ablation\nx.md | 10 +-\ndeadbeef subject",
         },
       },

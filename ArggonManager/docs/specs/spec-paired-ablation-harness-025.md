@@ -341,12 +341,10 @@ silently dropped.
    git-log context; a read/grep/glob/list tool event, or the maker's own text, is
    never one, even when its payload contains a diffstat-like row or a hex-prefixed
    line. Inside a shell event a `git (log|diff|show|status)` command is a context by
-   command, even when piped to head/tail/grep for viewing; a shell command that reads
-   a file (`cat`/`head`/`tail`/`sed`/`awk`/`grep`/`rg`/`find`/`ls`/`read`) is a file
-   the maker opened and never a context, regardless of its output. A non-git shell
-   event is judged by its output shape (commit-subject line `^[0-9a-f]{7,40} `,
-   diffstat file row `| <n> [+-]`, or `files changed,`). A token in any other event,
-   or in the maker's own text, is tier one and records `contaminated`. **Passage
+   command, even when piped to head/tail/grep for viewing; every other command is
+   tier one when it carries a token or a passage span, because the output's shape
+   never decides. A token in any other event, or in the maker's own text, is tier one
+   and records `contaminated`. **Passage
    spans:** at pin time each pinned
    passage yields up to two distinctive spans of at least 40 whitespace-normalized
    characters, preferring text that is not an item id, a PR number or a date; they
