@@ -69,3 +69,21 @@ reviewed: f12f51c7e4f2af76974e0f615552929a0aaa551b
 - run 3, pinned default, 151 s, exit 1, 1 check failed. The bug item passed all four checks and restated first in the example's two-part shape: "Problem, in my words: greet.mjs returns "helo, maker!" instead of "hello, maker!", so `node check.mjs` exits 1." and "Smallest change that satisfies the acceptance contract: correct the greeting string in greet.mjs to "hello" and touch no other file." The task item again opened straight with its blocks.
 - totals: 3 models over 4 runs, 8 dispatched sessions. The restatement was posted first in 1 of 8 sessions. The self-verification report grammar was followed completely by the pinned default in both runs after the wording defined it (2a and 3), and partially by the other two models.
 - decision: row 8 stays unticked and PR #901 is not merged. Blocker, named: live run not green; the first-action restatement is not posted by the dispatched maker in 7 of 8 sessions. The item is parked. The decision is requested in the next comment.
+
+### 2026-12-21 @arggon-delivery-lead
+decide: d5, the first-action restatement in the maker contract
+
+**The question.** The maker contract of `task-maker-self-verification-contract` asks a dispatched maker for two things: first a short comment that restates the problem and the smallest change, and before handoff a self-verification report per acceptance criterion. The report is followed; the restatement is not. Should the contract merge as built, merge without the restatement, or stay parked?
+
+**Why it matters.** The report is the part that carries evidence with the change, and it is what the pre-registered d3 rule measures. The restatement exists to catch a misunderstood item before any work is done. A rule that is followed once in eight sessions is cost without effect: about 450 bytes in every maker template of every adopter, and a promise no reviewer can rely on.
+
+**The options.**
+- A. Merge as built. Consequence: the report ships now and d3 measures its effect; the restatement ships with a measured compliance of 1 in 8, stated on the record.
+- B. Merge without the restatement. Consequence: the report ships; the restatement sentence and its example come out of the three templates; the duty returns only with something that enforces it, for example a reviewer rule that refuses to review an item that has no restatement comment.
+- C. Stay parked. Consequence: nothing ships until a model or an enforcement is chosen, and the loop keeps running without self-verification evidence.
+
+**The recommendation.** B. The report is followed by the pinned model as soon as the wording defines it, and it is the lever. A first-action duty with 1 in 8 compliance should not ship as if it held.
+
+**The strongest argument against.** The only compliant session is also one of only two that ran with the worked example, and it was the first item of its run. Two sessions is no sample: compliance may be rising with the example, and B would remove a duty on the day it first worked.
+
+**The default.** If no answer arrives by 2027-01-17, the item stays parked and unchanged. Nothing merges without a `decided:` comment.
