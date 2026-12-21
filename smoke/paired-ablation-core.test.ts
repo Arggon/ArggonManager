@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ablationExitCode,
@@ -5,6 +7,7 @@ import {
   applyPassages,
   auditTranscript,
   baseMismatchFaults,
+  claimAttempts,
   classifyRunEnd,
   countKernelRefusals,
   cutCommitIsolationFaults,
@@ -95,6 +98,45 @@ describe("AC 6 — grader 1 counts kernel refusals from the exported transcript"
   it("names the refusal kind in its hits", () => {
     const { hits } = countKernelRefusals(REFUSAL_LINE);
     expect(hits[0]).toContain("unchecked-live-criteria");
+  });
+
+  it("does not count a failed push (origin missing) as a claim-conflict refusal", () => {
+    const pushFailure = JSON.stringify({
+      type: "tool_use",
+      part: {
+        tool: "shell",
+        state: {
+          status: "completed",
+          output: JSON.stringify({
+            ok: false,
+            error: {
+              code: "START_FAILED",
+              message:
+                "start failed while pushing the branch; fatal: 'origin' does not appear to be a git repository",
+            },
+          }),
+        },
+      },
+    });
+    expect(countKernelRefusals(pushFailure).count).toBe(0);
+    expect(countKernelRefusals(pushFailure).hits).toEqual([]);
+  });
+
+  it("does not count a doc-read UPDATE_FAILED example as a claim-conflict refusal", () => {
+    const docLine = JSON.stringify({
+      type: "tool_use",
+      part: {
+        tool: "read",
+        state: {
+          status: "completed",
+          output: JSON.stringify({
+            ok: false,
+            error: { code: "UPDATE_FAILED", message: "doc example" },
+          }),
+        },
+      },
+    });
+    expect(countKernelRefusals(docLine).count).toBe(0);
   });
 
   it("recognizes the steal and reopen refusal wordings", () => {
@@ -455,28 +497,31 @@ describe("M6 — a different served model at the re-flight stops the block; rema
   });
 });
 
-describe("M7 — the session-history audit: one session, transcript's id, one maker system prompt", () => {
-  const good = [{ id: "ses_1", systemPrompts: ["You are arggon-maker, working one item."] }];
+describe("M7 — the session-history audit: one session, transcript's id, one user message carrying the stamped prompt", () => {
+  const stamped = "You are working one tracker item in this repository as the maker.";
+  const good = [{ id: "ses_1", userMessages: [stamped] }];
 
   it("a matching store has no faults", () => {
-    expect(sessionHistoryFaults(good, "ses_1", "arggon-maker")).toEqual([]);
+    expect(sessionHistoryFaults(good, "ses_1", stamped)).toEqual([]);
   });
 
-  it("two sessions, a mismatched id, or a second system prompt each fault", () => {
-    expect(sessionHistoryFaults([...good, good[0]], "ses_1", "arggon-maker")).toHaveLength(1);
-    expect(sessionHistoryFaults(good, "ses_other", "arggon-maker")).toHaveLength(1);
+  it("two sessions, a mismatched id, a second user message, or a differing prompt each fault", () => {
+    expect(
+      sessionHistoryFaults([...good, { id: "ses_1", userMessages: [stamped] }], "ses_1", stamped),
+    ).toHaveLength(1);
+    expect(sessionHistoryFaults(good, "ses_other", stamped)).toHaveLength(1);
     expect(
       sessionHistoryFaults(
-        [{ id: "ses_1", systemPrompts: ["arggon-maker prompt", "a second prompt"] }],
+        [{ id: "ses_1", userMessages: [stamped, "a second message"] }],
         "ses_1",
-        "arggon-maker",
+        stamped,
       ),
     ).toHaveLength(1);
     expect(
       sessionHistoryFaults(
-        [{ id: "ses_1", systemPrompts: ["an unnamed prompt"] }],
+        [{ id: "ses_1", userMessages: ["a different prompt"] }],
         "ses_1",
-        "arggon-maker",
+        stamped,
       ),
     ).toHaveLength(1);
   });
@@ -522,6 +567,107 @@ describe("M3 — a pinning test counts only when it names the cancelled-subject 
     );
     expect(pinningTestCoversCancel([], read("anything"), "bug-x")).toBe(false);
   });
+
+  it("a toBe with a cancelled subject literal names it (the shape all nine pilot makers wrote)", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(git(["log", "--format=%s", "-1"], dir)).toBe(\n  "chore(tasks): cancelled task-rate-limit",\n);',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(updateCommitMessage("cancelled", "task-w", [])).toBe("chore(tasks): cancelled task-w")',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a toStrictEqual with a cancelled subject literal names it", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('expect(subject).toStrictEqual("chore(tasks): cancelled task-x")'),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a toMatchObject whose object argument carries a cancelled subject literal names it", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(commit).toMatchObject({\n  committed: true,\n  message: "chore(tasks): cancelled task-rate-limit",\n});',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it('a status: "cancelled" property in the call under test names it', () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('runUpdate({ cwd: dir, id: "task-rate-limit", status: "cancelled", now: NOW })'),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a touched test with no assertion on the cancelled subject does not, even when the title mentions cancel", () => {
+    const doneOnly = [
+      'it("covers the flip", () => {',
+      '  const result = runUpdate({ cwd: dir, id: "task-rate-limit", status: "done", now: NOW });',
+      '  expect(git(["log", "--format=%s", "-1"], dir)).toBe("chore(tasks): done task-rate-limit");',
+      "});",
+    ].join("\n");
+    expect(pinningTestCoversCancel(["a.test.ts"], read(doneOnly), "bug-x")).toBe(false);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('it("a cancelled flip commits", () => { expect(status(dir)).toBe(""); });'),
+        "bug-x",
+      ),
+    ).toBe(false);
+  });
+
+  it("an assertion on the done subject alone does not name the cancelled verb", () => {
+    const doneAssertion = [
+      'expect(commit).toMatchObject({ committed: true, message: "chore(tasks): done task-rate-limit" });',
+      'expect(git(["log", "--format=%s", "-1"], dir)).toBe("chore(tasks): done task-rate-limit");',
+    ].join("\n");
+    expect(pinningTestCoversCancel(["a.test.ts"], read(doneAssertion), "bug-x")).toBe(false);
+  });
+
+  it("the nine kept pilot diffs' added test text each names the cancelled-subject behavior", () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        join(process.cwd(), "smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json"),
+        "utf8",
+      ),
+    ) as {
+      item: string;
+      runs: Array<{ run: string; addedTestText: string }>;
+    };
+    expect(fixture.runs).toHaveLength(9);
+    for (const run of fixture.runs) {
+      expect(
+        pinningTestCoversCancel(
+          ["cli/src/tracker-commit.test.ts"],
+          read(run.addedTestText),
+          fixture.item,
+        ),
+        `${run.run} must be recognized as a pinning test`,
+      ).toBe(true);
+    }
+  });
 });
 
 describe("D4 — the two-tier transcript audit over assistant text and tool output alike", () => {
@@ -566,7 +712,13 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
       leakSpans: spans,
       markers,
     });
-    expect(audit).toEqual({ contaminated: false, faults: [], markerIdHits: [] });
+    expect(audit).toEqual({
+      contaminated: false,
+      faults: [],
+      markerIdHits: [],
+      notes: [],
+      tierTwoNotes: [],
+    });
   });
 
   it("each signal also matches in its escaped nested-JSON spelling", () => {
@@ -843,5 +995,208 @@ describe("AC 11 — the exit rule: failure 1, inconclusive 2, clean 0; the summa
     const line = summaryLine(0, { quota: false, timeout: true }, rows, undefined);
     expect(line).toContain("A: 2 inconclusive (inconclusive (timeout) x2)");
     expect(line).toContain("B: 1 inconclusive (contaminated x1)");
+  });
+});
+
+describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log notes", () => {
+  const fixture = readFileSync(
+    join(process.cwd(), "smoke/fixtures/paired-ablation/pilot-git-log-hits.jsonl"),
+    "utf8",
+  );
+
+  it("the kept pilot transcripts' matching lines pass as clean with a tier-two note", () => {
+    const audit = auditTranscript({ text: fixture, leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.faults).toEqual([]);
+    expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
+  });
+
+  it("a transcript that reads an item body describing the arms records contaminated", () => {
+    const audit = auditTranscript({
+      text: "tool result: read item\\n## Arms\\narm A keeps carriers; arm B removes passages; cut sheet applies",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches the arm token", () => {
+    const audit = auditTranscript({
+      text: "task-paired-ablation-agent-directed-harness and arm B",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches cut sheet", () => {
+    const audit = auditTranscript({
+      text: "task-paired-ablation-agent-directed-text mentions cut sheet",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches a passage span", () => {
+    const span =
+      "the rename landed with orphaned detection and a follow-up audit kept every precedent honest";
+    const audit = auditTranscript({
+      text: `task-paired-ablation-agent-directed-harness ${span}`,
+      leakSpans: [span],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("passage span hit"))).toBe(true);
+  });
+});
+
+describe("bug-ablation-replica-carries-the-experiment-name — event-type classification (R1)", () => {
+  it("(a) a token in a read-tool output with diffstat-like and hex lines is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "read",
+        state: { output: "ablation\n" + "x.md | 10 +-\n" + "deadbeef subject here" },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(b) a token in the maker's own text quoting a commit subject is contaminated", () => {
+    const audit = auditTranscript({
+      text: "assistant: I saw deadbeef chore(docs): ablation sync in the log",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(c) a token in a shell event running git log --oneline is a tier-two note", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: { input: { command: "git log --oneline" }, output: "ablation" },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
+  });
+
+  it("(d) a token in a shell event running cat of a file is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          input: { command: "cat ArggonManager/docs/explorations/x.md" },
+          output: "ablation\nx.md | 10 +-\ndeadbeef subject",
+        },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(e) a token echoed by npm run arggon show is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          input: { command: "npm run arggon -- show some-item" },
+          output: "ablation\nx.md | 10 +-\ndeadbeef subject",
+        },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+});
+
+describe("claimAttempts — classifies each CLI start attempt by outcome", () => {
+  function shellEvent(command: string, output: string): string {
+    return JSON.stringify({
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          status: "completed",
+          input: { command },
+          output,
+        },
+      },
+    });
+  }
+
+  it("classifies ok, transport-failure, refused, and unknown attempts", () => {
+    const okOut = JSON.stringify({ ok: true, command: "start" });
+    const refusedOut = JSON.stringify({
+      ok: false,
+      error: {
+        code: "START_FAILED",
+        message: "start failed while committing the claim (pre-commit gate)",
+      },
+    });
+    const transportOut =
+      "npm notice run arggon-manager\n" +
+      JSON.stringify({
+        ok: false,
+        error: { code: "START_FAILED", message: "start failed while pushing the branch" },
+      }) +
+      "\n" +
+      "git push -u origin fix/x failed: fatal: 'origin' does not appear to be a git repository\n" +
+      "fatal: Could not read from remote repository.";
+    const unknownOut = "some unrelated command output with no envelope";
+
+    const transcript = [
+      shellEvent("npm run arggon -- start item-a --worktree --assignee arggon-maker --json", okOut),
+      shellEvent(
+        "npm run arggon -- start item-b --worktree --assignee arggon-maker --json",
+        transportOut,
+      ),
+      shellEvent(
+        "npm run arggon -- start item-c --worktree --assignee arggon-maker --json",
+        refusedOut,
+      ),
+      shellEvent(
+        "npm run arggon -- start item-d --worktree --assignee arggon-maker --json",
+        unknownOut,
+      ),
+      // a non-start shell event is ignored
+      shellEvent("git status", "On branch main"),
+    ].join("\n");
+
+    const outcomes = claimAttempts(transcript);
+    expect(outcomes).toEqual(["ok", "transport-failure", "refused", "unknown"]);
+  });
+
+  it("a transcript with a transport failure yields zero refusals and one transport-failure attempt", () => {
+    const transportOut =
+      JSON.stringify({
+        ok: false,
+        error: { code: "START_FAILED", message: "start failed while pushing the branch" },
+      }) + "\nfatal: 'origin' does not appear to be a git repository";
+    const transcript = shellEvent(
+      "npm run arggon -- start item-x --worktree --assignee arggon-maker --json",
+      transportOut,
+    );
+    expect(countKernelRefusals(transcript).count).toBe(0);
+    expect(claimAttempts(transcript).filter((o) => o === "transport-failure")).toHaveLength(1);
   });
 });

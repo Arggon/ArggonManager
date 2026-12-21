@@ -58,6 +58,7 @@ import {
   REMOVAL_TOKEN,
   renderTsv,
   scheduleBatches,
+  claimAttempts,
   scoreRunEnd,
   sessionHistoryFaults,
   summaryLine,
@@ -416,6 +417,12 @@ function blockRun(parsed: Record<string, string | boolean>): number {
 
       const transcript = readFileSyncSafe(plan.transcriptPath);
       const refusals = refusalsFromTranscript(transcript);
+      const attempts = claimAttempts(transcript);
+      const attemptCounts = { ok: 0, "transport-failure": 0, refused: 0, unknown: 0 };
+      for (const outcome of attempts) attemptCounts[outcome] += 1;
+      notes.push(
+        `claim attempts: ${attempts.length} (ok ${attemptCounts.ok}, refused ${attemptCounts.refused}, transport-failure ${attemptCounts["transport-failure"]}, unknown ${attemptCounts.unknown})`,
+      );
 
       // Post-run leakage audit (spec § Leakage audit): the two-tier
       // transcript audit, the stamped prompt grep, the generated agent
@@ -429,6 +436,9 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       runFaults.push(...transcriptAudit.faults);
       if (transcriptAudit.markerIdHits.length > 0) {
         notes.push(`${audit.runId}: marker_id_hit ${transcriptAudit.markerIdHits.join(", ")}`);
+      }
+      if (transcriptAudit.tierTwoNotes.length > 0) {
+        notes.push(`${audit.runId}: tier_two_note ${transcriptAudit.tierTwoNotes.join(", ")}`);
       }
       const stampedPrompt = readFileSyncSafe(plan.promptPath);
       runFaults.push(
@@ -448,7 +458,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       }
       if (dispatch.sessionID !== undefined) {
         const sessions = readHermeticSessions(audit.hermetic!.env.XDG_DATA_HOME);
-        runFaults.push(...sessionHistoryFaults(sessions, dispatch.sessionID, "arggon-maker"));
+        runFaults.push(...sessionHistoryFaults(sessions, dispatch.sessionID, stampedPrompt));
       } else if (dispatch.outcome === "pass-scored") {
         runFaults.push("no session id in the transcript");
       }

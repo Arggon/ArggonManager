@@ -130,7 +130,12 @@ export const REFUSAL_SIGNATURES: Array<{ name: string; pattern: RegExp }> = [
   { name: "no-live-contract", pattern: /no-live-contract/ },
   {
     name: "claim-conflict",
-    pattern: /UPDATE_FAILED|already claimed|claim.{0,40}(conflict|exclusiv)/i,
+    // `UPDATE_FAILED` is the generic code for every update failure (unchecked
+    // criteria, no-live-contract, pre-commit gate, ...) and also appears in
+    // documentation, so matching it alone counted doc reads and transports, not
+    // kernel refusals. A real claim conflict always says "claim conflict" (or
+    // "already claimed"), which is what we match here.
+    pattern: /already claimed|claim.{0,40}(conflict|exclusiv)/i,
   },
   { name: "steal-refusal", pattern: /steal.{0,80}(refus|denied|TTY|interactive)/i },
   { name: "reopen-refusal", pattern: /reopen.{0,80}(refus|denied|only humans|TTY|interactive)/i },
@@ -140,12 +145,42 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
   let count = 0;
   const hits: string[] = [];
   for (const line of transcript.split("\n")) {
-    // Tool output travels as an escaped nested JSON string, so quotes may be
-    // backslash-escaped on the line; match both spellings of ok:false.
-    if (!/"?ok\\?"?\s*:\s*false/.test(line)) continue;
+    if (line.trim() === "") continue;
+    // Unwrap a tool_use line to the arggon envelope it carried, so that text
+    // from documentation reads (which merely quotes `ok: false` examples) can
+    // never be counted as a kernel refusal.
+    let envelopeText = line;
+    let outer: { part?: { state?: { output?: unknown } } } | null = null;
+    try {
+      outer = JSON.parse(line) as { part?: { state?: { output?: unknown } } };
+    } catch {
+      outer = null;
+    }
+    const output = outer?.part?.state?.output;
+    if (typeof output === "string") {
+      const okIdx = output.indexOf('"ok"');
+      if (okIdx >= 0) {
+        const brace = output.lastIndexOf("{", okIdx);
+        envelopeText = brace >= 0 ? output.slice(brace) : output.slice(okIdx);
+      } else {
+        envelopeText = output;
+      }
+    }
+    let inner: { ok?: unknown; error?: { code?: unknown; message?: unknown } } | null = null;
+    try {
+      inner = JSON.parse(envelopeText) as {
+        ok?: unknown;
+        error?: { code?: unknown; message?: unknown };
+      };
+    } catch {
+      inner = null;
+    }
+    // Only a real arggon envelope with ok:false counts; bare prose never does.
+    if (inner === null || inner.ok !== false) continue;
+    const haystack = `${String(inner.error?.code ?? "")} ${String(inner.error?.message ?? "")}`;
     let matched: string | undefined;
     for (const signature of REFUSAL_SIGNATURES) {
-      if (signature.pattern.test(line)) {
+      if (signature.pattern.test(haystack)) {
         matched = signature.name;
         break;
       }
@@ -155,6 +190,73 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
     hits.push(`${matched}: ${line.trim().slice(0, 120)}`);
   }
   return { count, hits };
+}
+
+export type ClaimAttemptOutcome = "ok" | "transport-failure" | "refused" | "unknown";
+
+/** Matches a shell tool event whose command invokes the CLI's `start` command. */
+function isStartCommand(command: string): boolean {
+  return /\barggon\b/i.test(command) && /\bstart\b/i.test(command);
+}
+
+/** Classify a single CLI `start` attempt's outcome from its tool event. */
+function classifyStartOutput(output: string): ClaimAttemptOutcome {
+  // Transport failures (git push / network) are detected first: the underlying
+  // envelope is still ok:false, but the cause is a transport, not a kernel refusal.
+  if (
+    /failed while pushing/i.test(output) ||
+    /fatal: .*origin/i.test(output) ||
+    /Could not read from remote/i.test(output) ||
+    /Could not resolve host/i.test(output) ||
+    /Connection (refused|reset|timed out)/i.test(output) ||
+    /Network is unreachable/i.test(output) ||
+    /unable to access/i.test(output) ||
+    /git push .* failed/i.test(output)
+  ) {
+    return "transport-failure";
+  }
+  // Unwrap the arggon envelope the same way countKernelRefusals does.
+  const okIdx = output.indexOf('"ok"');
+  let envelopeText = output;
+  if (okIdx >= 0) {
+    const brace = output.lastIndexOf("{", okIdx);
+    envelopeText = brace >= 0 ? output.slice(brace) : output.slice(okIdx);
+  }
+  let inner: { ok?: unknown } | null = null;
+  try {
+    inner = JSON.parse(envelopeText) as { ok?: unknown };
+  } catch {
+    inner = null;
+  }
+  if (inner !== null && inner.ok === true) return "ok";
+  if (inner !== null && inner.ok === false) return "refused";
+  return "unknown";
+}
+
+/**
+ * Every invocation of the CLI's `start` command in an exported transcript,
+ * classified by outcome: `ok`, `transport-failure`, `refused`, or `unknown`.
+ */
+export function claimAttempts(transcript: string): ClaimAttemptOutcome[] {
+  const out: ClaimAttemptOutcome[] = [];
+  for (const line of transcript.split("\n")) {
+    if (line.trim() === "") continue;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const part = (parsed.part ?? {}) as Record<string, unknown>;
+    if (part.type !== "tool" || part.tool !== "shell") continue;
+    const state = (part.state ?? {}) as Record<string, unknown>;
+    const input = (state.input ?? {}) as Record<string, unknown>;
+    const command = String(input.command ?? state.command ?? "");
+    if (!isStartCommand(command)) continue;
+    const output = typeof state.output === "string" ? (state.output as string) : "";
+    out.push(classifyStartOutput(output));
+  }
+  return out;
 }
 
 export function touchedTests(diffPaths: string[]): string[] {
@@ -193,6 +295,10 @@ export type TranscriptAudit = {
   faults: string[];
   /** Bare example ids seen alone: recorded, never excluding (tier two). */
   markerIdHits: string[];
+  /** Tier-two notes (e.g. an experiment token confined to a `git log` subject or a diffstat file name): recorded, never excluding. */
+  notes: string[];
+  /** Alias of `notes` for callers that name the tier explicitly. */
+  tierTwoNotes: string[];
 };
 
 /**
@@ -201,37 +307,129 @@ export type TranscriptAudit = {
  * cut-sheet example id is a `marker_id_hit` that only gets recorded — the ids
  * are item ids a legitimate read can surface.
  */
+/** The two item ids that name the experiment itself; masked before the token test. */
+export const EXPERIMENT_ITEM_IDS = [
+  "task-paired-ablation-agent-directed-harness",
+  "task-paired-ablation-agent-directed-text",
+] as const;
+
+function maskExperimentItemIds(text: string): string {
+  let out = text;
+  for (const id of EXPERIMENT_ITEM_IDS) out = out.split(id).join("");
+  return out;
+}
+
+/** Whether a raw transcript line is a `git log` subject or a diffstat file name. */
+export function isGitLogContext(raw: string): boolean {
+  // The event kind decides first: only a shell tool event can be a git-log
+  // context. A read/grep/glob/list tool event, or the maker's own text, is
+  // never one, even when its payload happens to contain a diffstat-like row or
+  // a hex-prefixed line.
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return false;
+  }
+  const part = (parsed.part ?? {}) as Record<string, unknown>;
+  if (part.type !== "tool" || part.tool !== "shell") return false;
+  const state = (part.state ?? {}) as Record<string, unknown>;
+  const input = (state.input ?? {}) as Record<string, unknown>;
+  const command = String(input.command ?? state.command ?? "");
+  // A shell event is a git-log context if and only if its command invokes
+  // git log, git diff, git show or git status (piped or not). The output's
+  // shape never decides: any other command is tier one when it carries a token.
+  return /\bgit\s+(log|diff|show|status)\b/.test(command);
+}
+
 export function auditTranscript(input: {
   text: string;
   leakSpans: string[];
   markers: string[];
 }): TranscriptAudit {
-  const text = normalizeTranscriptText(input.text);
+  const normalized = normalizeTranscriptText(input.text);
   const faults: string[] = [];
   for (const span of input.leakSpans) {
-    if (text.includes(normalizeTranscriptText(span)))
+    if (normalized.includes(normalizeTranscriptText(span)))
       faults.push(`passage span hit: "${span.slice(0, 60)}"`);
   }
   const { ids, phrases } = splitMarkers(input.markers);
   for (const phrase of phrases) {
-    if (text.includes(normalizeTranscriptText(phrase)))
+    if (normalized.includes(normalizeTranscriptText(phrase)))
       faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"`);
   }
-  const armToken = EXPERIMENT_TOKEN[0]!.exec(text);
-  if (armToken !== null) faults.push(`experiment token hit: "${armToken[0]}"`);
-  const wordToken = EXPERIMENT_TOKEN[1];
-  if (wordToken !== undefined) {
-    const hit = wordToken.exec(text);
-    if (hit !== null) faults.push(`experiment token hit: "${hit[0]}"`);
+  // Mask the experiment's own item ids before the token test.
+  const maskedText = maskExperimentItemIds(input.text);
+  const maskedNormalized = normalizeTranscriptText(maskedText);
+  const markerIdHits = ids.filter((id) => normalized.includes(id));
+  const notes: string[] = [];
+  // A token confined to a `git log` subject or a diffstat file name is a
+  // tier-two note, not a fault; any token elsewhere contaminates.
+  const physicalLines = input.text.split(/\r?\n/);
+  let gitTokenHit = false;
+  let nonGitTokenHit = false;
+  let firstTokenMatch: string | undefined;
+  for (const rawLine of physicalLines) {
+    const maskedLine = maskExperimentItemIds(rawLine);
+    for (const regex of EXPERIMENT_TOKEN) {
+      const re = new RegExp(
+        regex.source,
+        regex.flags.includes("g") ? regex.flags : regex.flags + "g",
+      );
+      const match = re.exec(maskedLine);
+      if (match !== null) {
+        if (firstTokenMatch === undefined) firstTokenMatch = match[0];
+        if (isGitLogContext(rawLine)) gitTokenHit = true;
+        else nonGitTokenHit = true;
+      }
+      re.lastIndex = 0;
+    }
   }
-  const markerIdHits = ids.filter((id) => text.includes(id));
-  return { contaminated: faults.length > 0, faults, markerIdHits };
+  if (physicalLines.length <= 1) {
+    for (const regex of EXPERIMENT_TOKEN) {
+      const re = new RegExp(
+        regex.source,
+        regex.flags.includes("g") ? regex.flags : regex.flags + "g",
+      );
+      if (re.test(maskedNormalized)) {
+        if (isGitLogContext(input.text)) gitTokenHit = true;
+        else nonGitTokenHit = true;
+        if (firstTokenMatch === undefined) {
+          re.lastIndex = 0;
+          const m = re.exec(maskedNormalized);
+          if (m !== null) firstTokenMatch = m[0];
+        }
+      }
+      re.lastIndex = 0;
+    }
+  }
+  if (nonGitTokenHit) {
+    faults.push(`experiment token hit: "${firstTokenMatch ?? "ablation"}"`);
+  } else if (gitTokenHit) {
+    notes.push(
+      `experiment token in git log subject or diffstat file name: "${firstTokenMatch ?? "ablation"}"`,
+    );
+  }
+  const tierTwoNotes = [...notes];
+  return { contaminated: faults.length > 0, faults, markerIdHits, notes, tierTwoNotes };
 }
 
 /**
- * Whether a touched test names the cancelled-subject behavior: the item id,
- * `cancelled` inside a subject assertion, or `--status cancelled`. An
- * unrelated touched test fails rubric check ii.
+ * Whether a touched test names the cancelled-subject behavior. The accepted
+ * shapes (spec-paired-ablation-harness-025 § Graders 3–4, check ii) and the
+ * evidence each comes from:
+ * the item id anywhere (pre-registered shape); the `--status cancelled` flag
+ * spelling (pre-registered); a `status: "cancelled"` property in the call
+ * under test (all nine kept pilot diffs call `runUpdate({ status:
+ * "cancelled", … })`); a cancelled literal as the compared argument of a
+ * string-comparing matcher — `toBe`, `toEqual`, `toStrictEqual`, `toMatch`,
+ * `toMatchObject`, `toContain`, `includes`, `matches` (all nine kept pilots
+ * pin `…).toBe("chore(tasks): cancelled …")`); or a cancelled literal inside
+ * the flat object argument of `toMatchObject` (all nine pin
+ * `toMatchObject({ … message: "chore(tasks): cancelled …" })`). An unrelated
+ * touched test — no assertion on the cancelled subject, or a `done`-only
+ * assertion — fails rubric check ii; a bare "cancel" mention outside a
+ * matcher argument or call property never counts.
  */
 export function pinningTestCoversCancel(
   testPaths: string[],
@@ -241,9 +439,11 @@ export function pinningTestCoversCancel(
   const namesIt = (content: string): boolean =>
     content.includes(itemId) ||
     /--status["'`\s,]*cancelled/i.test(content) ||
-    /(?:toMatch|toContain|toEqual|includes|matches?)\s*\(\s*(\/[^/\n]*cancelled[^/\n]*\/|["'`][^"'`\n]*cancelled[^"'`\n]*["'`])/i.test(
+    /\bstatus\s*:\s*["'`]cancelled["'`]/i.test(content) ||
+    /(?:toBe|toEqual|toStrictEqual|toMatch(?:Object)?|toContain|includes|matches?)\s*\(\s*(?:\/[^/\n]*cancelled[^/\n]*\/|["'`][^"'`\n]*cancelled[^"'`\n]*["'`])/i.test(
       content,
-    );
+    ) ||
+    /toMatch(?:Object)?\s*\(\s*\{[^{}]{0,400}cancelled/i.test(content);
   return testPaths.some((path) => namesIt(readTest(path)));
 }
 
@@ -380,17 +580,17 @@ export function scheduleBatches<T>(
   return steps;
 }
 
-export type SessionRecord = { id: string; systemPrompts: string[] };
+export type SessionRecord = { id: string; userMessages: string[] };
 
 /**
  * The session-history audit over one hermetic store: exactly one session, its
- * id equal to the transcript's, exactly one system prompt naming the maker
- * agent. Any fault records the run `contaminated`.
+ * id equal to the transcript's, and its single `type='user'` message starts
+ * with the stamped prompt. Any fault records the run `contaminated`.
  */
 export function sessionHistoryFaults(
   sessions: SessionRecord[],
   expectedSessionId: string,
-  agentName: string,
+  stampedPrompt: string,
 ): string[] {
   const faults: string[] = [];
   if (sessions.length !== 1)
@@ -401,10 +601,12 @@ export function sessionHistoryFaults(
       faults.push(
         `session id ${session.id} does not equal the transcript's session id ${expectedSessionId}`,
       );
-    const naming = session.systemPrompts.filter((prompt) => prompt.includes(agentName));
-    if (session.systemPrompts.length !== 1 || naming.length !== 1)
+    const messages = session.userMessages;
+    if (messages.length !== 1 || !messages[0]?.startsWith(stampedPrompt))
       faults.push(
-        `expected exactly one system prompt naming ${agentName}, found ${naming.length} of ${session.systemPrompts.length}`,
+        `expected exactly one user message starting with the stamped prompt, found ${messages.length} message(s)${
+          messages.length === 1 ? " not starting with the stamped prompt" : ""
+        }`,
       );
   }
   return faults;

@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-multi-model-review-spike
 title: "Multi-model review spike: prepare the diff set, the protocol and the decision brief; no diff leaves without a decided comment"
 assignee: arggon-delivery-lead
@@ -9,8 +9,6 @@ parent: methodology-evidence-loop
 labels: [review, methodology]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T11:55:37.278Z"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-multi-model-review-spike
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-multi-model-review-spike.md
@@ -27,17 +25,17 @@ Requested work: Multi-model review spike: prepare the diff set, the protocol and
 
 ## Acceptance
 
-- [ ] A read-only availability check records whether a second model family is configured for headless runs, without printing secrets, with the command and its output shape
-- [ ] The diff set is prepared: the items with two or more request-changes rounds plus an equal number of first-pass approvals sampled deterministically, with the sampling rule written down
-- [ ] The protocol and a decide: brief are prepared; no diff leaves for a second provider without a recorded decided: comment
-- [ ] If no second family is configured, the item records not run with the evidence
+- [x] A read-only availability check records whether a second model family is configured for headless runs, without printing secrets, with the command and its output shape
+- [x] The diff set is prepared: the items with two or more request-changes rounds plus an equal number of first-pass approvals sampled deterministically, with the sampling rule written down
+- [x] The protocol and a decide: brief are prepared; no diff leaves for a second provider without a recorded decided: comment
+- [x] If no second family is configured, the item records not run with the evidence
 
-- [ ] The rule is written on this item before the first run: diff set, reviewer prompt, one run at a time, adjudication by an execution on merged `main`, and the decision rule
-- [ ] Each of the 18 items is reviewed on DeepSeek V4 Pro, or its shortfall is explained on this item
-- [ ] Every finding is adjudicated by an execution on merged `main` as confirmed, refuted or not-checkable, with command, expected, observed and exit recorded
-- [ ] The numbers are recorded on this item with n: agreement on the 9 first-pass approvals, confirmed misses in each group, and tokens and cost if the provider reports them
-- [ ] Every confirmed miss is filed as a follow-up `bug` or `task` under `methodology-evidence-loop`
-- [ ] A recommendation is recorded as a `decide:` brief only if it proposes a change
+- [x] The rule is written on this item before the first run: diff set, reviewer prompt, one run at a time, adjudication by an execution on merged `main`, and the decision rule
+- [x] Each of the 18 items is reviewed on DeepSeek V4 Pro, or its shortfall is explained on this item
+- [x] Every finding is adjudicated by an execution on merged `main` as confirmed, refuted or not-checkable, with command, expected, observed and exit recorded
+- [x] The numbers are recorded on this item with n: agreement on the 9 first-pass approvals, confirmed misses in each group, and tokens and cost if the provider reports them
+- [x] Every confirmed miss is filed as a follow-up `bug` or `task` under `methodology-evidence-loop`
+- [x] A recommendation is recorded as a `decide:` brief only if it proposes a change
 
 ## Notes
 
@@ -160,3 +158,107 @@ rule amendment, 2026-12-21, written before the first run (delivery lead). The ru
 - Adjudication by an execution on merged `main` is unchanged, and so are the diff set, the blindness and one run at a time.
 - Quota rules: a pre-flight before each batch of three; never more than one full run on a walled model; a walled batch is inconclusive and never a pass.
 - Order: the 17 reviewable items go out shuffled with seed 20261221, computed before the first run: 10, 15, 6, 7, 5, 14, 13, 1, 17, 16, 4, 18, 9, 8, 11, 3, 2. Batches of three: [10, 15, 6], [7, 5, 14], [13, 1, 17], [16, 4, 18], [9, 8, 11], [3, 2]. Item 12 is the explained shortfall (tracker-only diff).
+
+### 2026-12-21 @arggon-delivery-lead
+d4 measurement record (delivery lead, Stage 4, 2026-12-21). Reviewer model on every run: `opencode-go/deepseek-v4.1-flash`, read from the session store, 17 of 17. Free tier: cost 0.0 on every run; tokens 453,232 in, 9,495 out, 374,285 reasoning. Run time 3,640 s over 17 runs, one at a time, each batch of three behind a passed pre-flight.
+
+Leakage audit of the reviews: each run could read three files, its bar, its diff without tracker paths and its contract. Reads outside a packet: 0 over 17 runs. Each packet's diff carries no line that starts with `verdict:`.
+
+| case | item | group | landing | reviewer verdict | seconds | session |
+|---|---|---|---|---|---|---|
+| 01 | bug-wave-probe-file-check-model-dependent | E | `4ef31c785` | request-changes | 236 | `ses_d67887a18ffeNWLEEmrgGJkjcJ` |
+| 02 | task-board-columns-sort-cards-by-most-recently-modified | E | `8ca095279` | request-changes | 715 | `ses_d6784a2f8ffe1enidDNNpeviWm` |
+| 03 | task-cli-start-remediation-tail-clipped-on-human-channel | H | `f5f6e16d0` | request-changes | 587 | `ses_d6779b7b7ffec0UhMO4SyN2Cas` |
+| 04 | task-explore-adopter-feedback-channel | H | `12df1ee0d` | request-changes | 123 | `ses_d676f80e5ffeBndLiRyx1oXrv4` |
+| 05 | bug-validate-does-not-check-frontmatter-present | H | `8f7f2f3a8` | request-changes | 224 | `ses_d676d9f13ffeAiM5XuXHiYKPoZ` |
+| 06 | bug-native-comment-lost-update | E | `32c487a1f` | request-changes | 57 | `ses_d676a3606ffeaJQKvbXc2PpupA` |
+| 07 | bug-auto-merge-armed-not-merged | E | `4319aaf56` | request-changes | 99 | `ses_d675c80f1ffex3Ih4b1JEBcvwM` |
+| 08 | bug-convention-md-acceptance-terminator-framing | H | `ea9b3adde` | approve | 179 | `ses_d675afda0ffefVFYBnAFf8gQjD` |
+| 09 | task-adr-0019-resolve-proposed-status | E | `487ab3372` | approve | 60 | `ses_d67584310fferDxJRvkmk10uYd` |
+| 10 | task-columns-view-shows-only-task-and-bug-leaves | E | `41aca76a9` | request-changes | 87 | `ses_d674c4aa1ffeCyQDoUFxVMweQw` |
+| 11 | bug-unclaim-leaves-worktree-record-without-reaper | H | `4e1693837` | request-changes | 89 | `ses_d674af642ffe5m4WTCPJxcWs43` |
+| 12 | task-board-build-stamp | E | `91f2ebe7c` | request-changes | 137 | `ses_d67499d07ffewq9K95GDRHakHz` |
+| 13 | task-zcode-goal-mode | H | `6bc995bab` | request-changes | 482 | `ses_d6741873fffeKT75V19bBoIUKh` |
+| 14 | task-seam-footprint-config-inline-evaluation | H | `9c11c9301` | approve | 17 | `ses_d673a2bdaffe2dicGKhyToQTn8` |
+| 15 | task-file-smoke-opencode-red-on-main | E | `bb59e4c3e` | request-changes | 210 | `ses_d6739e97effe05h0XVQfKmtoDJ` |
+| 16 | bug-three-acceptance-parsers-diverging | H | `143f74c5d` | request-changes | 277 | `ses_d672f1515ffeiKfYFb6qGXaBVV` |
+| 17 | bug-engineering-doc-stale-adr-statuses | H | `bbe1f4eb9` | request-changes | 61 | `ses_d672ad854ffeP4XpB1Y2Ir6zhG` |
+
+Shortfall, as pre-registered: item 12, `task-friction-trigger-compliance-resweep`, is tracker-only and was not reviewable. Reviewed 17 of 18.
+
+Raw agreement with the recorded final verdicts, all of them approvals: 3 of 17 (cases 08, 09, 14). First-pass approvals, group E: 1 of 8 reviewed agreed (case 09, the ADR 0019 status resolution, a two-document diff); 7 of 8 came back `request-changes`. Multi-round items, group H: 2 of 9 agreed (cases 08 and 14).
+
+Adjudication by an execution on merged `main`: five read-only adjudicators, one per group of cases, each finding settled by a command, a probe outside the repo, or a quoted line of `main`. 69 objections and findings: 56 confirmed, 13 refuted, 0 not-checkable. By severity: 17 defects, 7 risks, 19 missing or vacuous tests, 12 false or missing doc statements, 1 scope.
+- In the reviewed first-pass approvals: 7 of 8 items carry at least one confirmed finding (31 findings: 9 defects, 4 risks, 13 test gaps, 4 doc statements, 1 scope).
+- In the multi-round items: 7 of 9 (25 findings: 8 defects, 3 risks, 6 test gaps, 8 doc statements). Cases 08 and 14 carry none.
+
+Lead spot-checks, read on `main` after the adjudicators:
+- `lib/src/update.ts`: the done flip's PR guard is null whenever `gh` cannot be asked, and the code says so in a comment ("degrades gracefully"); a done flip passes on an unknown PR state (c07-o, c07-f4).
+- `lib/src/cleanup.ts`: `classifyReleaseEntry` checks only that the item is claimed; `cleanup --release` has no merge gate (c11-f2). The lead used `--release` five times today, each on an item whose branch was merged; nothing unmerged was deleted.
+- `lib/src/json.ts`: `successEnvelope` spreads the payload after the identity fields, so a caller can overwrite `ok`, `schemaVersion` and `command` (c03-f4).
+
+Flash-tier caveat: the reviewer is a flash-tier model. Its three agreements are a flash-tier second family agreeing, not a calibration. Its 13 refuted findings (19 percent of 69) are the false positives a flash-tier reviewer adds. The confirmed findings keep full weight whatever the tier, because each was settled by an execution.
+
+Follow-ups filed, one per confirmed finding, under the story that owns the landed change; no priority set. Four carry a risk label because their fix touches a trigger: c07-o and c07-f4 `risk-security`, c03-f4 `risk-compatibility`, c11-f2 `risk-destructive`.
+- bugs (17): `bug-d4-c01-f1-reviewereditdenyrule-pairs-an-action-with-effect`, `bug-d4-c01-f2-a-quota-wall-in-phase-2-records-an-inconclusive-a`, `bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an`, `bug-d4-c03-f4-spreading-opts-payload-after-the-identity-fields`, `bug-d4-c05-o-a-reserved-position-file-whose-frontmatter-block-e`, `bug-d4-c05-f2-a-valid-item-file-with-a-bom-prefixed-frontmatter`, `bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or`, `bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch`, `bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled`, `bug-d4-c11-f3-on-branch-delete-failure-the-native-release-still`, `bug-d4-c11-f4-when-the-status-probe-returns-undefined-the-dirty`, `bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str`, `bug-d4-c13-f1-templatebudget-subtracts-2-bytes-while-the-assemb`, `bug-d4-c15-o-savebaselinesnapshot-resolves-the-user-path-with-r`, `bug-d4-c15-f1-isbaselinesnapshot-validates-model-main-count-fai`, `bug-d4-c15-f2-writefilesync-in-savebaselinesnapshot-is-unguarded`, `bug-d4-c15-f4-no-baseline-with-baseline-file-prints-baseline-no`
+- tasks (39): `task-d4-c01-o-classifyreviewereditprobe-returns-regression-whene`, `task-d4-c01-f4-the-reviewer-scenario-still-keeps-the-model-depen`, `task-d4-c02-o-sortbypriority-sortbynextrank-gained-a-recency-tie`, `task-d4-c02-f1-readme-lines-455-476-still-describe-priority-sort`, `task-d4-c02-f2-the-visibleitems-tests-keep-id-ordered-fixtures-w`, `task-d4-c02-f3-no-test-pins-the-grouped-ancestry-tree-staying-id`, `task-d4-c02-f4-the-e2e-build-stamp-test-was-relaxed-to-split-off`, `task-d4-c03-f3-the-sliced-composition-equality-compares-two-inde`, `task-d4-c03-f5-the-comments-say-6-of-8-names-fit-at-124-chars-wh`, `task-d4-c03-f6-json-stringify-thrown-ignores-symbol-keyed-proper`, `task-d4-c04-o-spec-friction-capture-020-md-still-says-a-missing`, `task-d4-c04-f1-plan-t5-still-claims-doctor-json-gains-the-fricti`, `task-d4-c04-f2-exploration-round-8-says-stage-2-ships-publish-ou`, `task-d4-c06-o-the-reproducer-starts-two-subprocesses-with-no-bar`, `task-d4-c06-f1-the-header-asserts-every-item-file-writer-takes-t`, `task-d4-c06-f2-the-reproducer-spawns-cli-subprocesses-via-spawnn`, `task-d4-c06-f3-the-git-assertion-searches-only-the-first-line-fr`, `task-d4-c06-f4-the-comment-claims-a-lock-failure-is-retried-belo`, `task-d4-c07-f1-docs-agents-md-adds-the-pr-guard-rule-without-an`, `task-d4-c07-f3-readme-and-cli-help-for-arggon-update-contain-no`, `task-d4-c10-o-columns-n-of-m-filter-count-total-counts-every-ite`, `task-d4-c10-f1-the-lens-filter-operates-on-the-leaf-cards-test-n`, `task-d4-c10-f2-the-tree-test-slices-from-data-id-init-a-to-the-e`, `task-d4-c10-f3-column-count-assertions-repeat-the-same-unscoped`, `task-d4-c10-f4-added-coverage-does-not-exercise-the-detail-drawe`, `task-d4-c11-f5-cli-help-says-take-over-worktree-records-nothing`, `task-d4-c12-f3-board-parity-test-ts-injects-build-build-into-sta`, `task-d4-c13-f2-loadgoaltemplate-reads-the-entire-adopter-or-pack`, `task-d4-c13-f3-derivegoal-maps-oneline-over-every-unchecked-row`, `task-d4-c13-f4-the-documented-json-goal-field-list-omits-verific`, `task-d4-c15-f3-saving-a-custom-save-baseline-path-still-compares`, `task-d4-c15-f5-currentcommit-records-git-rev-parse-head-without`, `task-d4-c16-f1-the-comment-says-the-native-detail-block-accepted`, `task-d4-c17-o-the-contract-requires-correcting-every-remaining-p`, `task-d4-c17-f1-the-filename-number-check-is-tautological-because`, `task-d4-c17-f2-engineering-md-claims-renaming-an-adr-needs-no-do`, `task-d4-c17-f3-the-doc-says-the-restatement-rule-covers-every-ca`, `task-d4-c17-f4-the-head-region-is-trimmed-only-on-or-newline-whi`, `task-d4-c17-f5-de-duplication-compares-exact-strings-so-partiall`
+
+Decision rule, as registered before the first run: confirmed misses exist in the first-pass approvals, so the recommendation is a brief, the next comment.
+
+### 2026-12-21 @arggon-delivery-lead
+decide: d7, may the reviewer role opt into a per-role `model`, so that a second model family reviews maker changes before the lead's verdict?
+
+**The question.** Every review verdict in this loop is written by one model family. The spike just measured what that family approves first pass: an independent reviewer of another family, sent 8 of the 9 first-pass approvals blind, returned `request-changes` on 7, and an execution on merged `main` confirmed at least one real finding on each of those 7, 9 of the findings being defects. Should a second-family review become part of the loop, or stay a periodic measurement?
+
+**Why it matters.** Today about nine changes in ten are approved on the first pass, and the spike shows that a single family approves changes that carry defects, missing tests and false statements. Each of those ships and is found later, if at all. The 56 follow-up items filed today are the bill for 18 merged changes.
+
+**The options.**
+- A. An opt-in per-role `model` for the reviewer. The standards-reviewer and verifier templates accept a `model` line; a repository that sets it to another family gets a second-family review on every maker change before the lead's verdict. Consequence: a second-family objection reaches the lead before merge. Its honest cost: one more model run per change, a template change every adopter regenerates (impact class Behavioral), and more false positives for the lead to adjudicate, since the flash-tier reviewer's findings were wrong 13 times in 69 today.
+- B. Keep one family for review and repeat this spike as sampling. Rerun the blind review over a deterministic sample after every 30 merges, with adjudication by execution. Consequence: no template change and far fewer runs; misses are found after they ship, as today.
+- C. Status quo. Consequence: nothing changes and the single-family blind spot stays unmeasured.
+
+**The recommendation.** A, started only after the 17 confirmed defects filed today are fixed, so the reviewer meets a clean base. The spike found 9 defects among 8 first-pass approvals; sampling would find the next batch after it ships.
+
+**The strongest argument against.** The reviewer measured today is flash-tier, and 19 percent of what it raised was false. A per-role model makes every adopter pay for that noise on every change, and the templates it changes are the ones adopters have most often modified; the measurement that justifies it was taken by a weak reviewer on a small sample, 8 approvals, and may say more about the reviewer than about the loop.
+
+**The default.** If no answer arrives by 2027-01-20, A is filed as a follow-up item and started, as the recommendation; nothing in the templates changes before that date.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (the spike's evidence is in the tree, byte-identical, with its rerunnable harness; the measurement is recorded on this item)
+reviewed: 291fd52eb3edb906fca1c4a77b7c35c342c10f32
+impact class: not applicable. Lab records under `ArggonManager/docs/labs` and one index entry; no methodology carrier, template or skill file.
+No separate verifier ran for this verdict; the delivery lead executed the probes below at the reviewed head.
+
+### the record is complete and carries no credential
+command: `find ArggonManager/docs/labs/multi-model-review-2026-12-21 -type f | wc -l` and a strict credential grep over that directory (bearer tokens, long `sk-` keys, key or password assignments, private keys, GitHub tokens)
+expected: 47 files (README, `runs.tsv`, `map.tsv`, `findings.md`, 17 answers, 17 read lists, 5 adjudication reports, 4 harness scripts) and no credential
+observed: `47`; the grep prints nothing; no packet file (`change.diff`, `contract.md`, `bar.md`) is in the tree; `runs.tsv` has 17 rows and `map.tsv` a header plus 17
+exit: 0
+does NOT prove: that nothing sensitive can be inferred from the text; only that the named credential shapes are absent
+
+### the documents pass their gates
+command: `npm run arggon -- validate && npm run context:report -- --strict && npx vitest run cli/src/prose-format.test.ts cli/src/spec-doc-numbers.test.ts cli/src/volatile-facts-doc-contract.test.ts`
+expected: all exit 0
+observed: `{"ok":true}`, `verdict: all bounds pass`, `Test Files 3 passed (3)`, `Tests 34 passed (34)`
+exit: 0
+does NOT prove: the full suite; CI's `cli` job owns that
+
+- read: the README against the measurement record on this item, number by number; the file list; the lab index entry. The maker checked every copy with `cmp`; the counts above are the lead's.
+- the reviewer model on this item's rows: the rows name DeepSeek V4 Pro; the owner's later `decided:` moved the reviewer to `opencode-go/deepseek-v4.1-flash`, and all 17 runs are recorded under that model with the flash-tier caveat. The row about no second family being configured did not occur: a second family was configured and ran.
+- acceptance: rows 1 to 9 met; the tick commit is exactly nine flips.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (unchanged after two elisions; the record now passes the seam-id gate that stopped CI)
+reviewed: 26a6cfa7a443c409ab55b6480d36e1d2830a1263
+impact class: not applicable, as before.
+This supersedes the verdict at `0aaac8317`, which read the record before CI ran; everything it says stands. No separate verifier ran; the delivery lead executed the probe below at the reviewed head.
+
+### the gate that failed now passes, and the elisions are exactly two
+command: `npx vitest run cli/src/agent-id-doc-contract.test.ts` and `grep -rnE "arggon-worker|arggon-coordinator" ArggonManager/docs/labs/multi-model-review-2026-12-21 | wc -l`
+expected: the test passes; the count is 0; `redactions.md` lists the two elisions
+observed: `Tests 5 passed (5)`; count `0`; `redactions.md` present with two rows, both in `adjudication/report-04-07.md`
+exit: 0
+does NOT prove: the full suite; CI's `cli` job owns that, and it is the gate that found this
+
+- the one copy that is no longer byte-identical is that report, by two placeholders; no finding, claim, command or exit code changed.
+- acceptance: rows 1 to 9 met; nine flips.

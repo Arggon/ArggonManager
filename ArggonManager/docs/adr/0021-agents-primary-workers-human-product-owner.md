@@ -415,6 +415,8 @@ which items ever reach them.
 > default drop, 2027-01-17. The paragraph above stays as the record of what
 > was tried.
 
+> **Amendment (2026-12-21, `task-verdict-carries-verifier-evidence`): decision d2, option 1.** The delivery lead's verdict comment carries, below its `verdict:` and `reviewed:` lines, the verifier's evidence blocks verbatim — one per probe, in the verifier's existing output contract (`### <what it proves>`, `command:`, `expected:`, `observed:`, `exit:`, `does NOT prove:`); the lead pastes and does not retype, summarize or edit them, and when no verifier ran the verdict says so in one line. Provenance: the product owner's `decided:` comment of 2026-12-21 on `task-loop-health-report`. The verifier remains read-only on the tracker — no permission change and no second format. Option 2, an evidence-only comment grammar for the verifier, stays closed until the re-measure in `task-evaluate-d2-evidence-adoption`.
+
 ## Consequences
 
 - **The stated rule finally matches the code.** Four human-only gates stop being

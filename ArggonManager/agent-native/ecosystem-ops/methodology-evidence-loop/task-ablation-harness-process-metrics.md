@@ -20,7 +20,7 @@ Without these metrics the re-registration cannot state a hypothesis it can measu
 
 ## Acceptance
 
-- [ ] The item records its classification under ADR 0017 with reasons, and a spec and a plan are merged before harness code
+- [x] The item records its classification under ADR 0017 with reasons, and a spec and a plan are merged before harness code
 - [ ] Each of the four metrics is defined with its source of truth and emitted per run in the block's machine-readable output, with a unit test per metric
 - [ ] Self-verification compliance reads the maker's item comment through the same block grammar as `smoke/opencode-maker-contract.ts`, without duplicating the parser
 - [ ] Scope discipline is defined as the set of paths a run touched outside the task's stated surface, taken from the final diff, with the stated surface recorded per task
