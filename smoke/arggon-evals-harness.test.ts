@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { readFrictionLog } from "@arggondev/lib";
 import {
   ARMS,
   CASES,
@@ -313,8 +318,8 @@ describe("evals harness: verdicts and the raw table", () => {
 
 describe("evals harness: eval producer capture", () => {
   it("spawns exactly the failing cases with the spec's argv", () => {
-    const calls: Array<{ file: string; args: string[]; opts: any }> = [];
-    const exec = (file: string, args: string[], opts: any) => {
+    const calls: Array<{ file: string; args: string[]; opts: unknown }> = [];
+    const exec = (file: string, args: string[], opts: unknown) => {
       calls.push({ file, args, opts });
       return Buffer.from("");
     };
@@ -344,10 +349,7 @@ describe("evals harness: eval producer capture", () => {
   });
 
   it("lands two records in the temp state dir with stable fields", () => {
-    const { mkdtempSync, rmSync } = require("node:fs");
-    const { join } = require("node:path");
-    const { execFileSync } = require("node:child_process");
-    const state = mkdtempSync(join(require("node:os").tmpdir(), "arggon-eval-prod-"));
+    const state = mkdtempSync(join(tmpdir(), "arggon-eval-prod-"));
     try {
       const verdicts = { E1: "fail", E2: "pass", E3: "fail" };
       captureEvalFailures(verdicts, {
@@ -356,10 +358,9 @@ describe("evals harness: eval producer capture", () => {
         exec: execFileSync,
         cli: join(process.cwd(), "dist", "cli.js"),
       });
-      const { readFrictionLog } = require("@arggondev/lib");
       const read = readFrictionLog(join(state, "arggon", "friction.jsonl"));
       expect(read.records).toHaveLength(2);
-      const shapes = read.records.map((r: any) => r.commandShape).sort();
+      const shapes = read.records.map((r) => r.commandShape).sort();
       expect(shapes).toEqual(["eval E1", "eval E3"]);
       for (const r of read.records) {
         expect(r.harness).toBe("evals");
