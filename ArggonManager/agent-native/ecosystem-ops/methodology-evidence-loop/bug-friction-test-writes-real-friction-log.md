@@ -45,3 +45,9 @@ Work order (Stage 4, wave 2) and risk triage at claim.
 Goal: every spawn in `cli/src/friction.test.ts` that can record friction writes only to a per-test temporary state dir, and no test path falls back to the platform state base. Proof by a guard test that is red on the old behavior and by before and after checksums of the real log around two consecutive `npm test` runs.
 This fix merges before any work starts on `task-friction-machine-producer`, by the owner's condition on d1.
 Risk triage: no risk trigger, T0. One test file; no product code change.
+
+### 2026-12-21 @arggon-delivery-lead
+Records left behind, and how a human clears them (delivery lead, Stage 4; acceptance row 3).
+- The real log, `~/.local/state/arggon/friction.jsonl`, held 11 records when this fix was measured on 2026-12-21, checksum `323c91b54e6f1e8c401a3350a5a703e29abd347640d0a1f9bbe8ec8c16e61a4a`: 9 with the command shape `validate`, 1 `update`, 1 `list --json`. It did not exist before the first sweep's wave, held 5 at the second sweep and 6 at its review, and grew by one record per `npm test` run made before this fix.
+- The fix does not delete them. They stay as evidence.
+- A human clears them with `npm run arggon -- friction --clear`, run from a shell where `ARGGON_STATE_DIR` is not set (a claimed worktree sets it, and the clear would then target that worktree's log, not the real one). `npm run arggon -- friction --report` lists them first.
