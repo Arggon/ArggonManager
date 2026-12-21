@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-loop-report-token-match-line-anchored
 title: "loop:report counts a verdict as carrying an evidence block when its prose merely mentions the token: expected: and observed: hit 2 of 15 recent verdicts that only talk about the tokens"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [telemetry, tooling]
 created: "2026-12-20"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T11:19:50.882Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-loop-report-token-match-line-anchored
 ---
 <!--
