@@ -81,3 +81,6 @@ reviewed: 21cef1b0498e64b4de1c0c4d8ee01e4353b28d30
 
 ### 2026-12-20 @arggon-delivery-lead
 After the merge, at Gate A. Two more full runs of this harness on merged `main` at `1afb09445`, each alone, with the baseline's own model, reported 28 and then 45 new breakage (26 names in common). Every failed fixture carries the provider's 429 `FreeLimitGoActiveError`; zero product code differs from the commit the baseline was measured on. So the baseline stands as recorded, and the lesson for this item's row 4 is sharper than the verdict put it: on this account today neither available model carries a full run, the pinned default is out of weekly quota and the free tier walls within minutes. The main smoke also lacks quota detection, so a wall reads as new breakage: `task-opencode-smoke-quota-wall-inconclusive`. Full record on the story.
+
+### 2026-12-21 @arggon-delivery-lead
+Impact class: Advisory. PR #895 adds a maintainer-harness baseline and one documentation subsection in `ArggonManager/docs/ci.md`, which is not a methodology carrier. No rule, gate, command contract or pipeline step of the methodology changes, and CI does not run the harness.
