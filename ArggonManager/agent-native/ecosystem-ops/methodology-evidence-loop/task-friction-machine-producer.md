@@ -37,3 +37,12 @@ Order of work: (a) `bug-friction-test-writes-real-friction-log` is fixed and mer
 - [ ] The volume review is written on this item before the merge: records per 100 refusals and per eval run as measured, the dedup rule, and what happens at the log's line bound
 - [ ] The spec, the plan and the dated note on ADR 0024 are merged in the same PR, and the impact class is stated in the PR and on this item
 - [ ] `npm run check:plugin` and `npm run context:report -- --strict` exit 0 on the PR head
+
+### 2026-12-21 @arggon-delivery-lead
+Work order (Stage 4, section 2) and risk triage at claim.
+Order of work inside this item: (a) done before this claim, `bug-friction-test-writes-real-friction-log` merged as `083a16b57` and flipped `done`; (b) the spec and the plan with the classification and the dated note on ADR 0024; (c) the implementation; (d) the volume review written on this item before the merge. One pull request carries the spec, the plan, the ADR note and the implementation; the volume review's numbers are posted here by the lead before the merge.
+Classification under ADR 0017, to be confirmed by the spec: bounded. Precedent is the friction capture itself (spec 020, plan 018) and the existing append, redaction, opt-out and fingerprint paths in `lib/src/friction.ts`. What is new is two producers on an existing channel, not a new subsystem.
+Risk triage: two triggers hit, so this is a T1 item and it stops at its human gate before the merge.
+- `risk-security`: the records are written by capture code in the kernel's refusal path, and a record must never carry a secret, a path or an item title; the log feeds an outbound report link.
+- `risk-compatibility`: the friction log gains record kinds and `arggon friction --report --json` gains fields, additive within `schemaVersion: 1` as `ArggonManager/docs/json-output.md` states.
+It needs a recorded `accept:` comment and an authenticated GitHub review before it merges. The lead opens the pull request, posts the verdict with evidence and the volume review, and leaves the item at that gate with the blocker named.
