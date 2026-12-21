@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-ablation-harness-session-history-audit
 title: "Paired-ablation harness: the session-history audit queries a system-prompt row that opencode v2.6.6 never writes, so every live run is recorded contaminated"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T11:20:01.417Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-harness-session-history-audit
 ---
 ## Context
