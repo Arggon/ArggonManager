@@ -28,3 +28,14 @@ does NOT prove: that a malicious invocation has occurred, only that the code per
 
 - [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
 - [ ] The pull request names this item and the d4 finding `c15-o` in its body
+
+### 2026-12-21 @arggon-delivery-lead
+second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
+
+### c15-o confirmed again
+claim: saveBaselineSnapshot resolves the user path with resolve(repoRoot, file) and writes it unchecked, allowing escape.
+command: `TMPDIR=/tmp/opencode/arggon-stage4/recheck/adj ./node_modules/.bin/tsx /tmp/opencode/arggon-stage4/recheck/adj/probe-baseline.mts` (executes the exact `resolve(repoRoot, file)` expression with the smoke file's real repoRoot for an absolute scratch path, a `../` path and a relative control) plus `sed -n '2620,2622p' smoke/opencode-smoke.ts`
+expected: if the claim is true, absolute and `../` paths resolve outside the repo and are written unchecked.
+observed: `resolve(repoRoot, absolute scratch path): /tmp/opencode/arggon-stage4/recheck/adj/escape-out.json` / `resolve(repoRoot, '../outside-repo.json'): /mnt/datos/Projects/outside-repo.json` / control stays at `/mnt/datos/Projects/ArggonManager/smoke/baseline.json`; quoted main: `const abs = resolve(repoRoot, file); writeFileSync(abs, serializeSmokeBaseline(snapshot), { encoding: "utf8" });`
+exit: 0
+does NOT prove: the write itself (saveBaselineSnapshot is not exported and its only caller is `main()`, which runs the model harness this recheck must not run); the resolution expression and the unchecked write are verbatim main, and the `--save-baseline` CLI flag accepts any path a user (or a wrapper script) passes.
