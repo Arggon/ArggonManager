@@ -40,7 +40,7 @@ recorded on the item `task-friction-machine-producer`.
 
 ## Files
 
-Every file is a byte-identical copy of its source except the two elisions listed in `redactions.md`.
+Every file is a byte-identical copy of its source except the changes listed in `redactions.md` (the two elisions and one prose-gate delimiter adjustment).
 
 - `runs.tsv` — run log: case, exit, seconds, session id, verdict line.
 - `map.tsv` — case position, item number, landing sha, kind, group, sizes.
