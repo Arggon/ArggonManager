@@ -67,3 +67,21 @@ Nine first-pass approvals. Rule: the nine most recent by first-verdict date, tie
 3. Protocol. For each item send: the unified diff of its completing range (`<merge>^1..<merge>`, or `<sha>^..<sha>` for a squash); its live acceptance contract as ticked at the landing commit; two lines quoting the review bar and the verdict convention of `ArggonManager/docs/engineering.md`. Ask for exactly one verdict in the recorded convention plus the single strongest objection, one paragraph at most. Scoring: a script compares the verdict with the recorded final verdict (agrees, adds a real finding, raises a false positive); a real finding is one whose quoted line exists in the diff and whose claim survives the lead's re-read; the lead adjudicates disagreements against the recorded evidence, with the rule written down before any run. One run per item, 18 in total; one retry on a provider wall only. Never sent: secrets, tracker comment history, anything outside the completing diff range. Recorded per run: provider and model id, date, verdict, objection, score. Stop rule: any provider refusal, quota wall, or ambiguity about sending repository code ends the spike, recorded as not run, with no partial sends.
 
 4. Decision d4 is requested in the next comment.
+
+### 2026-12-21 @arggon-delivery-lead
+decide: d4, may completed diffs be sent to a second model family for review
+
+**The question.** May the diffs of 18 completed and merged items be sent to a second model family, DeepSeek through its own provider, so that an independent reviewer scores them against the verdicts already recorded?
+
+**Why it matters.** Every verdict in this loop is written by one model family, GLM. The first-pass approval rate of about 92 percent since October is a family grading its own work. A second family either agrees, which makes the rate credible, or finds real misses, which is worth knowing before more items ship under it.
+
+**The options.**
+- A. Send all 18 diffs, the 9 items that took two or more rounds and the 9 first-pass approvals, to DeepSeek V4 Pro. Consequence: a hard-case group and a control group, at the cost of a paid provider for 18 short reviews.
+- B. Send only the 9 hard cases. Consequence: half the exposure and cost, but no control group, so agreement on easy cases is never measured.
+- C. Hold. Consequence: nothing leaves, and the single-family blind spot stays.
+
+**The recommendation.** A. The repository is public (`gh repo view` reports PUBLIC) and an anonymous fetch of a pull request from the set returns 200, so the second provider learns nothing that is not already public; and only the full set calibrates the reviewer.
+
+**The strongest argument against.** Public does not mean intended. A provider may retain and train on what it receives, and the review bar, the acceptance contracts and the item ids of this project would then travel under a second provider's terms, which nobody has read for this purpose.
+
+**The default.** If no answer arrives by 2027-01-17, the spike is recorded as not run and this item is cancelled. Nothing is sent without a `decided:` comment.
