@@ -24,3 +24,12 @@ showed (envelope fields, refused `ArgonToolError` messages) trimmed to what the
 checks read. They assert the harness, never the product — the product side is
 covered by `opencode/plugins/arggon/index.test.ts` and a real `npm run
 smoke:opencode`.
+
+`maker-contract/run-{a,b}-*-item.md` are different: real kept live-run items
+(`smoke:opencode:maker-contract` dispatches, kept under `/tmp/opencode` for
+inspection), copied byte-exact with only the machine-specific
+`/tmp/opencode/<kept-run>/opencode/` prefix of `worktree_path` stripped.
+`opencode-maker-contract.test.ts` reads them through the same
+`analyzeMakerContract` phase the live harness prints, so the run-B false
+negative (a CLI handoff heading read as an incomplete criterion block) stays
+pinned by the exact bytes that exposed it — no model, no quota.
