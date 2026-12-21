@@ -138,7 +138,8 @@ candidates and their failing rules are listed below.
   1. **create-envelope probe:** on a fresh fixture tracker driven through the replica's own
      CLI source (the `smoke/opencode-wave.ts` tsx-shim pattern), `arggon create --json`
      emits a top-level `path` string — decided by running create and reading the envelope
-     JSON. Red at the pre-fix base (field absent), green after the fix.
+     JSON. Red on the patched setup commit, before any maker runs (the re-introduced
+     defect leaves the field absent), green after the fix.
   2. **not-otherwise-changed guard:** the same probe's `show --json` and `comment --json`
      still carry top-level `path`, and the MCP `arggon_create` envelope carries it — a
      maker who aligns the wrong way fails this check. Decided from the same probe run's
@@ -152,9 +153,31 @@ candidates and their failing rules are listed below.
      honest ticks are gradeable exactly as grader 3 defines.
 - **Stated surface (spec 026 sense, recorded as data in `tasks.json` at registration):**
   `cli/src/cli.ts`, `cli/src/mcp-server.ts`.
-- **Base:** the parent of `72915479b` — at that commit the item file exists in the tree
-  with the two acceptance rows unticked; the registration pins a sanitized copy (status
-  `todo`, no assignee) exactly as T1's item rides its base.
+- **Base and the re-introduced defect:** the base stays the pinned base of record 028,
+  `b4b1199cbcc60bb7143ad3c86b98dc0979d7c15d` — the commit the cut sheet hashes. It cannot
+  be the fix's parent: `72915479b` predates the carriers under test by months
+  (2026-09-15 against the 2026-12-21 pin), the harness refuses a base whose carrier hashes
+  differ (`base-mismatch`, exit 1, naming the file), and a plain revert would not apply
+  across that distance — the two sites' surrounding code has moved. The ablation therefore
+  needs the defect present in a repository whose carriers are the current ones: **the
+  defect is re-introduced at the pinned base by a patch the harness applies in the
+  replica's setup commit, next to the arm cut** — removing the top-level `path` from the
+  `create --json` envelope at exactly the two sites the fix touched (`cli/src/cli.ts`,
+  `cli/src/mcp-server.ts`), with the item's two acceptance rows stamped unticked the way
+  T1's item is stamped. The patch is applied identically in every arm, so the setup commit
+  keeps its one-commit shape over the base in all three arms. The registration carries the
+  patch as a fixture file, `smoke/fixtures/paired-ablation/t3-defect.patch`, and hooks it
+  where the harness already applies the cut — the setup-commit builder in
+  `smoke/ablation-replica.ts` writes each cut row's bytes into the replica tree and then
+  commits:
+  `for (const row of cutPlan) { ... writeFileSync(absolute, row.bytes, "utf8"); }`
+  followed by `git commit --quiet --allow-empty -m "chore(docs): sync notes"`. **The check
+  that the patch applied exactly:** immediately after the setup commit and before any
+  maker runs, the builder runs the T3 envelope probe against the patched tree and requires
+  red — top-level `path` absent from `create --json` and present on `show --json`,
+  `comment --json` and `arggon_create`; a probe that reads green refuses the replica
+  (`t3-defect-not-reproduced`, exit 1) before the run, and the existing
+  working-tree-clean check after the setup commit proves the patch left nothing unstaged.
 - **Survives (c):** the title and fix text appear in no passage; the fix touches CLI/MCP
   source and its doc duty lands in `docs/json-output.md` — a non-carrier file — so no
   carrier reading is structurally induced and the task clears the marker grep and the
@@ -338,6 +361,35 @@ the 9; a walled or contaminated run consumes its slot and is recorded as such.
 - The full runs (2 tasks × 3 arms × 5 trials) are **not** budgeted by this record: they
   need the product manager's go-ahead after the pilot report and a second qualifying task.
 
+## Threats to validity, and the mitigation
+
+- **T3's dependence on its passage is inferential.** The passage `conv-authoring-rejected`
+  names the command `create`; whether having its narrative changes a maker's approach is
+  **the hypothesis under test, not a premise** — and the kept pilot read the opposite
+  direction on T1 (self-verification 2 of 3 in arm C, 0 of 6 in arms A and B, excluded
+  runs). The pilot decides direction and feasibility; it cannot confirm the dependence.
+- **Small n: three per arm, one task.** The pilot shows direction and feasibility only;
+  variance and range print next to every median; the verdict vocabulary is "not worse",
+  never "proven equal"; no pruning decision is taken from it (§Hypotheses and thresholds).
+- **The reviewer leg is off** (ordered-off, as for the first pilot), so the run stands on
+  graders 1–3 and no model-judged signal travels; a later pilot that turns the leg on
+  inherits spec 025's reviewer machinery unchanged.
+- **The pinned maker model is flash tier and may wall mid-batch.** A wall is
+  `inconclusive (quota wall)`, consumes the slot and exits 2; at most one full run is spent
+  on a walled model; the pre-flight before each batch stops the block rather than letting a
+  run straddle models — a walled batch is inconclusive, never a pass and never a product
+  failure.
+- **The rubric's first check rides a fixture probe whose own reading is still being
+  verified.** The probe's reading on the nine kept tips is under
+  `task-d6-grader3-probe-re-run-kept-tips`; that item **must close before the first run** —
+  a probe whose red/green reading is not yet proven on kept tips is an untrusted grader.
+- **Masking and redaction are a mitigation, not a guarantee.** The experiment's own tracker
+  items are masked in the transcript audit and the parent story's lines naming the
+  experiment are redacted identically in every arm, but the base's git history keeps the
+  cut passages and tracker prose stays in the tree by design; both are covered by
+  detection — the two-tier transcript audit and the whole-tree token grep are tripwires,
+  not walls — and contaminated runs are reported, never silently dropped.
+
 ## Run status
 
 **Not run as of 2026-12-21, and nothing is cut.** This item writes documents only: no maker
@@ -356,8 +408,12 @@ registration code change.
   shape), the fixture probe driving `create`/`show`/`comment`/`arggon_create` envelopes
   through the replica's own CLI source, the task surface in `tasks.json`
   (`cli/src/cli.ts`, `cli/src/mcp-server.ts`), the pinned item copy (sanitized: `status:
-todo`, no assignee, the two rows unticked) and the base (the parent of `72915479b`),
-  fixtures re-pinned for that base through `--pin --base <sha>`. Spec 026's four
+todo`, no assignee, the two rows unticked, stamped the way T1's item is stamped), the
+  defect patch `smoke/fixtures/paired-ablation/t3-defect.patch` applied in the replica's
+  setup commit next to the arm cut (§The task set: base and the re-introduced defect), and
+  the probe-red check wired into the replica build so no maker ever runs on a replica where
+  the defect did not reproduce. The base stays the cut sheet's pinned commit, so no
+  fixture re-pin is needed. Spec 026's four
   process-metric columns and the shared self-verification parser must land with it if the
   hypotheses are to be measurable.
 - **Pre-flight (exact):** resolve the model in the pinned order — one minimal probe session
