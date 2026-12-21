@@ -178,6 +178,15 @@ candidates and their failing rules are listed below.
   `comment --json` and `arggon_create`; a probe that reads green refuses the replica
   (`t3-defect-not-reproduced`, exit 1) before the run, and the existing
   working-tree-clean check after the setup commit proves the patch left nothing unstaged.
+- **Note (2026-12-21, before the first run):** at the pinned base the patch's actual
+  site is the CLI's `create --json` envelope emission in `cli/src/cli.ts` alone — since
+  the fix landed, both entry points assemble the shared envelope in the lib's
+  `createOperation`, so removing the field there would also drop `arggon_create`'s
+  top-level `path` and break the red state this rubric requires; the patch therefore
+  removes the top-level `path` at that one CLI site (3 added / 1 deleted lines). The
+  rubric's red state and its three checks are unchanged, the task's stated surface in
+  the harness's task definition remains `cli/src/cli.ts`, `cli/src/mcp-server.ts`, and
+  no hypothesis, threshold or budget changed.
 - **Survives (c):** the title and fix text appear in no passage; the fix touches CLI/MCP
   source and its doc duty lands in `docs/json-output.md` — a non-carrier file — so no
   carrier reading is structurally induced and the task clears the marker grep and the
