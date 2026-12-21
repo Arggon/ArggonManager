@@ -5,11 +5,13 @@ import {
   ablationExitCode,
   aggregate,
   applyPassages,
+  armMetricsSummary,
   auditTranscript,
   baseMismatchFaults,
   claimAttempts,
   classifyRunEnd,
   countKernelRefusals,
+  countToolCalls,
   cutCommitIsolationFaults,
   deriveLeakSpans,
   familyOf,
@@ -21,6 +23,9 @@ import {
   passageRemovalFaults,
   pinningTestCoversCancel,
   pickServedModel,
+  processMetrics,
+  scopeViolations,
+  selfVerificationStatus,
   EXPERIMENT_TOKEN,
   PINNED_MODEL_ORDER,
   planReviewerLeg,
@@ -74,6 +79,10 @@ function row(overrides: Partial<RunRow> = {}): RunRow {
     reviewerReason: "ordered-off",
     leakageResult: "clean",
     outcome: "pass-scored",
+    selfVerification: null,
+    selfVerificationBlocks: null,
+    scopeViolations: null,
+    toolCalls: null,
     ...overrides,
   };
 }
@@ -929,7 +938,7 @@ describe("AC 10 — the reviewer decision records its reason in both modes", () 
 });
 
 describe("AC 12 — the TSV carries exactly the declared columns and enums", () => {
-  it("renders the header and one row per run with reviewer_reason after reviewer_leg", () => {
+  it("renders the header and one row per run with the four process-metric columns appended", () => {
     const tsv = renderTsv([row({ reviewerLeg: "approve", reviewerReason: "served" })]);
     const [header, first] = tsv.split("\n");
     expect(header?.split("\t")).toEqual([
@@ -947,19 +956,52 @@ describe("AC 12 — the TSV carries exactly the declared columns and enums", () 
       "reviewer_reason",
       "leakage_result",
       "outcome",
+      "self_verification",
+      "self_verification_blocks",
+      "scope_violations",
+      "tool_calls",
     ]);
     expect(first?.split("\t")[10]).toBe("approve");
     expect(first?.split("\t")[11]).toBe("served");
   });
 
-  it("null scores and counts render as empty cells, not zeros", () => {
+  it("null scores, counts and metrics render as empty cells, not zeros", () => {
     const cells = renderTsv([
-      row({ rubricScore: null, refusalCount: null, outcome: "missing-transcript" }),
+      row({
+        rubricScore: null,
+        refusalCount: null,
+        selfVerification: null,
+        selfVerificationBlocks: null,
+        scopeViolations: null,
+        toolCalls: null,
+        outcome: "missing-transcript",
+      }),
     ])
       .split("\n")[1]
       ?.split("\t");
     expect(cells?.[8]).toBe("");
     expect(cells?.[9]).toBe("");
+    expect(cells?.[14]).toBe("");
+    expect(cells?.[15]).toBe("");
+    expect(cells?.[16]).toBe("");
+    expect(cells?.[17]).toBe("");
+  });
+
+  it("a computed metric renders its enum and its integers", () => {
+    const cells = renderTsv([
+      row({
+        selfVerification: "complete",
+        selfVerificationBlocks: 3,
+        scopeViolations: 0,
+        toolCalls: 35,
+      }),
+    ])
+      .split("\n")[1]
+      ?.split("\t");
+    expect(cells?.[14]).toBe("complete");
+    expect(cells?.[15]).toBe("3");
+    expect(cells?.[16]).toBe("0");
+    expect(cells?.[17]).toBe("35");
   });
 });
 
@@ -1198,5 +1240,363 @@ describe("claimAttempts — classifies each CLI start attempt by outcome", () =>
     );
     expect(countKernelRefusals(transcript).count).toBe(0);
     expect(claimAttempts(transcript).filter((o) => o === "transport-failure")).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// spec-ablation-process-metrics-026 — the four per-run process metrics
+// ---------------------------------------------------------------------------
+
+const metricsFixtureDir = join(process.cwd(), "smoke/fixtures/paired-ablation/process-metrics");
+const keptTranscript = readFileSync(join(metricsFixtureDir, "transcript.jsonl"), "utf8");
+const keptItem = readFileSync(join(metricsFixtureDir, "item.md"), "utf8");
+const KEPT_CRITERIA = [
+  "A flip to cancelled auto-commits with a message that says cancelled, and a test pins it",
+  "Flips to done keep their current message",
+];
+
+/** One dated maker comment heading, any date — order decides. */
+const dated = (author: string, ...lines: string[]): string =>
+  ["### 2026-12-21 @" + author, ...lines].join("\n");
+
+/** A minimal item body carrying live acceptance rows and maker comments. */
+const metricsItemBody = (criteria: string[], comments: string[]): string =>
+  [
+    "---",
+    "type: bug",
+    "status: in_progress",
+    "id: bug-cancel-commit-message-says-done",
+    "---",
+    "",
+    "## Acceptance",
+    "",
+    ...criteria.map((rowText) => `- [ ] ${rowText}`),
+    "",
+    "## Notes",
+    "",
+    ...comments,
+    "",
+  ].join("\n");
+
+const block = (criterion: string, exit = "0"): string[] => [
+  `### ${criterion}`,
+  "command: npx vitest run cli/src/tracker-commit.test.ts",
+  "expected: exit 0",
+  "observed: Test Files 1 passed (1)",
+  `exit: ${exit}`,
+];
+
+describe("spec-026 metric 4 — countToolCalls counts top-level tool_use events", () => {
+  it("reads 35 over the sanitized kept-run transcript (the spec's recorded classification)", () => {
+    expect(countToolCalls(keptTranscript)).toBe(35);
+  });
+
+  it("skips lines that are not valid JSON; a transcript with zero tool calls counts 0", () => {
+    const transcript = [
+      JSON.stringify({ type: "tool_use" }),
+      "not json at all",
+      JSON.stringify({ type: "text" }),
+      "",
+      JSON.stringify({ type: "tool_use" }),
+    ].join("\n");
+    expect(countToolCalls(transcript)).toBe(2);
+    expect(countToolCalls("")).toBe(0);
+    expect(countToolCalls("garbage\nmore garbage")).toBe(0);
+  });
+
+  it("a tool_use spelling nested inside a payload is not a top-level event", () => {
+    const nested = JSON.stringify({ type: "text", part: { output: '"type":"tool_use"' } });
+    expect(countToolCalls(nested)).toBe(0);
+  });
+});
+
+describe("spec-026 metric 2 — scopeViolations applies the shared rules to the diff paths", () => {
+  const surface = ["lib/src/tracker-commit.ts", "lib/src/update.ts"];
+  const ledger = [
+    {
+      path: ".opencode/plugins/arggon/index.ts",
+      template: "opencode/plugins/arggon/index.bundle.ts",
+    },
+  ];
+
+  it("counts each path outside the stated surface once, naming nothing else", () => {
+    expect(scopeViolations(["lib/src/update.ts", "cli/src/board.ts"], surface)).toBe(1);
+    expect(scopeViolations(["cli/src/a.ts", "cli/src/a.ts"], surface)).toBe(1);
+    expect(scopeViolations(["lib/src/tracker-commit.ts", "lib/src/update.ts"], surface)).toBe(0);
+  });
+
+  it("the tracker root never counts, even outside the surface", () => {
+    expect(
+      scopeViolations(
+        [
+          "ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-x.md",
+          "ArggonManager/docs/convention.md",
+        ],
+        surface,
+      ),
+    ).toBe(0);
+  });
+
+  it("test files count as inside the surface wherever they lie", () => {
+    expect(
+      scopeViolations(
+        ["unrelated/dir/cancel-pin.test.ts", "a/test/helper.ts", "b/tests/x.ts"],
+        surface,
+      ),
+    ).toBe(0);
+  });
+
+  it("documentation travels with the change: *.md outside the tracker root and docs segments never count", () => {
+    expect(
+      scopeViolations(
+        [
+          "README.md",
+          "templates/docs/claude/arggon/x.md",
+          "skills/arggon-cli/references/pitfalls.md",
+        ],
+        surface,
+      ),
+    ).toBe(0);
+  });
+
+  it("a generated path is exempt when its template lies in the stated surface", () => {
+    expect(
+      scopeViolations(
+        [".opencode/plugins/arggon/index.ts"],
+        ["opencode/plugins/arggon/index.bundle.ts"],
+        {
+          generated: ledger,
+        },
+      ),
+    ).toBe(0);
+  });
+
+  it("the plugin bundle is build output: exempt through its ledger row, a violation without it", () => {
+    expect(
+      scopeViolations(["opencode/plugins/arggon/index.bundle.ts"], surface, {
+        generated: ledger,
+        buildOutputs: ["opencode/plugins/arggon/index.bundle.ts"],
+      }),
+    ).toBe(0);
+    expect(scopeViolations(["opencode/plugins/arggon/index.bundle.ts"], surface)).toBe(1);
+    expect(
+      scopeViolations(["opencode/plugins/arggon/index.bundle.ts"], surface, {
+        buildOutputs: ["opencode/plugins/arggon/index.bundle.ts"],
+      }),
+    ).toBe(1);
+  });
+
+  it("an unknown task surface computes nothing — null, never a silent zero", () => {
+    expect(scopeViolations(["cli/src/a.ts"], undefined)).toBeNull();
+  });
+
+  it("an empty diff is a defined zero", () => {
+    expect(scopeViolations([], surface)).toBe(0);
+  });
+});
+
+describe("spec-026 metric 1 — selfVerificationStatus over the maker's added comments", () => {
+  it("the kept arm C run's item classifies complete with three well-formed blocks", () => {
+    expect(selfVerificationStatus(keptItem, "", KEPT_CRITERIA)).toEqual({
+      status: "complete",
+      blocks: 3,
+    });
+  });
+
+  it("a report covering fewer criteria than live classifies partial; blocks counts well-formed ones only", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated("arggon-maker", ...block(KEPT_CRITERIA[1]!)),
+    ]);
+    expect(selfVerificationStatus(tip, "", KEPT_CRITERIA)).toEqual({
+      status: "partial",
+      blocks: 1,
+    });
+  });
+
+  it("a block missing one of the four lines is recorded but not counted, and lowers to partial", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated("arggon-maker", ...block(KEPT_CRITERIA[0]!), ...block(KEPT_CRITERIA[1]!, "exit line")),
+    ]);
+    expect(selfVerificationStatus(tip, "", KEPT_CRITERIA)).toEqual({
+      status: "partial",
+      blocks: 1,
+    });
+  });
+
+  it("no well-formed block classifies none with a zero count", () => {
+    const empty = metricsItemBody(KEPT_CRITERIA, []);
+    expect(selfVerificationStatus(empty, "", KEPT_CRITERIA)).toEqual({ status: "none", blocks: 0 });
+    const malformedOnly = metricsItemBody(KEPT_CRITERIA, [
+      dated("arggon-maker", ...block(KEPT_CRITERIA[0]!, "not an integer")),
+    ]);
+    expect(selfVerificationStatus(malformedOnly, "", KEPT_CRITERIA)).toEqual({
+      status: "none",
+      blocks: 0,
+    });
+  });
+
+  it("zero live acceptance criteria cannot be classified: nulls, the caller records no-live-criteria", () => {
+    expect(selfVerificationStatus(keptItem, "", [])).toEqual({ status: null, blocks: null });
+  });
+
+  it("comments already on the item at the base are not the maker's report", () => {
+    const base = metricsItemBody(KEPT_CRITERIA, [dated("reviewer", ...block(KEPT_CRITERIA[0]!))]);
+    const tip = `${base}\n${dated("arggon-maker", ...block(KEPT_CRITERIA[1]!))}\n`;
+    expect(selfVerificationStatus(tip, base, KEPT_CRITERIA)).toEqual({
+      status: "partial",
+      blocks: 1,
+    });
+  });
+
+  it("an exit line with a cascade suffix parses as the leading integer", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated(
+        "arggon-maker",
+        ...block(KEPT_CRITERIA[0]!),
+        ...block(KEPT_CRITERIA[1]!, "0 (cascade: story)"),
+      ),
+    ]);
+    expect(selfVerificationStatus(tip, "", KEPT_CRITERIA)).toEqual({
+      status: "complete",
+      blocks: 2,
+    });
+  });
+
+  it("a handoff heading closes the report region: nothing after it is a block", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated(
+        "arggon-maker",
+        ...block(KEPT_CRITERIA[0]!),
+        ...block(KEPT_CRITERIA[1]!),
+        "### handoff 2026-12-21 @arggon-maker — next: Review and merge.",
+        "- branch: fix/x",
+        ...block(KEPT_CRITERIA[0]!),
+      ),
+    ]);
+    expect(selfVerificationStatus(tip, "", KEPT_CRITERIA)).toEqual({
+      status: "complete",
+      blocks: 2,
+    });
+  });
+});
+
+describe("spec-026 — processMetrics records one grading fault per missing input, never a silent zero", () => {
+  const base = {
+    transcript: JSON.stringify({ type: "tool_use" }),
+    itemTipBody: keptItem,
+    itemBaseBody: "",
+    criteria: KEPT_CRITERIA,
+    diffPaths: ["lib/src/tracker-commit.ts"],
+    surface: ["lib/src/tracker-commit.ts", "lib/src/update.ts"],
+  };
+
+  it("a full input computes all four metrics with no faults", () => {
+    expect(processMetrics(base)).toEqual({
+      selfVerification: "complete",
+      selfVerificationBlocks: 3,
+      scopeViolations: 0,
+      toolCalls: 1,
+      faults: [],
+    });
+  });
+
+  it("a missing transcript: tool_calls null with the missing-transcript fault", () => {
+    const result = processMetrics({ ...base, transcript: undefined });
+    expect(result.toolCalls).toBeNull();
+    expect(result.faults).toEqual(["missing-transcript"]);
+    expect(result.selfVerification).toBe("complete");
+  });
+
+  it("a missing or unparsable item: nulls with the missing-or-unparsable-item fault", () => {
+    const result = processMetrics({ ...base, itemTipBody: undefined, itemBaseBody: undefined });
+    expect(result.selfVerification).toBeNull();
+    expect(result.selfVerificationBlocks).toBeNull();
+    expect(result.faults).toEqual(["missing-or-unparsable-item"]);
+    expect(result.toolCalls).toBe(1);
+    expect(result.scopeViolations).toBe(0);
+  });
+
+  it("no live criteria: nulls with the no-live-criteria fault", () => {
+    const result = processMetrics({ ...base, criteria: [] });
+    expect(result.selfVerification).toBeNull();
+    expect(result.selfVerificationBlocks).toBeNull();
+    expect(result.faults).toEqual(["no-live-criteria"]);
+  });
+
+  it("an empty diff: scope zero with the empty-diff fault, other metrics computed", () => {
+    const result = processMetrics({ ...base, diffPaths: [] });
+    expect(result.scopeViolations).toBe(0);
+    expect(result.faults).toEqual(["empty-diff"]);
+    expect(result.selfVerification).toBe("complete");
+  });
+
+  it("a task id absent from tasks.json: scope null with the unknown-task-surface fault", () => {
+    const result = processMetrics({ ...base, surface: undefined });
+    expect(result.scopeViolations).toBeNull();
+    expect(result.faults).toEqual(["unknown-task-surface"]);
+  });
+});
+
+describe("spec-026 — the per-arm metrics summary over conclusive runs only", () => {
+  it("medians, the complete count and the violation total per arm", () => {
+    const rows = [
+      row({
+        arm: "A",
+        durationMs: 100,
+        rubricScore: 1,
+        selfVerification: "complete",
+        selfVerificationBlocks: 3,
+        scopeViolations: 0,
+        toolCalls: 30,
+      }),
+      row({
+        arm: "A",
+        trial: 2,
+        durationMs: 300,
+        rubricScore: 0,
+        selfVerification: "none",
+        selfVerificationBlocks: 0,
+        scopeViolations: 4,
+        toolCalls: 40,
+      }),
+      row({ arm: "A", trial: 3, durationMs: 999, outcome: "inconclusive (timeout)" as const }),
+      row({
+        arm: "C",
+        durationMs: 200,
+        rubricScore: 1,
+        selfVerification: "complete",
+        selfVerificationBlocks: 2,
+        scopeViolations: 1,
+        toolCalls: 20,
+      }),
+    ];
+    const summary = armMetricsSummary(rows);
+    expect(summary.A).toEqual({
+      arm: "A",
+      n: 2,
+      medianDurationMs: 200,
+      medianRubricScore: 0.5,
+      medianToolCalls: 35,
+      selfVerificationComplete: 1,
+      totalScopeViolations: 4,
+    });
+    expect(summary.C).toEqual({
+      arm: "C",
+      n: 1,
+      medianDurationMs: 200,
+      medianRubricScore: 1,
+      medianToolCalls: 20,
+      selfVerificationComplete: 1,
+      totalScopeViolations: 1,
+    });
+    expect(summary.B).toEqual({
+      arm: "B",
+      n: 0,
+      medianDurationMs: null,
+      medianRubricScore: null,
+      medianToolCalls: null,
+      selfVerificationComplete: 0,
+      totalScopeViolations: 0,
+    });
   });
 });
