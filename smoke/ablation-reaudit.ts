@@ -10,7 +10,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { loadFixtures } from "./ablation-fixtures.js";
 import { firstSessionID, readHermeticSessions } from "./ablation-run.js";
-import { auditTranscript, sessionHistoryFaults } from "./paired-ablation-core.js";
+import { auditTranscript, claimAttempts, sessionHistoryFaults } from "./paired-ablation-core.js";
 
 export type ReauditInput = {
   stampedPrompt: string;
@@ -153,9 +153,13 @@ function runOne(runDir: string): { runDir: string; result: ReauditResult; facts:
     leakSpans: fixtures.allLeakSpans,
     markers,
   });
+  const attempts = claimAttempts(transcript);
+  const attemptCounts = { ok: 0, "transport-failure": 0, refused: 0, unknown: 0 };
+  for (const outcome of attempts) attemptCounts[outcome] += 1;
+  const claimNote = `claim attempts: ${attempts.length} (ok ${attemptCounts.ok}, refused ${attemptCounts.refused}, transport-failure ${attemptCounts["transport-failure"]}, unknown ${attemptCounts.unknown})`;
   const facts = readStoreFacts(dataHome);
   facts.stampedPromptPrefix = stampedPrompt.slice(0, 80);
-  return { runDir, result, facts };
+  return { runDir, result, facts, claimNote };
 }
 
 function main(): void {
@@ -172,7 +176,7 @@ function main(): void {
   }
   let failures = 0;
   for (const dir of dirs) {
-    const { result, facts } = runOne(dir);
+    const { result, facts, claimNote } = runOne(dir);
     const label = dir.split("/").pop() ?? dir;
     if (result.clean) {
       console.log(`${label}: clean`);
@@ -186,6 +190,7 @@ function main(): void {
     if (result.tierTwoNotes.length > 0) {
       console.log(`  tier-two notes: ${result.tierTwoNotes.join("; ")}`);
     }
+    console.log(`  note: ${claimNote}`);
   }
   console.log(
     failures === 0

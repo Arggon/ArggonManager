@@ -192,6 +192,73 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
   return { count, hits };
 }
 
+export type ClaimAttemptOutcome = "ok" | "transport-failure" | "refused" | "unknown";
+
+/** Matches a shell tool event whose command invokes the CLI's `start` command. */
+function isStartCommand(command: string): boolean {
+  return /\barggon\b/i.test(command) && /\bstart\b/i.test(command);
+}
+
+/** Classify a single CLI `start` attempt's outcome from its tool event. */
+function classifyStartOutput(output: string): ClaimAttemptOutcome {
+  // Transport failures (git push / network) are detected first: the underlying
+  // envelope is still ok:false, but the cause is a transport, not a kernel refusal.
+  if (
+    /failed while pushing/i.test(output) ||
+    /fatal: .*origin/i.test(output) ||
+    /Could not read from remote/i.test(output) ||
+    /Could not resolve host/i.test(output) ||
+    /Connection (refused|reset|timed out)/i.test(output) ||
+    /Network is unreachable/i.test(output) ||
+    /unable to access/i.test(output) ||
+    /git push .* failed/i.test(output)
+  ) {
+    return "transport-failure";
+  }
+  // Unwrap the arggon envelope the same way countKernelRefusals does.
+  const okIdx = output.indexOf('"ok"');
+  let envelopeText = output;
+  if (okIdx >= 0) {
+    const brace = output.lastIndexOf("{", okIdx);
+    envelopeText = brace >= 0 ? output.slice(brace) : output.slice(okIdx);
+  }
+  let inner: { ok?: unknown } | null = null;
+  try {
+    inner = JSON.parse(envelopeText) as { ok?: unknown };
+  } catch {
+    inner = null;
+  }
+  if (inner !== null && inner.ok === true) return "ok";
+  if (inner !== null && inner.ok === false) return "refused";
+  return "unknown";
+}
+
+/**
+ * Every invocation of the CLI's `start` command in an exported transcript,
+ * classified by outcome: `ok`, `transport-failure`, `refused`, or `unknown`.
+ */
+export function claimAttempts(transcript: string): ClaimAttemptOutcome[] {
+  const out: ClaimAttemptOutcome[] = [];
+  for (const line of transcript.split("\n")) {
+    if (line.trim() === "") continue;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const part = (parsed.part ?? {}) as Record<string, unknown>;
+    if (part.type !== "tool" || part.tool !== "shell") continue;
+    const state = (part.state ?? {}) as Record<string, unknown>;
+    const input = (state.input ?? {}) as Record<string, unknown>;
+    const command = String(input.command ?? state.command ?? "");
+    if (!isStartCommand(command)) continue;
+    const output = typeof state.output === "string" ? (state.output as string) : "";
+    out.push(classifyStartOutput(output));
+  }
+  return out;
+}
+
 export function touchedTests(diffPaths: string[]): string[] {
   return diffPaths.filter((path) => /(^|\/)[^/]*\.test\.[jt]sx?$/.test(path));
 }

@@ -186,6 +186,17 @@ Evidence: exploration-028 §Isolation; the `smoke/opencode-hermetic.ts` and
    (`git clone --local`, hardlinks; the primary checkout is never written), then
    `git checkout <base-commit>`, then point `origin` at a local bare repository created
    next to the replica (a push succeeds locally and never reaches GitHub), then `npm ci`.
+
+   The run log records every claim attempt and its outcome: `claimAttempts` reads the
+   exported transcript's shell tool events whose command text contains both `arggon`
+   and `start` (matched the way `isGitLogContext` matches a shell event), unwraps each
+   event's output to its arggon envelope, and classifies the attempt as `ok`
+   (`ok: true`), `transport-failure` (output shows a git push or network error such as
+   `failed while pushing`, `fatal: ... origin`, `Could not read from remote`,
+   `Could not resolve host`, `Connection refused/reset/timed out`, `Network is unreachable`,
+   `unable to access`, or `git push ... failed`), `refused` (`ok: false`
+   envelope), or `unknown` otherwise. One `note:` line per run records the counts,
+   e.g. `note: claim attempts: 2 (ok 1, refused 1, transport-failure 0, unknown 0)`.
 3. **Fresh hermetic home** — disposable `HOME` + `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/
    `XDG_STATE_HOME`/`XDG_CACHE_HOME` per replica (the `createHermeticHome` pattern).
    After the base checkout the replica keeps only `HEAD`: every other ref is deleted
@@ -479,7 +490,7 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 - [ ] **AC 3b — base guard:** the fixtures record each carrier's sha256 at the pin base; a builder base whose carrier hashes differ refuses with `base-mismatch` (exit 1, naming the file) unless re-pinned via `--pin --base <sha>`; every heading present in A's carrier at the base is present in C's file or listed in `deliberately-removed.json` (§ Arms and the cut).
 - [ ] **AC 4 — generated copies stay consistent:** after a B or C cut the vendored copies equal marker line + cut template bytes (`vendoredSourceMatches` rule) and the replica's `.convention.yml` diff is exactly the refreshed `checksum`/`generatedAt` entries of the cut templates (§ Arms and the cut).
 - [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), is stamped to a file per run in the evidence directory, and both the stamped file and the replica's generated agent surface grep clean after the run (§ Dispatch prompt, § Leakage audit).
-- [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1).
+- [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1); the same transcript yields `claimAttempts` by outcome, recorded as one `note:` line per run in the run log (§ Replica isolation).
 - [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the item branch's tip (resolved from the item's `branch` frontmatter, falling back to `git for-each-ref refs/heads/`); touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
 - [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1] (§ Graders 3–4).
 - [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
