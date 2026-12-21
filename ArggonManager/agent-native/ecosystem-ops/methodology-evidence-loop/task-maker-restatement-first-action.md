@@ -1,6 +1,6 @@
 ---
 type: task
-status: todo
+status: cancelled
 id: task-maker-restatement-first-action
 title: "First-action restatement for dispatched makers: decision d5 on a duty measured at 1 in 8 sessions"
 parent: methodology-evidence-loop
