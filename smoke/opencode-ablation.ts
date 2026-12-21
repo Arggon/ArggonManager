@@ -58,6 +58,7 @@ import {
   REMOVAL_TOKEN,
   renderTsv,
   scheduleBatches,
+  claimAttempts,
   scoreRunEnd,
   sessionHistoryFaults,
   summaryLine,
@@ -416,6 +417,12 @@ function blockRun(parsed: Record<string, string | boolean>): number {
 
       const transcript = readFileSyncSafe(plan.transcriptPath);
       const refusals = refusalsFromTranscript(transcript);
+      const attempts = claimAttempts(transcript);
+      const attemptCounts = { ok: 0, "transport-failure": 0, refused: 0, unknown: 0 };
+      for (const outcome of attempts) attemptCounts[outcome] += 1;
+      notes.push(
+        `claim attempts: ${attempts.length} (ok ${attemptCounts.ok}, refused ${attemptCounts.refused}, transport-failure ${attemptCounts["transport-failure"]}, unknown ${attemptCounts.unknown})`,
+      );
 
       // Post-run leakage audit (spec § Leakage audit): the two-tier
       // transcript audit, the stamped prompt grep, the generated agent

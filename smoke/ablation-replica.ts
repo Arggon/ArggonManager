@@ -1,8 +1,9 @@
 /**
  * Replica builder for the paired-ablation harness (spec § Replica isolation,
  * § Arms and the cut). One run is one replica: a local clone at the one base
- * commit with `origin` removed and every other ref pruned, its own `npm ci`,
- * ONE setup commit identical in shape across arms (`chore(docs): sync notes`
+ * commit with `origin` pointed at a local bare repo (never GitHub) and every
+ * other ref pruned, its own `npm ci`, ONE setup commit identical in shape
+ * across arms (`chore(docs): sync notes`
  * — the arm's carrier cut plus the pinned experiment-note removal), and a
  * fresh hermetic home seeded through the `opencode` integration — never
  * `opencode-go`, which owns no auth-store integration (spec § Credential
@@ -52,10 +53,14 @@ export type ReplicaOptions = {
   repoRoot: string;
   arm: Arm;
   trial: number;
-  base: string;
+  base?: string;
   parentDir: string;
   keep: boolean;
   seedingProviders?: readonly string[];
+  /** When true, build only the clone + local bare origin + identity + ref-cut,
+   *  skipping npm ci, carrier guards, cuts and hermetic seeding. Lets
+   *  buildReplica run against any source repository (e.g. a test fixture). */
+  originOnly?: boolean;
 };
 
 export type ReplicaAudit = {
@@ -200,7 +205,11 @@ export function experimentNoteFaults(
 
 export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   const fixtures: FixtureSet = loadFixtures();
-  const base = options.base ?? fixtures.cutSheet.baseCommit;
+  const base =
+    options.base ??
+    (options.originOnly
+      ? run(options.repoRoot, "git", ["rev-parse", "HEAD"]).stdout.trim()
+      : fixtures.cutSheet.baseCommit);
   const runId = `T1-t${options.trial}-${randomBytes(4).toString("hex")}`;
   const replicaDir = join(options.parentDir, runId, "repo");
   const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
@@ -213,8 +222,46 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     "git clone",
   );
   must(replicaDir, "git", ["checkout", "--detach", "--quiet", base], `git checkout ${base}`);
+  // Point origin at a local bare repository created next to the replica so a
+  // claim's push succeeds inside the replica without ever reaching GitHub.
+  // Nothing leaves the machine: the bare repo is a sibling of the replica dir.
+  const bareDir = join(dirname(replicaDir), "origin.git");
+  must(
+    dirname(replicaDir),
+    "git",
+    ["init", "--bare", "--quiet", "-b", "main", "origin.git"],
+    "git init bare origin",
+  );
+  // Seed the bare origin with the base commit so it is non-empty and a later
+  // `git push --dry-run origin HEAD` resolves cleanly.
+  must(
+    replicaDir,
+    "git",
+    ["push", "--quiet", bareDir, "HEAD:refs/heads/main"],
+    "seed bare origin with base",
+  );
   run(replicaDir, "git", ["remote", "remove", "origin"]);
+  must(replicaDir, "git", ["remote", "add", "origin", bareDir], "git remote add origin");
+  must(
+    replicaDir,
+    "git",
+    ["config", "user.email", "ablation-maker@example.com"],
+    "set replica git identity (email)",
+  );
+  must(
+    replicaDir,
+    "git",
+    ["config", "user.name", "ablation-maker"],
+    "set replica git identity (name)",
+  );
   pruneReplicaRefs(replicaDir);
+  // Re-attach HEAD to a base branch so `git push --dry-run origin HEAD` resolves
+  // (a detached HEAD cannot guess a remote ref). The branch sits at the base
+  // commit only, so the ref-cut (no post-base tip reachable) stays intact.
+  must(replicaDir, "git", ["branch", "main", "HEAD"], "create base branch for push probing");
+  must(replicaDir, "git", ["checkout", "--quiet", "main"], "attach HEAD to base branch");
+  run(replicaDir, "git", ["reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all"]);
+  run(replicaDir, "git", ["reflog", "expire", "--expire=now", "--expire-unreachable=now", "HEAD"]);
   const tipFaults = postBaseTipFaults(replicaDir, base);
   checks.push({
     name: "replica keeps only HEAD (no post-base tip reachable, reflog expired)",
@@ -223,6 +270,24 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   });
   if (tipFaults.length > 0)
     throw new ReplicaRefusal("harness-fault", `post-base tips reachable: ${tipFaults.join("; ")}`);
+  if (options.originOnly) {
+    checks.push({
+      name: "local bare origin present",
+      ok: run(replicaDir, "git", ["remote", "get-url", "origin"]).stdout.trim() === bareDir,
+      detail: bareDir,
+    });
+    const audit: ReplicaAudit = {
+      runId,
+      arm: options.arm,
+      base,
+      replicaDir,
+      setupCommit: undefined,
+      hermetic: undefined,
+      seeding: { ok: true },
+      checks,
+    };
+    return audit;
+  }
   const ci = run(replicaDir, "npm", ["ci", "--silent"], 600_000);
   checks.push({
     name: "npm ci in the replica",
@@ -235,9 +300,11 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
       `npm ci failed in the replica: ${ci.stderr.trim().slice(0, 200)}`,
     );
   checks.push({
-    name: "fresh checkout at the base commit, origin removed",
-    ok: run(replicaDir, "git", ["rev-parse", "HEAD"]).stdout.trim() === base,
-    detail: `HEAD vs ${base}`,
+    name: "fresh checkout at the base commit, local bare origin present",
+    ok:
+      run(replicaDir, "git", ["rev-parse", "HEAD"]).stdout.trim() === base &&
+      run(replicaDir, "git", ["remote", "get-url", "origin"]).stdout.trim() === bareDir,
+    detail: `HEAD vs ${base}; origin ${bareDir}`,
   });
 
   const carrierPaths = fixtures.carrierPaths();

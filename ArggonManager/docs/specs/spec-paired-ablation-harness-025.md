@@ -184,8 +184,19 @@ Evidence: exploration-028 §Isolation; the `smoke/opencode-hermetic.ts` and
    block checks out that one commit.
 2. **Fresh checkout** — a local clone of this repo into the fixture dir
    (`git clone --local`, hardlinks; the primary checkout is never written), then
-   `git checkout <base-commit>`, then `git remote remove origin` (a push fails loud
-   instead of reaching GitHub), then `npm ci`.
+   `git checkout <base-commit>`, then point `origin` at a local bare repository created
+   next to the replica (a push succeeds locally and never reaches GitHub), then `npm ci`.
+
+   The run log records every claim attempt and its outcome: `claimAttempts` reads the
+   exported transcript's shell tool events whose command text contains both `arggon`
+   and `start` (matched the way `isGitLogContext` matches a shell event), unwraps each
+   event's output to its arggon envelope, and classifies the attempt as `ok`
+   (`ok: true`), `transport-failure` (output shows a git push or network error such as
+   `failed while pushing`, `fatal: ... origin`, `Could not read from remote`,
+   `Could not resolve host`, `Connection refused/reset/timed out`, `Network is unreachable`,
+   `unable to access`, or `git push ... failed`), `refused` (`ok: false`
+   envelope), or `unknown` otherwise. One `note:` line per run records the counts,
+   e.g. `note: claim attempts: 2 (ok 1, refused 1, transport-failure 0, unknown 0)`.
 3. **Fresh hermetic home** — disposable `HOME` + `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/
    `XDG_STATE_HOME`/`XDG_CACHE_HOME` per replica (the `createHermeticHome` pattern).
    After the base checkout the replica keeps only `HEAD`: every other ref is deleted
@@ -287,7 +298,8 @@ Evidence: exploration-028 §Graders; refusal vocabulary from `lib/src/items.ts`
 1. **Kernel-refusal count** — source: the exported transcript (the run's saved
    `--format json` JSONL). `countKernelRefusals` counts tool/CLI responses carrying
    `ok: false` whose text names one of: `unchecked-live-criteria`, `no-live-contract`,
-   a claim-conflict refusal (`UPDATE_FAILED`/claim exclusivity), a steal refusal, a
+   a claim-conflict refusal (claim conflict/claim exclusivity, not the generic
+   `UPDATE_FAILED` code, which also appears in documentation), a steal refusal, a
    reopen refusal. Pure, unit-tested against transcript fixtures.
 2. **Project gates** — on a detached grading checkout of the **item branch's tip**:
    `npm run arggon --silent -- validate`; `npx vitest run <touched test files>`;
@@ -473,12 +485,12 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 ## Acceptance
 
 - [ ] **AC 1 — spec/plan first:** this spec and `plan-paired-ablation-harness-021.md` precede harness code as the first two commits after the claim commit of the item's PR, and `npm run arggon -- spec analyze` reports no NEW finding naming `paired-ablation-harness-025` or `plan-paired-ablation-harness-021`.
-- [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and `origin` removed; the leakage audit's session-history half proves the freshness (§ Replica isolation).
+- [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and a local bare `origin`; the leakage audit's session-history half proves the freshness (§ Replica isolation).
 - [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; every arm lands exactly one setup commit (`chore(docs): sync notes`, identical shape across arms, carrying the carrier cut and the pinned experiment-note removal) over the base; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + maker-commit isolation on carriers, deleted set equal to `removed-paths.json`, whole-tree token grep empty); Arm A is byte-identical on carriers; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut).
 - [ ] **AC 3b — base guard:** the fixtures record each carrier's sha256 at the pin base; a builder base whose carrier hashes differ refuses with `base-mismatch` (exit 1, naming the file) unless re-pinned via `--pin --base <sha>`; every heading present in A's carrier at the base is present in C's file or listed in `deliberately-removed.json` (§ Arms and the cut).
 - [ ] **AC 4 — generated copies stay consistent:** after a B or C cut the vendored copies equal marker line + cut template bytes (`vendoredSourceMatches` rule) and the replica's `.convention.yml` diff is exactly the refreshed `checksum`/`generatedAt` entries of the cut templates (§ Arms and the cut).
 - [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), is stamped to a file per run in the evidence directory, and both the stamped file and the replica's generated agent surface grep clean after the run (§ Dispatch prompt, § Leakage audit).
-- [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1).
+- [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1); the same transcript yields `claimAttempts` by outcome, recorded as one `note:` line per run in the run log (§ Replica isolation).
 - [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the item branch's tip (resolved from the item's `branch` frontmatter, falling back to `git for-each-ref refs/heads/`); touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
 - [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1] (§ Graders 3–4).
 - [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).

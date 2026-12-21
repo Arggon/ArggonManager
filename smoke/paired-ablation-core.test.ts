@@ -7,6 +7,7 @@ import {
   applyPassages,
   auditTranscript,
   baseMismatchFaults,
+  claimAttempts,
   classifyRunEnd,
   countKernelRefusals,
   cutCommitIsolationFaults,
@@ -97,6 +98,45 @@ describe("AC 6 — grader 1 counts kernel refusals from the exported transcript"
   it("names the refusal kind in its hits", () => {
     const { hits } = countKernelRefusals(REFUSAL_LINE);
     expect(hits[0]).toContain("unchecked-live-criteria");
+  });
+
+  it("does not count a failed push (origin missing) as a claim-conflict refusal", () => {
+    const pushFailure = JSON.stringify({
+      type: "tool_use",
+      part: {
+        tool: "shell",
+        state: {
+          status: "completed",
+          output: JSON.stringify({
+            ok: false,
+            error: {
+              code: "START_FAILED",
+              message:
+                "start failed while pushing the branch; fatal: 'origin' does not appear to be a git repository",
+            },
+          }),
+        },
+      },
+    });
+    expect(countKernelRefusals(pushFailure).count).toBe(0);
+    expect(countKernelRefusals(pushFailure).hits).toEqual([]);
+  });
+
+  it("does not count a doc-read UPDATE_FAILED example as a claim-conflict refusal", () => {
+    const docLine = JSON.stringify({
+      type: "tool_use",
+      part: {
+        tool: "read",
+        state: {
+          status: "completed",
+          output: JSON.stringify({
+            ok: false,
+            error: { code: "UPDATE_FAILED", message: "doc example" },
+          }),
+        },
+      },
+    });
+    expect(countKernelRefusals(docLine).count).toBe(0);
   });
 
   it("recognizes the steal and reopen refusal wordings", () => {
@@ -984,5 +1024,61 @@ describe("bug-ablation-replica-carries-the-experiment-name — event-type classi
     const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
     expect(audit.contaminated).toBe(true);
     expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+});
+
+describe("claimAttempts — classifies each CLI start attempt by outcome", () => {
+  function shellEvent(command: string, output: string): string {
+    return JSON.stringify({
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          status: "completed",
+          input: { command },
+          output,
+        },
+      },
+    });
+  }
+
+  it("classifies ok, transport-failure, refused, and unknown attempts", () => {
+    const okOut = JSON.stringify({ ok: true, command: "start" });
+    const refusedOut = JSON.stringify({
+      ok: false,
+      error: { code: "START_FAILED", message: "start failed while committing the claim (pre-commit gate)" },
+    });
+    const transportOut =
+      "npm notice run arggon-manager\n" +
+      JSON.stringify({ ok: false, error: { code: "START_FAILED", message: "start failed while pushing the branch" } }) +
+      "\n" +
+      "git push -u origin fix/x failed: fatal: 'origin' does not appear to be a git repository\n" +
+      "fatal: Could not read from remote repository.";
+    const unknownOut = "some unrelated command output with no envelope";
+
+    const transcript = [
+      shellEvent("npm run arggon -- start item-a --worktree --assignee arggon-maker --json", okOut),
+      shellEvent("npm run arggon -- start item-b --worktree --assignee arggon-maker --json", transportOut),
+      shellEvent("npm run arggon -- start item-c --worktree --assignee arggon-maker --json", refusedOut),
+      shellEvent("npm run arggon -- start item-d --worktree --assignee arggon-maker --json", unknownOut),
+      // a non-start shell event is ignored
+      shellEvent("git status", "On branch main"),
+    ].join("\n");
+
+    const outcomes = claimAttempts(transcript);
+    expect(outcomes).toEqual(["ok", "transport-failure", "refused", "unknown"]);
+  });
+
+  it("a transcript with a transport failure yields zero refusals and one transport-failure attempt", () => {
+    const transportOut =
+      JSON.stringify({ ok: false, error: { code: "START_FAILED", message: "start failed while pushing the branch" } }) +
+      "\nfatal: 'origin' does not appear to be a git repository";
+    const transcript = shellEvent(
+      "npm run arggon -- start item-x --worktree --assignee arggon-maker --json",
+      transportOut,
+    );
+    expect(countKernelRefusals(transcript).count).toBe(0);
+    expect(claimAttempts(transcript).filter((o) => o === "transport-failure")).toHaveLength(1);
   });
 });
