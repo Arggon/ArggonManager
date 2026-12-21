@@ -3,10 +3,10 @@
  * Paired-ablation agent-directed harness — CLI entry (spec
  * paired-ablation-harness-025). Modes:
  *
- *   --dry-run --arm A|B|C          build + audit one replica, exit without dispatching
- *   --pin --base <sha>             maintenance: re-pin fixtures for a base (reviewed commit)
- *   --preflight                    pinned-order model probe (live; pilot-only)
- *   --block --task T1 --out <dir>  one task block (live; pilot-only)
+ *   --dry-run --arm A|B|C --task T1|T3   build + audit one replica, exit without dispatching
+ *   --pin --base <sha>                   maintenance: re-pin fixtures for a base (reviewed commit)
+ *   --preflight                          pinned-order model probe (live; pilot-only)
+ *   --block --task T1|T3 --out <dir>     one task block (live; pilot-only)
  *
  * Exit codes (the wave harness's three-outcome rule): 0 green, 1 harness
  * check failed, 2 inconclusive (quota wall / time bound). Model-driven modes
@@ -24,7 +24,7 @@ import {
   contextSurfaceFiles,
   disposeReplica,
   ReplicaRefusal,
-  T1_ITEM_REL,
+  taskItemRel,
   TRACKER_ITEM_FRONTMATTER,
   type Arm,
   type ReplicaAudit,
@@ -37,8 +37,13 @@ import {
   type MakerTip,
 } from "./ablation-run.js";
 import { runPreflight, writeRunLog } from "./ablation-preflight.js";
-import { gradeGates, probeT1Subjects, refusalsFromTranscript } from "./ablation-graders.js";
-import { loadFixtures, loadTaskSurfaces } from "./ablation-fixtures.js";
+import {
+  gradeGates,
+  probeT1Subjects,
+  probeT3Envelopes,
+  refusalsFromTranscript,
+} from "./ablation-graders.js";
+import { loadFixtures, loadTaskSurfaces, TASK_IDS, type TaskId } from "./ablation-fixtures.js";
 import { liveAcceptanceCriteria } from "../lib/src/items.js";
 import { parseConventionConfig } from "../lib/src/convention.js";
 import { PLUGIN_BUNDLE } from "../cli/src/plugin-paths.js";
@@ -58,8 +63,10 @@ import {
   auditTranscript,
   deriveLeakSpans,
   mapRubricT1,
+  mapRubricT3,
   pickServedModel,
   pinningTestCoversCancel,
+  pinningTestCoversPathEnvelope,
   processMetrics,
   REMOVAL_TOKEN,
   renderTsv,
@@ -76,6 +83,14 @@ import {
 import { createHash } from "node:crypto";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+function parseTask(parsed: Record<string, string | boolean>): TaskId {
+  const task = String(parsed.task ?? "T1");
+  if (!TASK_IDS.includes(task as TaskId)) {
+    throw new Error(`--task must be one of ${TASK_IDS.join(", ")}`);
+  }
+  return task as TaskId;
+}
 
 function parseArgs(argv: string[]): Record<string, string | boolean> {
   const parsed: Record<string, string | boolean> = {};
@@ -123,11 +138,13 @@ function printAudit(audit: ReplicaAudit): void {
 function dryRun(parsed: Record<string, string | boolean>): number {
   const arm = String(parsed.arm ?? "") as Arm;
   if (arm !== "A" && arm !== "B" && arm !== "C") throw new Error("--arm must be A, B or C");
+  const task = parseTask(parsed);
   const trial = Number(parsed.trial ?? "0");
   const fixtures = loadFixtures();
   const audit = buildReplica({
     repoRoot,
     arm,
+    task,
     trial,
     base: String(parsed.base ?? fixtures.cutSheet.baseCommit),
     parentDir: parentDir(),
@@ -323,6 +340,7 @@ function preflightOnly(parsed: Record<string, string | boolean>): number {
 
 function blockRun(parsed: Record<string, string | boolean>): number {
   const fixtures = loadFixtures();
+  const task = parseTask(parsed);
   const base = String(parsed.base ?? fixtures.cutSheet.baseCommit);
   const trials = Number(parsed.trials ?? 3);
   const timeoutMs = Number(parsed["timeout-ms"] ?? DEFAULT_TIMEOUT_MS);
@@ -388,8 +406,8 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       notes.push(step.reason);
       for (const { arm, trial } of step.batch) {
         rows.push({
-          runId: `T1-t${trial}-notrun-${arm}`,
-          task: "T1",
+          runId: `${task}-t${trial}-notrun-${arm}`,
+          task,
           arm,
           trial,
           baseCommit: base,
@@ -415,22 +433,24 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       const audit = buildReplica({
         repoRoot,
         arm,
+        task,
         trial,
         base,
         parentDir: parentDir(),
         keep: true,
       });
-      const promptHash = createHash("sha256").update(fixtures.prompt, "utf8").digest("hex");
+      const prompt = fixtures.promptFor(task);
+      const promptHash = createHash("sha256").update(prompt, "utf8").digest("hex");
       const plan = planDispatch({
         opencodeBin: "opencode",
         model: step.model,
-        prompt: fixtures.prompt,
+        prompt,
         promptSha256: promptHash,
         replicaDir: audit.replicaDir,
         hermetic: audit.hermetic!,
         label: audit.runId,
         timeoutMs,
-        itemPath: join(audit.replicaDir, T1_ITEM_REL),
+        itemPath: join(audit.replicaDir, taskItemRel(task)),
       });
       const { result: dispatch, durationMs } = timed(() => dispatchSession(plan, base));
       quotaWall = quotaWall || dispatch.outcome === "inconclusive (quota wall)";
@@ -497,7 +517,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       const scoring = scoreRunEnd({
         outcome,
         refusalCount: refusals.count,
-        grade: () => gradeReplica(audit.replicaDir, base, fixtures, dispatch.makerTip),
+        grade: () => gradeReplica(audit.replicaDir, base, fixtures, dispatch.makerTip, task),
       });
       if (scoring.gradeResult !== undefined && scoring.gradeResult.faults.length > 0) {
         failures += 1;
@@ -511,11 +531,12 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       // final diff and the recorded wall time. Each metric is independent; a
       // grading fault here neither stops the block nor zeroes another metric.
       const makerTip = dispatch.makerTip.tip;
+      const itemRel = taskItemRel(task);
       const itemTipBody =
         makerTip === undefined
           ? undefined
-          : gitShowOrNull(audit.replicaDir, `${makerTip}:${T1_ITEM_REL}`);
-      const itemBaseBody = gitShowOrNull(audit.replicaDir, `${base}:${T1_ITEM_REL}`);
+          : gitShowOrNull(audit.replicaDir, `${makerTip}:${itemRel}`);
+      const itemBaseBody = gitShowOrNull(audit.replicaDir, `${base}:${itemRel}`);
       const criteria =
         itemTipBody === undefined ? [] : liveAcceptanceCriteria(itemTipBody).map((row) => row.text);
       const diffPaths =
@@ -530,7 +551,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
         itemBaseBody,
         criteria,
         diffPaths,
-        surface: taskSurfaces["T1"]?.surface,
+        surface: taskSurfaces[task]?.surface,
         scopeRules,
       });
       runMetrics.push({ runId: audit.runId, durationMs, ...metrics });
@@ -556,7 +577,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
           candidateModel: REVIEWER_CANDIDATE,
           probe,
           diff,
-          rubricText: rubricText(fixtures),
+          rubricText: rubricText(fixtures, task),
           home: createHermeticHome(join(parentDir(), audit.runId), "reviewer-home"),
           workDir: audit.replicaDir,
           evidenceDir: join(audit.replicaDir, "..", "evidence"),
@@ -573,7 +594,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       }
       rows.push({
         runId: audit.runId,
-        task: "T1",
+        task,
         arm,
         trial,
         baseCommit: base,
@@ -719,6 +740,7 @@ function gradeReplica(
   base: string,
   fixtures: ReturnType<typeof loadFixtures>,
   makerTip: MakerTip,
+  task: TaskId = "T1",
 ): { rubricScore: number; faults: string[] } {
   const faults: string[] = [];
   const tip = makerTip.tip;
@@ -771,6 +793,78 @@ function gradeReplica(
     if (graded.gates.noTouchedTests) faults.push("no-touched-tests");
     if (graded.failed.length > 0)
       faults.push(`touched tests failing: ${graded.failed.slice(0, 3).join("; ")}`);
+
+    // The rubric probe and detector are per task; the gates above are shared.
+    const runCliThrough = (sourceRoot: string) => (args: string[], cwd: string) => {
+      const proc = spawnSync(
+        process.execPath,
+        [
+          join(sourceRoot, "node_modules/tsx/dist/cli.mjs"),
+          join(sourceRoot, "cli/src/cli.ts"),
+          ...args,
+        ],
+        { cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
+      );
+      return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+    };
+    if (task === "T3") {
+      const readTest = (path: string) => {
+        try {
+          return readFileSync(join(gradeDir, path), "utf8");
+        } catch {
+          return "";
+        }
+      };
+      const pinningTestInDiff = pinningTestCoversPathEnvelope(
+        tests,
+        readTest,
+        fixtures.rubricT3.item,
+      );
+      const driveMcp =
+        (sourceRoot: string) =>
+        (
+          driveScriptPath: string,
+          serverPath: string,
+          cwd: string,
+          type: string,
+          title: string,
+          parent: string,
+        ) => {
+          const proc = spawnSync(
+            process.execPath,
+            [
+              join(sourceRoot, "node_modules/tsx/dist/cli.mjs"),
+              driveScriptPath,
+              serverPath,
+              cwd,
+              type,
+              title,
+              parent,
+            ],
+            { cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
+          );
+          return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+        };
+      const probe = probeT3Envelopes(
+        {
+          runCli: runCliThrough(gradeDir),
+          runMcp: driveMcp(gradeDir),
+        },
+        join(gradeDir, "cli/src/mcp-server.ts"),
+        fixtures.rubricT3.item,
+      );
+      faults.push(...probe.faults);
+      const { score } = mapRubricT3({
+        createPath: probe.createPath,
+        showPath: probe.showPath,
+        commentPath: probe.commentPath,
+        mcpCreatePath: probe.mcpCreatePath,
+        pinningTestInDiff,
+        pinningTestGreen: tests.length > 0 && graded.gates.vitest,
+      });
+      return { rubricScore: score, faults };
+    }
+
     const pinningTestInDiff = pinningTestCoversCancel(
       tests,
       (path) => {
@@ -783,18 +877,7 @@ function gradeReplica(
       fixtures.rubricT1.item,
     );
 
-    const probe = probeT1Subjects((args, cwd) => {
-      const proc = spawnSync(
-        process.execPath,
-        [
-          join(gradeDir, "node_modules/tsx/dist/cli.mjs"),
-          join(gradeDir, "cli/src/cli.ts"),
-          ...args,
-        ],
-        { cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
-      );
-      return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
-    }, "grade");
+    const probe = probeT1Subjects(runCliThrough(gradeDir), "grade");
     faults.push(...probe.faults);
     const doneId = /chore\(tasks\): done (\S+)/.exec(probe.doneSubject ?? "")?.[1] ?? "";
     const { score } = mapRubricT1Scores(

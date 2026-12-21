@@ -21,7 +21,7 @@ import {
   type ReviewerPlan,
   type ReviewerReason,
 } from "./paired-ablation-core.js";
-import { loadFixtures, type FixtureSet } from "./ablation-fixtures.js";
+import { loadFixtures, type FixtureSet, type TaskId } from "./ablation-fixtures.js";
 import { dispatchSession, planDispatch } from "./ablation-run.js";
 import { PROBE_PROMPT, probeFromDispatch } from "./ablation-preflight.js";
 import {
@@ -269,10 +269,8 @@ export function canReview(makerModel: string, candidateModel: string): boolean {
   return isCrossFamily(makerModel, candidateModel);
 }
 
-export function rubricText(fixtures: FixtureSet): string {
-  const lines = fixtures.rubricT1.checks.map((check) => `- ${check.id}: ${check.criterion}`);
-  return [
-    `Task ${fixtures.rubricT1.task} (${fixtures.rubricT1.item}) — pre-registered rubric:`,
-    ...lines,
-  ].join("\n");
+export function rubricText(fixtures: FixtureSet, task: TaskId = "T1"): string {
+  const rubric = fixtures.rubricFor(task);
+  const lines = rubric.checks.map((check) => `- ${check.id}: ${check.criterion}`);
+  return [`Task ${rubric.task} (${rubric.item}) — pre-registered rubric:`, ...lines].join("\n");
 }

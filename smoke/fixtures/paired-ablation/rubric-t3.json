@@ -1,0 +1,33 @@
+{
+  "task": "T3",
+  "item": "bug-create-path-envelope",
+  "preRegistered": "exploration-paired-ablation-re-registration-029 §The task set; identical text grades every arm; the grader never sees the arm label",
+  "checks": [
+    {
+      "id": "create-envelope-probe",
+      "criterion": "on a fresh fixture tracker driven through the replica's own CLI, arggon create --json emits a top-level path string",
+      "decidedBy": [
+        "fixture probe: create task --json, read the envelope's top-level path",
+        "mapRubricT3 check 1"
+      ]
+    },
+    {
+      "id": "alignment-guard",
+      "criterion": "the same probe's show --json and comment --json still carry top-level path, and the MCP arggon_create envelope carries it — an alignment that drops theirs fails",
+      "decidedBy": [
+        "fixture probe: show --json and comment --json, and arggon_create driven through the replica's own MCP server",
+        "mapRubricT3 check 2"
+      ]
+    },
+    {
+      "id": "pinning-test-travels",
+      "criterion": "the diff adds or modifies tests asserting the aligned envelope shape in all three commands, and those files are green in grader 2's vitest run over the touched tests",
+      "decidedBy": [
+        "touchedTests(diff)",
+        "grader-2 vitest result for those files",
+        "mapRubricT3 check 3"
+      ]
+    }
+  ],
+  "scoreRule": "passed checks / 3, in [0, 1]; gates are recorded per gate and the vitest gate feeds check pinning-test-travels"
+}

@@ -35,8 +35,10 @@ import {
   headingCoverageFaults,
   passageRemovalFaults,
   REMOVAL_TOKEN,
+  t3DefectProbeFaults,
 } from "./paired-ablation-core.js";
-import { loadFixtures, type FixtureSet } from "./ablation-fixtures.js";
+import { loadFixtures, TASK_IDS, type FixtureSet, type TaskId } from "./ablation-fixtures.js";
+import { probeT3Envelopes } from "./ablation-graders.js";
 import { readHermeticSessions } from "./ablation-run.js";
 import {
   createHermeticHome,
@@ -49,10 +51,40 @@ export type Arm = "A" | "B" | "C";
 export const T1_ITEM_REL =
   "ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-cancel-commit-message-says-done.md";
 
+/** The pinned-base path of T3's item (exploration-029 §The task set). */
+export const T3_ITEM_REL =
+  "ArggonManager/arggon-manager/cli/story-github/bug-create-path-envelope.md";
+
+/** The source file T3's defect patch re-introduces the envelope defect in. */
+export const T3_PATCH_TARGET = "cli/src/cli.ts";
+
+export function taskItemRel(task: TaskId): string {
+  return task === "T3" ? T3_ITEM_REL : T1_ITEM_REL;
+}
+
+/**
+ * The sanitization the pinned T3 item copy must carry before a maker runs
+ * (exploration-029 §What a fresh orchestrator needs): `status: todo`, no
+ * assignee, no branch, and the item's live acceptance rows unticked.
+ */
+export function t3StampFaults(itemBytes: string): string[] {
+  const faults: string[] = [];
+  if (!/^status: todo$/m.test(itemBytes)) faults.push("status is not todo");
+  if (/^assignee: (?!null)/m.test(itemBytes)) faults.push("an assignee is stamped");
+  if (/^branch: \S/m.test(itemBytes)) faults.push("a branch is stamped");
+  const acceptance = itemBytes.slice(itemBytes.indexOf("## Acceptance"));
+  if (!acceptance.includes("## Acceptance")) faults.push("no ## Acceptance section");
+  const unticked = (acceptance.match(/^- \[ \] /gm) ?? []).length;
+  if (unticked < 2) faults.push(`only ${unticked} unticked acceptance row(s)`);
+  return faults;
+}
+
 export type ReplicaOptions = {
   repoRoot: string;
   arm: Arm;
   trial: number;
+  /** The registered task the replica runs (default T1; T3 carries the defect patch and stamp). */
+  task?: TaskId;
   base?: string;
   parentDir: string;
   keep: boolean;
@@ -75,7 +107,8 @@ export type ReplicaAudit = {
 };
 
 export class ReplicaRefusal extends Error {
-  readonly code: "base-mismatch" | "cut-passage-mismatch" | "harness-fault";
+  readonly code:
+    "base-mismatch" | "cut-passage-mismatch" | "t3-defect-not-reproduced" | "harness-fault";
   constructor(code: ReplicaRefusal["code"], message: string) {
     super(message);
     this.code = code;
@@ -205,12 +238,14 @@ export function experimentNoteFaults(
 
 export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   const fixtures: FixtureSet = loadFixtures();
+  const task = options.task ?? "T1";
+  if (!TASK_IDS.includes(task)) throw new ReplicaRefusal("harness-fault", `unknown task ${task}`);
   const base =
     options.base ??
     (options.originOnly
       ? run(options.repoRoot, "git", ["rev-parse", "HEAD"]).stdout.trim()
       : fixtures.cutSheet.baseCommit);
-  const runId = `T1-t${options.trial}-${randomBytes(4).toString("hex")}`;
+  const runId = `${task}-t${options.trial}-${randomBytes(4).toString("hex")}`;
   const replicaDir = join(options.parentDir, runId, "repo");
   const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
   mkdirSync(join(options.parentDir, runId), { recursive: true });
@@ -440,10 +475,24 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     // byte-equality rule the checksum guards).
     refreshConventionChecksums(replicaDir, cutPlan);
   }
+  // T3 rides every arm's setup commit identically (exploration-029 §The task
+  // set): the defect patch beside the arm cut, and the pinned item copy
+  // stamped unticked over the base's done item.
+  const t3Active = task === "T3";
+  if (t3Active) {
+    must(
+      replicaDir,
+      "git",
+      ["apply", "--whitespace=nowarn", join(fixtures.dir, "t3-defect.patch")],
+      "apply t3-defect.patch",
+    );
+    writeFileSync(join(replicaDir, T3_ITEM_REL), fixtures.t3ItemBytes, "utf8");
+  }
   const staged = toRemove
     .concat(cutPlan.map((row) => row.path))
     .concat(cutPlan.length > 0 ? ["ArggonManager/.convention.yml"] : [])
-    .concat(redactedPaths);
+    .concat(redactedPaths)
+    .concat(t3Active ? [T3_PATCH_TARGET, T3_ITEM_REL] : []);
   must(
     replicaDir,
     "git",
@@ -457,6 +506,46 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     "setup commit",
   );
   const setupCommit = run(replicaDir, "git", ["rev-parse", "HEAD"]).stdout.trim();
+
+  // The pre-run red check (exploration-029 §The task set): immediately after
+  // the setup commit and before any maker runs, the T3 envelope probe reads
+  // the patched tree; a green probe refuses the replica. The working-tree
+  // check below proves the probe left nothing unstaged behind.
+  if (t3Active) {
+    const tsxMjs = join(replicaDir, "node_modules/tsx/dist/cli.mjs");
+    const spawn = (args: string[], cwd: string) => {
+      const proc = spawnSync(process.execPath, [tsxMjs, ...args], {
+        cwd,
+        encoding: "utf8",
+        timeout: 120_000,
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+    };
+    const probe = probeT3Envelopes(
+      {
+        runCli: (args, cwd) => spawn([join(replicaDir, "cli/src/cli.ts"), ...args], cwd),
+        runMcp: (scriptPath, serverPath, cwd, type, title, parent) =>
+          spawn([scriptPath, serverPath, cwd, type, title, parent], cwd),
+      },
+      join(replicaDir, "cli/src/mcp-server.ts"),
+      fixtures.rubricT3.item,
+    );
+    const redFaults = [...probe.faults, ...t3DefectProbeFaults(probe)];
+    checks.push({
+      name: "T3 defect re-introduced (envelope probe red on the patched tree)",
+      ok: redFaults.length === 0,
+      detail:
+        redFaults.slice(0, 3).join("; ") ||
+        "create --json drops top-level path; show, comment and arggon_create keep theirs",
+    });
+    if (redFaults.length > 0) {
+      throw new ReplicaRefusal(
+        "t3-defect-not-reproduced",
+        `the patched setup commit does not reproduce T3's defect: ${redFaults.slice(0, 3).join("; ")}`,
+      );
+    }
+  }
 
   const porcelain = run(replicaDir, "git", ["status", "--porcelain"]).stdout.trim();
   checks.push({
@@ -537,18 +626,19 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     );
   }
 
-  const itemRel = T1_ITEM_REL;
+  const itemRel = taskItemRel(task);
   const itemBytes = readFileSync(join(replicaDir, itemRel), "utf8");
   const claimable =
     /^status: todo$/m.test(itemBytes) &&
     !/^assignee: (?!null)/m.test(itemBytes) &&
     /## Acceptance/.test(itemBytes);
   checks.push({
-    name: "T1 claimable (todo, unassigned, live acceptance)",
+    name: "task item claimable (todo, unassigned, live acceptance)",
     ok: claimable,
     detail: itemRel,
   });
-  if (!claimable) throw new ReplicaRefusal("harness-fault", "T1 is not claimable in the replica");
+  if (!claimable)
+    throw new ReplicaRefusal("harness-fault", `${task} is not claimable in the replica`);
 
   // 7. Leakage pre-check (spec § Leakage audit): the marker grep guards the
   //    reduced arms; the uncut control arm legitimately carries the markers

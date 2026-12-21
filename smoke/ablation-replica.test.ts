@@ -4,7 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildReplica, disposeReplica } from "./ablation-replica.js";
-import { experimentNoteFaults, postBaseTipFaults, pruneReplicaRefs } from "./ablation-replica.js";
+import {
+  experimentNoteFaults,
+  postBaseTipFaults,
+  pruneReplicaRefs,
+  taskItemRel,
+  T1_ITEM_REL,
+  T3_ITEM_REL,
+  t3StampFaults,
+} from "./ablation-replica.js";
+import { loadFixtures } from "./ablation-fixtures.js";
 
 const git = (args: string[], cwd: string) =>
   spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
@@ -139,6 +148,73 @@ describe("origin remote (bug-ablation-replica-has-no-origin-remote)", () => {
         expect(email).not.toBe("");
         const author = git(["log", "-1", "--format=%an <%ae>"], replicaDir).stdout.trim();
         expect(author).not.toBe("");
+      } finally {
+        if (runId !== undefined) disposeReplica(parent, runId, false);
+        rmSync(parent, { recursive: true, force: true });
+        rmSync(fixture, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe("T3 registration — the item stamp and its helpers", () => {
+  it("the pinned item paths point at the two registered items", () => {
+    expect(T1_ITEM_REL).toContain("bug-cancel-commit-message-says-done");
+    expect(T3_ITEM_REL).toContain("bug-create-path-envelope");
+    expect(taskItemRel("T1")).toBe(T1_ITEM_REL);
+    expect(taskItemRel("T3")).toBe(T3_ITEM_REL);
+  });
+
+  it("t3StampFaults accepts the sanitized stamp and faults every unsanitized shape", () => {
+    expect(t3StampFaults(loadFixtures().t3ItemBytes)).toEqual([]);
+    const done = loadFixtures()
+      .t3ItemBytes.replace("status: todo", "status: done")
+      .replace("- [ ] Decide", "- [x] Decide")
+      .replace("- [ ] Tests", "- [x] Tests");
+    expect(t3StampFaults(done)).toContain("status is not todo");
+    const assigned = loadFixtures().t3ItemBytes.replace(
+      "labels: []",
+      "labels: []\nassignee: someone",
+    );
+    expect(t3StampFaults(assigned)).toContain("an assignee is stamped");
+    const branched = loadFixtures().t3ItemBytes.replace(
+      "labels: []",
+      "labels: []\nbranch: fix/something",
+    );
+    expect(t3StampFaults(branched)).toContain("a branch is stamped");
+    const ticked = loadFixtures()
+      .t3ItemBytes.replace("- [ ] Decide", "- [x] Decide")
+      .replace("- [ ] Tests", "- [x] Tests");
+    expect(t3StampFaults(ticked)).toContain("only 0 unticked acceptance row(s)");
+  });
+
+  it(
+    "a tiny-fixture build stamps nothing for T1 and records the task in its run id",
+    { timeout: 300000 },
+    () => {
+      const fixture = mkdtempSync(join(tmpdir(), "ablation-taskid-fixture-"));
+      const parent = mkdtempSync(join(tmpdir(), "ablation-taskid-test-"));
+      let runId: string | undefined;
+      try {
+        git(["init", "-q", "-b", "main"], fixture);
+        git(["config", "user.email", "t@example.com"], fixture);
+        git(["config", "user.name", "t"], fixture);
+        writeFileSync(join(fixture, "a.txt"), "hello\n");
+        git(["add", "a.txt"], fixture);
+        git(["commit", "-q", "-m", "chore: fixture base"], fixture);
+        const base = git(["rev-parse", "HEAD"], fixture).stdout.trim();
+        const audit = buildReplica({
+          repoRoot: fixture,
+          arm: "A",
+          task: "T3",
+          trial: 7,
+          base,
+          parentDir: parent,
+          keep: true,
+          originOnly: true,
+        });
+        runId = audit.runId;
+        expect(runId.startsWith("T3-t7-")).toBe(true);
       } finally {
         if (runId !== undefined) disposeReplica(parent, runId, false);
         rmSync(parent, { recursive: true, force: true });
