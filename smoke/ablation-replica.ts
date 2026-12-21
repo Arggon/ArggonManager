@@ -53,10 +53,14 @@ export type ReplicaOptions = {
   repoRoot: string;
   arm: Arm;
   trial: number;
-  base: string;
+  base?: string;
   parentDir: string;
   keep: boolean;
   seedingProviders?: readonly string[];
+  /** When true, build only the clone + local bare origin + identity + ref-cut,
+   *  skipping npm ci, carrier guards, cuts and hermetic seeding. Lets
+   *  buildReplica run against any source repository (e.g. a test fixture). */
+  originOnly?: boolean;
 };
 
 export type ReplicaAudit = {
@@ -201,7 +205,11 @@ export function experimentNoteFaults(
 
 export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   const fixtures: FixtureSet = loadFixtures();
-  const base = options.base ?? fixtures.cutSheet.baseCommit;
+  const base =
+    options.base ??
+    (options.originOnly
+      ? run(options.repoRoot, "git", ["rev-parse", "HEAD"]).stdout.trim()
+      : fixtures.cutSheet.baseCommit);
   const runId = `T1-t${options.trial}-${randomBytes(4).toString("hex")}`;
   const replicaDir = join(options.parentDir, runId, "repo");
   const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
@@ -262,6 +270,24 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   });
   if (tipFaults.length > 0)
     throw new ReplicaRefusal("harness-fault", `post-base tips reachable: ${tipFaults.join("; ")}`);
+  if (options.originOnly) {
+    checks.push({
+      name: "local bare origin present",
+      ok: run(replicaDir, "git", ["remote", "get-url", "origin"]).stdout.trim() === bareDir,
+      detail: bareDir,
+    });
+    const audit: ReplicaAudit = {
+      runId,
+      arm: options.arm,
+      base,
+      replicaDir,
+      setupCommit: undefined,
+      hermetic: undefined,
+      seeding: { ok: true },
+      checks,
+    };
+    return audit;
+  }
   const ci = run(replicaDir, "npm", ["ci", "--silent"], 600_000);
   checks.push({
     name: "npm ci in the replica",
