@@ -344,15 +344,17 @@ function commentHasGrammarFields(lines: string[]): boolean {
   });
 }
 
-/** Two blocks, same command, one non-zero exit and one zero exit. */
+/** Two blocks under the criterion, suffixed `(pre-fix)` (non-zero exit) and
+ * `(post-fix)` (exit 0), running the same command — the shape the template
+ * defines. A compound `exit:` line inside one unsuffixed block is not the
+ * pair (live run 1's shape), and two different commands are not the same
+ * check. */
 function hasRedGreenPair(hits: ReportBlock[]): boolean {
-  for (const red of hits) {
-    if (red.exit === null || red.exit === 0) continue;
-    if (hits.some((green) => green.exit === 0 && norm(green.command) === norm(red.command))) {
-      return true;
-    }
-  }
-  return false;
+  const pre = hits.find(
+    (block) => norm(block.heading).includes("(pre-fix)") && block.exit !== null && block.exit !== 0,
+  );
+  const post = hits.find((block) => norm(block.heading).includes("(post-fix)") && block.exit === 0);
+  return pre !== undefined && post !== undefined && norm(pre.command) === norm(post.command);
 }
 
 /**

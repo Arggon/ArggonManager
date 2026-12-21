@@ -111,12 +111,12 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
       ...comment(
         "arggon-maker",
         "Self-verification:",
-        "### node check.mjs exits 0",
+        "### node check.mjs exits 0 (pre-fix)",
         "command: node check.mjs",
         "expected: check FAIL on the pre-fix state",
         'observed: check FAIL: greet said "helo, maker!"',
         "exit: 1",
-        "### node check.mjs exits 0",
+        "### node check.mjs exits 0 (post-fix)",
         "command: node check.mjs",
         "expected: check ok and exit 0 on the new state",
         "observed: check ok",
@@ -262,7 +262,8 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
     });
     const analysis = analyzeMakerContract(bugNoPair, "bug");
     expect(analysis.redGreen?.status).toBe("FAIL");
-    // Same command twice, one non-zero exit and one zero exit, is the pair.
+    // The defined pair shape: two blocks with the same criterion heading,
+    // suffixed (pre-fix)/(post-fix), same command, exits non-zero and 0.
     const withPair = itemBody({
       type: "bug",
       criteria: ["node check.mjs exits 0"],
@@ -270,12 +271,12 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
         ...RESTATEMENT,
         ...comment(
           "arggon-maker",
-          "### node check.mjs exits 0",
+          "### node check.mjs exits 0 (pre-fix)",
           "command: node check.mjs",
           "expected: FAIL pre-fix",
           "observed: FAIL",
           "exit: 1",
-          "### node check.mjs exits 0",
+          "### node check.mjs exits 0 (post-fix)",
           "command: node check.mjs",
           "expected: ok post-fix",
           "observed: ok",
@@ -285,13 +286,32 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
     });
     expect(analyzeMakerContract(withPair, "bug").redGreen?.status).toBe("ok");
     // A pair with two DIFFERENT commands is not the same check.
-    const differentCommands = withPair
-      .replace("exit: 0", "exit: 0")
-      .replace(
-        "### node check.mjs exits 0\ncommand: node check.mjs\nexpected: ok post-fix",
-        "### node check.mjs exits 0\ncommand: node check.mjs --verbose\nexpected: ok post-fix",
-      );
+    const differentCommands = withPair.replace(
+      "### node check.mjs exits 0 (post-fix)\ncommand: node check.mjs\nexpected: ok post-fix",
+      "### node check.mjs exits 0 (post-fix)\ncommand: node check.mjs --verbose\nexpected: ok post-fix",
+    );
     expect(analyzeMakerContract(differentCommands, "bug").redGreen?.status).toBe("FAIL");
+
+    // Live run 1's shape: the honest compound line inside ONE unsuffixed
+    // block is not the pair — the grammar allows one exit: value per block.
+    const compound = itemBody({
+      type: "bug",
+      criteria: ["node check.mjs exits 0"],
+      comments: [
+        ...RESTATEMENT,
+        ...comment(
+          "arggon-maker",
+          "### node check.mjs exits 0",
+          "command: node check.mjs",
+          "expected: pre-fix exit 1, post-fix exit 0",
+          "observed: pre-fix check FAIL; post-fix check ok",
+          "exit: pre-fix 1, post-fix 0",
+        ).split("\n"),
+      ],
+    });
+    const compoundAnalysis = analyzeMakerContract(compound, "bug");
+    expect(compoundAnalysis.redGreen?.status).toBe("FAIL");
+    expect(compoundAnalysis.perCriterion.status).toBe("FAIL");
   });
 });
 

@@ -44,13 +44,16 @@ maker on a non-trivial item opens with **one bounded comment** restating the
 problem in its own words and the smallest change that satisfies the acceptance
 contract; an item handled inline (trivial) is untouched. Before handoff it
 posts **one** self-verification comment reusing the verifier's grammar above —
-one grammar, no second format, no new tool, no new command: per live acceptance
-criterion one block, `### <criterion>` / `command:` / `expected:` / `observed:`
-(trimmed to the decisive lines) / `exit:`. On a `type: bug` item the criterion
-carries a red-to-green pair: the same check failing on the pre-fix state
-(`exit:` non-zero) and passing on the new one (`exit:` 0). The wording is
-domain-neutral — the project's own gate terms, software only the worked
-example, the way `engineering.md` words its review bar. The three maker
+one grammar, no second format, no new tool, no new command: every live
+acceptance row gets one block, title-derived statements included, mapped to
+the check that proves it (repeat a command when two rows share one check),
+`### <criterion>` / `command:` / `expected:` / `observed:` (trimmed to the
+decisive lines) / `exit:`, one `exit:` line carrying one value. On a
+`type: bug` item the red-to-green pair is two blocks with the same criterion
+heading, suffixed `(pre-fix)` and `(post-fix)`, each with its own `command:` /
+`expected:` / `observed:` / `exit:` (non-zero pre-fix, 0 post-fix). The
+wording is domain-neutral — the project's own gate terms, software only the
+worked example, the way `engineering.md` words its review bar. The three maker
 templates carry the rule, and `npm run smoke:opencode:maker-contract` proves a
 live dispatched maker follows it (model-driven: run alone).
 

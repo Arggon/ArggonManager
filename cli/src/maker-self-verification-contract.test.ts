@@ -51,16 +51,18 @@ const RESTATEMENT_RULE = [
 const REPORT_RULE = [
   "one self-verification comment in the verifier's existing grammar",
   "no second format, no new tool",
-  "per live acceptance criterion one block",
+  "every live acceptance row gets one block",
+  "title-derived statements included",
+  "repeat a command when two rows share one check",
   "`### <criterion>`",
   "`command:`",
   "`expected:`",
   "`observed:`",
   "`exit:`",
+  "one `exit:` line carries one value",
   "`type: bug`",
-  "red-to-green pair",
-  "failing on the pre-fix state",
-  "passing on the new one",
+  "red-to-green pair is two blocks with the same criterion heading",
+  "suffixed `(pre-fix)` and `(post-fix)`",
   "§Maker self-verification",
 ];
 
@@ -100,8 +102,13 @@ describe("maker self-verification contract: template pin", () => {
     expect(
       carries(home, [
         "one grammar, no second format, no new tool, no new command",
+        "every live acceptance row gets one block",
+        "title-derived statements included",
+        "repeat a command when two rows share one check",
+        "one `exit:` line carrying one value",
         "trimmed to the decisive lines",
-        "red-to-green pair",
+        "red-to-green pair is two blocks with the same criterion heading",
+        "suffixed `(pre-fix)` and `(post-fix)`",
       ]),
     ).toEqual([]);
   });
