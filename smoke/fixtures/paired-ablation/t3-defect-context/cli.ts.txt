@@ -1,0 +1,31 @@
+            assignee: opts.assignee,
+            labels: opts.labels !== undefined ? parseCsvList(opts.labels) : undefined,
+            priority: opts.priority,
+            status: opts.status,
+            blockedReason: opts.blockedReason,
+            body,
+            acceptance,
+            issue: opts.issue !== undefined ? Number(opts.issue) : undefined,
+            commit: opts.commit === false ? false : undefined,
+            templatesDir: bundledTemplatesDir(),
+            full: opts.full === true,
+          });
+          emitJson(outcome.envelope);
+          if (!outcome.ok) process.exitCode = 1;
+          return;
+        }
+        const result = runCreate({
+          cwd: process.cwd(),
+          type,
+          title,
+          parent: opts.parent,
+          id: opts.id,
+          assignee: opts.assignee,
+          labels: opts.labels !== undefined ? parseCsvList(opts.labels) : undefined,
+          priority: opts.priority,
+          status: opts.status,
+          blockedReason: opts.blockedReason,
+          body,
+          acceptance,
+          issue: opts.issue !== undefined ? Number(opts.issue) : undefined,
+          commit: opts.commit === false ? false : undefined,

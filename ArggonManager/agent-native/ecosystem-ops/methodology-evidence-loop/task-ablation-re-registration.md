@@ -30,7 +30,7 @@ Nothing is cut in this item. The full runs (2 tasks × 3 arms × 5 trials) need 
 - [ ] The record names two or three candidate tasks where the carrier history narrative plausibly changes what a maker does, chosen by a stated rule
 - [x] The record restates the process metrics (self-verification compliance, scope discipline, duration, tool calls), the graders, the leakage audit, the budget and the pruning rule
 - [x] The re-registration's merge sha and date are recorded on this item before the first new run
-- [ ] T3 is registered in the harness (task definition, the defect patch, its rubric and probe, the item stamp) and the probe reads red on the patched setup commit in a model-free build of every arm
+- [x] T3 is registered in the harness (task definition, the defect patch, its rubric and probe, the item stamp) and the probe reads red on the patched setup commit in a model-free build of every arm
 - [ ] The pilot runs at the minimum count (3 arms × 3 trials), alone, with a passed pre-flight recorded before it
 - [ ] Pilot numbers are recorded on this item with n, variance, the leakage audit result and per-arm readings for every metric
 - [ ] Nothing is cut in this item, and the full runs wait for the product manager's go-ahead after the pilot report
@@ -75,3 +75,34 @@ the rubric's first check is settled before the first run (delivery lead, Stage 4
 The same closure carries a correction: the explanation given while closing PR #924, that the probe's branch resolution failed, was wrong.
 
 Row added to this contract before the registration starts (row 7): T3 registered in the harness, with the probe red on the patched setup commit in a model-free build of every arm. Record 029 names this registration as a separate code change that must exist before the first run.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (T3 is registered: definition, defect patch, rubric, probe and item stamp, with the probe red on the patched setup commit in every arm)
+reviewed: 4f010b9491489c3b49b991b4a2ad33a0824abcca
+impact class: not applicable. Test harness under `smoke/`, its fixtures and the wording of its spec; one dated note on an exploration record; no carrier, template or skill file.
+No separate verifier ran for this verdict; the delivery lead executed the probes below at `b32332066`, one commit before the reviewed head; that last commit adds only the record's note.
+
+### the head is clean and the harness tests pass
+command: `git rev-parse HEAD && git status --short && npm test -- smoke/paired-ablation-core.test.ts smoke/ablation-reaudit.test.ts smoke/ablation-replica.test.ts smoke/ablation-run.test.ts smoke/ablation-graders.test.ts smoke/paired-ablation-fixtures.test.ts` in the item worktree
+expected: an empty status and every file passing
+observed: at `b32332066301b9de863dcfb991f9151fe03444ec`, status empty, `Test Files 6 passed (6)`, `Tests 182 passed (182)`
+exit: 0
+does NOT prove: a live run; no maker session, pre-flight or block was started in this change
+
+### an arm builds with T3 and the probe reads red before any maker runs
+command: `ABLATION_TMP_DIR=/tmp/opencode/arggon-stage4/pilot/replicas npm run smoke:opencode:ablation --silent -- --dry-run --arm A --task T3`
+expected: the built-in check that the defect is re-introduced reads ok; the dry run passes with no session dispatched
+observed: `ok   T3 defect re-introduced (envelope probe red on the patched tree)`, then `smoke:opencode:ablation passed — arm A replica audited (dry-run: no session dispatched)`
+exit: 0
+does NOT prove: arms B and C at the lead's hand; the maker built all three with the same reading, not reproduced; nor that reversing the patch reads green, which the maker's committed test pins
+
+### T1's path is untouched
+command: `npx tsx smoke/ablation-reaudit.ts --reaudit /tmp/opencode/s9-pilot-20261221T052327Z/arggon-replica`
+expected: nine runs, no fault
+observed: `reaudit passed — 9 run(s), 0 faults`
+exit: 0
+does NOT prove: nothing beyond the reading
+
+- read: the patch (three added lines and one deleted in `cli/src/cli.ts`), the rubric, the probe, the stamped prompt's first lines (no arm, no experiment word), the spec sections, and the record's note.
+- one deviation, accepted and now on the record: the record first named two patch sites; at the pinned base both entry points share one operation, so the patch removes the top-level `path` at the CLI's emission only, and the rubric's red state is unchanged. Record 029 carries the dated note; its hypotheses and thresholds are byte-identical to the merge.
+- acceptance: row 7 met; one flip. Rows 8 to 10 wait for the pilot.

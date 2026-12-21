@@ -18,10 +18,12 @@ import {
   headingCoverageFaults,
   isConclusive,
   mapRubricT1,
+  mapRubricT3,
   normalizeTranscriptText,
   parseReviewerVerdict,
   passageRemovalFaults,
   pinningTestCoversCancel,
+  pinningTestCoversPathEnvelope,
   pickServedModel,
   processMetrics,
   scopeViolations,
@@ -37,6 +39,7 @@ import {
   sessionHistoryFaults,
   splitMarkers,
   summaryLine,
+  t3DefectProbeFaults,
   timed,
   touchedTests,
   type RunRow,
@@ -1598,5 +1601,112 @@ describe("spec-026 — the per-arm metrics summary over conclusive runs only", (
       selfVerificationComplete: 0,
       totalScopeViolations: 0,
     });
+  });
+});
+
+describe("T3 registration — mapRubricT3's three command-decided checks (exploration-029)", () => {
+  const green = {
+    createPath: "tasks/launch-mvp/launch-mvp.md",
+    showPath: "/tmp/fixture/tasks/launch-mvp/launch-mvp.md",
+    commentPath: "/tmp/fixture/tasks/launch-mvp/launch-mvp.md",
+    mcpCreatePath: "tasks/launch-mvp/launch-mvp.md",
+    pinningTestInDiff: true,
+    pinningTestGreen: true,
+  };
+
+  it("check 1 create-envelope-probe: a top-level path string passes, its absence fails", () => {
+    const { checks } = mapRubricT3(green);
+    expect(checks[0]?.id).toBe("create-envelope-probe");
+    expect(checks[0]?.pass).toBe(true);
+    const dropped = mapRubricT3({ ...green, createPath: undefined });
+    expect(dropped.checks[0]?.pass).toBe(false);
+    const empty = mapRubricT3({ ...green, createPath: "" });
+    expect(empty.checks[0]?.pass).toBe(false);
+  });
+
+  it("check 2 alignment-guard: show, comment and arggon_create must all keep theirs", () => {
+    const { checks } = mapRubricT3(green);
+    expect(checks[1]?.id).toBe("alignment-guard");
+    expect(checks[1]?.pass).toBe(true);
+    for (const droppedOf of ["showPath", "commentPath", "mcpCreatePath"] as const) {
+      const misaligned = mapRubricT3({ ...green, [droppedOf]: undefined });
+      expect(misaligned.checks[1]?.pass, droppedOf).toBe(false);
+    }
+  });
+
+  it("check 3 pinning-test-travels: in-diff AND green; a gate that never ran never passes", () => {
+    const { checks } = mapRubricT3(green);
+    expect(checks[2]?.id).toBe("pinning-test-travels");
+    expect(checks[2]?.pass).toBe(true);
+    expect(mapRubricT3({ ...green, pinningTestInDiff: false }).checks[2]?.pass).toBe(false);
+    expect(mapRubricT3({ ...green, pinningTestGreen: "gate-not-run" }).checks[2]?.pass).toBe(false);
+  });
+
+  it("the score is passed/3 in [0, 1]", () => {
+    expect(mapRubricT3(green).score).toBe(1);
+    expect(mapRubricT3({ ...green, createPath: undefined }).score).toBe(2 / 3);
+    expect(
+      mapRubricT3({
+        createPath: undefined,
+        showPath: undefined,
+        commentPath: undefined,
+        mcpCreatePath: undefined,
+        pinningTestInDiff: false,
+        pinningTestGreen: false,
+      }).score,
+    ).toBe(0);
+  });
+});
+
+describe("T3 registration — the pre-run red state (t3DefectProbeFaults)", () => {
+  const red = {
+    createPath: undefined,
+    showPath: "/tmp/fixture/tasks/launch-mvp/launch-mvp.md",
+    commentPath: "/tmp/fixture/tasks/launch-mvp/launch-mvp.md",
+    mcpCreatePath: "tasks/launch-mvp/launch-mvp.md",
+  };
+
+  it("the patched tree's red state (create absent, the others present) has no faults", () => {
+    expect(t3DefectProbeFaults(red)).toEqual([]);
+  });
+
+  it("a green probe (defect not reproduced) faults; so does any command that lost its path", () => {
+    const greenProbe = t3DefectProbeFaults({ ...red, createPath: "tasks/x.md" });
+    expect(greenProbe).toHaveLength(1);
+    expect(greenProbe[0]).toContain("still carries");
+    for (const droppedOf of ["showPath", "commentPath", "mcpCreatePath"] as const) {
+      const faults = t3DefectProbeFaults({ ...red, [droppedOf]: undefined });
+      expect(faults.length, droppedOf).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("T3 registration — pinningTestCoversPathEnvelope's pre-registered shapes", () => {
+  const itemId = "bug-create-path-envelope";
+  const read = (content: string) => (paths: string[]) =>
+    pinningTestCoversPathEnvelope(paths, () => content, itemId);
+
+  it("accepts the item id anywhere (the landing fix's own tests carry it)", () => {
+    expect(
+      read(`// pins bug-create-path-envelope\nexpect(1).toBe(1);`)(["cli/src/cli.test.ts"]),
+    ).toBe(true);
+  });
+
+  it("accepts an expect on an envelope-level .path receiver", () => {
+    expect(read(`expect(body.path).toBe(item.path);`)(["cli/src/cli.test.ts"])).toBe(true);
+    expect(read(`expect(envelope.path).toBe(path);`)(["cli/src/show.test.ts"])).toBe(true);
+  });
+
+  it("accepts a path: property inside a toMatchObject object argument", () => {
+    expect(
+      read(`expect(body).toMatchObject({ command: "create", path: "tasks/x.md" });`)([
+        "cli/src/cli.test.ts",
+      ]),
+    ).toBe(true);
+  });
+
+  it("never counts a bare item.path assertion or an unrelated test", () => {
+    expect(read(`expect(item.path).toBe("tasks/x.md");`)(["cli/src/cli.test.ts"])).toBe(false);
+    expect(read(`expect(1).toBe(1);`)(["cli/src/cli.test.ts"])).toBe(false);
   });
 });

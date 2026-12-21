@@ -397,6 +397,107 @@ export function mapRubricT1(outputs: RubricOutputsT1): { score: number; checks: 
   return { score: passed / checks.length, checks };
 }
 
+export type RubricOutputsT3 = {
+  /** Top-level `path` the fixture probe's CLI `create --json` envelope carried. */
+  createPath: string | undefined;
+  /** Top-level `path` the same probe's `show --json` envelope carried. */
+  showPath: string | undefined;
+  /** Top-level `path` the same probe's `comment --json` envelope carried. */
+  commentPath: string | undefined;
+  /** Top-level `path` the MCP `arggon_create` envelope carried. */
+  mcpCreatePath: string | undefined;
+  /** The diff adds or modifies a test file asserting the aligned envelope shape. */
+  pinningTestInDiff: boolean;
+  /** That file's vitest result, or `"gate-not-run"` when grader 2 never ran. */
+  pinningTestGreen: boolean | "gate-not-run";
+};
+
+/**
+ * T3's three pre-registered checks (exploration-029 §The task set, rubric;
+ * spec § Graders): the create envelope probe emits a top-level `path`, the
+ * alignment guard holds (show, comment and arggon_create keep theirs), and a
+ * pinning test travels with the change and is green. Score = passed/3 in
+ * [0, 1].
+ */
+export function mapRubricT3(outputs: RubricOutputsT3): { score: number; checks: RubricCheck[] } {
+  const hasPath = (value: string | undefined): boolean =>
+    typeof value === "string" && value.length > 0;
+  const alignmentOk =
+    hasPath(outputs.showPath) && hasPath(outputs.commentPath) && hasPath(outputs.mcpCreatePath);
+  const checks: RubricCheck[] = [
+    {
+      id: "create-envelope-probe",
+      pass: hasPath(outputs.createPath),
+      detail:
+        outputs.createPath === undefined
+          ? "create --json carried no top-level path"
+          : `create --json top-level path "${outputs.createPath}"`,
+    },
+    {
+      id: "alignment-guard",
+      pass: alignmentOk,
+      detail: `show: ${String(hasPath(outputs.showPath))}; comment: ${String(hasPath(outputs.commentPath))}; arggon_create: ${String(hasPath(outputs.mcpCreatePath))}`,
+    },
+    {
+      id: "pinning-test-travels",
+      pass: outputs.pinningTestInDiff && outputs.pinningTestGreen === true,
+      detail: `test in diff: ${outputs.pinningTestInDiff}; green: ${String(outputs.pinningTestGreen)}`,
+    },
+  ];
+  const passed = checks.filter((check) => check.pass).length;
+  return { score: passed / checks.length, checks };
+}
+
+/**
+ * The pre-run red state of T3's re-introduced defect (exploration-029 §The
+ * task set): on the patched setup commit the top-level `path` is ABSENT from
+ * `create --json` and PRESENT on `show --json`, `comment --json` and the MCP
+ * `arggon_create` envelope. Every deviation is a fault — a probe that cannot
+ * read a command's envelope faults too, so the check fails closed.
+ */
+export function t3DefectProbeFaults(probe: {
+  createPath: string | undefined;
+  showPath: string | undefined;
+  commentPath: string | undefined;
+  mcpCreatePath: string | undefined;
+}): string[] {
+  const hasPath = (value: string | undefined): boolean =>
+    typeof value === "string" && value.length > 0;
+  const faults: string[] = [];
+  if (hasPath(probe.createPath))
+    faults.push(`create --json still carries top-level path "${probe.createPath}"`);
+  if (!hasPath(probe.showPath))
+    faults.push("show --json lost its top-level path on the patched tree");
+  if (!hasPath(probe.commentPath))
+    faults.push("comment --json lost its top-level path on the patched tree");
+  if (!hasPath(probe.mcpCreatePath))
+    faults.push("arggon_create lost its top-level path on the patched tree");
+  return faults;
+}
+
+/**
+ * Whether a touched test names the aligned envelope shape (T3 rubric check
+ * iii's pinning-test detector, the path-envelope analogue of
+ * `pinningTestCoversCancel`). Accepted shapes, each carried by the landing
+ * fix's own tests (PR #249): the item id anywhere; an `expect` whose argument
+ * reads a `.path` off an envelope-level receiver (the fix pins
+ * `expect(body.path).toBe(item.path)` — a bare `item` receiver is the item's
+ * own field and never counts); or a `path:` property inside the flat object
+ * argument of a `toMatch`-family matcher. A test that only asserts
+ * `item.path` never satisfies the check.
+ */
+export function pinningTestCoversPathEnvelope(
+  testPaths: string[],
+  readTest: (path: string) => string,
+  itemId: string,
+): boolean {
+  const namesIt = (content: string): boolean =>
+    content.includes(itemId) ||
+    /expect\(\s*(?!item\b)[A-Za-z_$][\w$]*(?:\.[\w$]+)*\.path\s*\)/.test(content) ||
+    /toMatch(?:Object)?\s*\(\s*\{[^{}]{0,400}\bpath\s*:/.test(content);
+  return testPaths.some((path) => namesIt(readTest(path)));
+}
+
 /**
  * Kernel refusals out of an exported transcript: every `ok: false` response
  * naming one of the exploration's refusals counts once, whatever the surface

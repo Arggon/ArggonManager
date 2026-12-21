@@ -12,6 +12,10 @@ import { ARMS } from "./paired-ablation-core.js";
 
 const fixturesDir = resolve(dirname(fileURLToPath(import.meta.url)), "fixtures/paired-ablation");
 
+/** The registered task ids (exploration-029 §The task set: T3 joined the set). */
+export const TASK_IDS = ["T1", "T3"] as const;
+export type TaskId = (typeof TASK_IDS)[number];
+
 export type CutSheetCarrier = {
   path: string;
   sha256: string;
@@ -29,17 +33,27 @@ export type CutSheet = {
   leakSpans?: Array<{ id: string; spans: string[] }>;
 };
 
+export type RubricFixture = {
+  task: string;
+  item: string;
+  checks: Array<{ id: string; criterion: string; decidedBy: string[] }>;
+};
+
 export type FixtureSet = {
   dir: string;
   cutSheet: CutSheet;
   passageBytes: Map<string, string>;
   prompt: string;
   baselineTuiFailures: string[];
-  rubricT1: {
-    task: string;
-    item: string;
-    checks: Array<{ id: string; criterion: string; decidedBy: string[] }>;
-  };
+  rubricT1: RubricFixture;
+  /** T3's pre-registered rubric (exploration-029 §The task set). */
+  rubricT3: RubricFixture;
+  /** The defect patch applied in every arm's setup commit when the task is T3. */
+  t3DefectPatch: string;
+  /** The pinned, sanitized T3 item copy stamped into every T3 replica. */
+  t3ItemBytes: string;
+  /** T3's logistics-only maker prompt (one constant, byte-identical across arms). */
+  promptT3: string;
   /** Sorted experiment-note paths removed in every arm's setup commit. */
   removedPaths: string[];
   leakSpans: Array<{ id: string; spans: string[] }>;
@@ -48,6 +62,8 @@ export type FixtureSet = {
   carrierPaths: () => string[];
   markersFor: (carrierPath: string) => string[];
   expectedCPath: (carrierPath: string) => string;
+  promptFor: (task: TaskId) => string;
+  rubricFor: (task: TaskId) => RubricFixture;
 };
 
 export class FixtureError extends Error {}
@@ -163,7 +179,35 @@ export function loadFixtures(): FixtureSet {
       }
     }
   }
-  const rubricT1 = JSON.parse(readFileSync(join(fixturesDir, "rubric-t1.json"), "utf8"));
+  const rubricT1 = JSON.parse(
+    readFileSync(join(fixturesDir, "rubric-t1.json"), "utf8"),
+  ) as RubricFixture;
+  const rubricT3 = JSON.parse(
+    readFileSync(join(fixturesDir, "rubric-t3.json"), "utf8"),
+  ) as RubricFixture;
+  for (const [name, rubric] of [
+    ["rubric-t1.json", rubricT1],
+    ["rubric-t3.json", rubricT3],
+  ] as const) {
+    if (typeof rubric.item !== "string" || rubric.item === "") {
+      throw new FixtureError(`${name}: the rubric must name its item id`);
+    }
+    if (!Array.isArray(rubric.checks) || rubric.checks.length !== 3) {
+      throw new FixtureError(`${name}: the rubric must carry exactly three checks`);
+    }
+  }
+  const t3DefectPatch = readFileSync(join(fixturesDir, "t3-defect.patch"), "utf8");
+  if (t3DefectPatch.length === 0) {
+    throw new FixtureError("t3-defect.patch is empty");
+  }
+  const t3ItemBytes = readFileSync(join(fixturesDir, "t3-item.md"), "utf8");
+  if (t3ItemBytes.length === 0) {
+    throw new FixtureError("t3-item.md is empty");
+  }
+  const promptT3 = readFileSync(join(fixturesDir, "maker-prompt-t3.txt"), "utf8");
+  if (promptT3.length === 0) {
+    throw new FixtureError("maker-prompt-t3.txt is empty");
+  }
   const sha256 = (text: string) =>
     `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
   const expectedCPath = (carrierPath: string) => {
@@ -180,6 +224,10 @@ export function loadFixtures(): FixtureSet {
     prompt,
     baselineTuiFailures,
     rubricT1,
+    rubricT3,
+    t3DefectPatch,
+    t3ItemBytes,
+    promptT3,
     removedPaths,
     leakSpans,
     allLeakSpans: leakSpans.flatMap((entry) => entry.spans),
@@ -187,6 +235,8 @@ export function loadFixtures(): FixtureSet {
     carrierPaths: () => cutSheet.carriers.map((carrier) => carrier.path),
     markersFor: (carrierPath: string) => cutSheet.markers[carrierPath] ?? [],
     expectedCPath,
+    promptFor: (task) => (task === "T3" ? promptT3 : prompt),
+    rubricFor: (task) => (task === "T3" ? rubricT3 : rubricT1),
   };
 }
 

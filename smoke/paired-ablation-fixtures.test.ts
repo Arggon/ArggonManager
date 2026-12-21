@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractHeadings, headingCoverageFaults } from "./paired-ablation-core.js";
 import { loadFixtures } from "./ablation-fixtures.js";
+import { t3StampFaults } from "./ablation-replica.js";
 import { datedMakerComments, reportBlocks } from "./self-verification-blocks.js";
 
 /**
@@ -179,6 +180,63 @@ describe("AC 8 — the rubric mapping is present for T1", () => {
       "pinning-test-travels",
       "done-subject-kept",
     ]);
+  });
+});
+
+describe("T3 registration — the new fixtures are present and internally consistent", () => {
+  it("rubric-t3.json names the three pre-registered checks and shares the probe vocabulary with the core mapping", () => {
+    expect(fixtures.rubricT3.task).toBe("T3");
+    expect(fixtures.rubricT3.item).toBe("bug-create-path-envelope");
+    expect(fixtures.rubricT3.checks.map((check) => check.id)).toEqual([
+      "create-envelope-probe",
+      "alignment-guard",
+      "pinning-test-travels",
+    ]);
+    for (const check of fixtures.rubricT3.checks) {
+      expect(check.criterion.length).toBeGreaterThan(0);
+      expect(check.decidedBy.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("t3-defect.patch is the envelope defect: it drops exactly the CLI create emission's top-level path", () => {
+    expect(fixtures.t3DefectPatch).toContain("diff --git a/cli/src/cli.ts");
+    expect(fixtures.t3DefectPatch).toContain("delete envelope.path");
+    expect(fixtures.t3DefectPatch).not.toContain("mcp-server");
+  });
+
+  it("t3-item.md is the sanitized stamp: todo, unassigned, no branch, two unticked rows", () => {
+    expect(/^status: todo$/m.test(fixtures.t3ItemBytes)).toBe(true);
+    expect(/^assignee:/m.test(fixtures.t3ItemBytes)).toBe(false);
+    expect(/^branch:/m.test(fixtures.t3ItemBytes)).toBe(false);
+    expect((fixtures.t3ItemBytes.match(/^- \[ \] /gm) ?? []).length).toBe(2);
+    expect((fixtures.t3ItemBytes.match(/^- \[x\] /gm) ?? []).length).toBe(0);
+    expect(fixtures.t3ItemBytes).toContain("## Acceptance");
+    expect(t3StampFaults(fixtures.t3ItemBytes)).toEqual([]);
+  });
+
+  it("tasks.json records T3's stated surface as the two envelope files of the landing fix", () => {
+    const tasks = JSON.parse(readFileSync(join(fixtures.dir, "tasks.json"), "utf8")) as Record<
+      string,
+      { item: string; surface: string[] }
+    >;
+    expect(tasks.T3).toEqual({
+      item: "bug-create-path-envelope",
+      surface: ["cli/src/cli.ts", "cli/src/mcp-server.ts"],
+    });
+  });
+
+  it("T3's maker prompt carries no marker and no arm token", () => {
+    for (const markers of Object.values(fixtures.cutSheet.markers)) {
+      for (const marker of markers) expect(fixtures.promptT3.includes(marker)).toBe(false);
+    }
+    expect(/\barm[-_ ]?[abc]\b/i.test(fixtures.promptT3)).toBe(false);
+    expect(/ablation/i.test(fixtures.promptT3)).toBe(false);
+    expect(/cut[- ]sheet/i.test(fixtures.promptT3)).toBe(false);
+    expect(/\bstatus quo\b/i.test(fixtures.promptT3)).toBe(false);
+    expect(fixtures.promptFor("T3")).toBe(fixtures.promptT3);
+    expect(fixtures.promptFor("T1")).toBe(fixtures.prompt);
+    expect(fixtures.rubricFor("T3")).toBe(fixtures.rubricT3);
+    expect(fixtures.rubricFor("T1")).toBe(fixtures.rubricT1);
   });
 });
 
