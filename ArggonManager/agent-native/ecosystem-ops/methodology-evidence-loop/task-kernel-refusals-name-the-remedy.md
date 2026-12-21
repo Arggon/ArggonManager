@@ -8,8 +8,7 @@ branch: feat/task-kernel-refusals-name-the-remedy
 parent: methodology-evidence-loop
 labels: [cli, kernel, dx]
 created: "2026-12-20"
-updated: "2026-12-20"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-kernel-refusals-name-the-remedy
+updated: "2026-12-21"
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-kernel-refusals-name-the-remedy.md

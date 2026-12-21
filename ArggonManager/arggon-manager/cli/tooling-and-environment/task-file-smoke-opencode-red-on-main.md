@@ -8,8 +8,7 @@ branch: feat/task-file-smoke-opencode-red-on-main
 parent: tooling-and-environment
 labels: [ci, smoke]
 created: "2026-10-03"
-updated: "2026-12-20"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-file-smoke-opencode-red-on-main
+updated: "2026-12-21"
 ---
 <!--
   Placement (v0): ArggonManager/arggon-manager/cli/tooling-and-environment/task-file-smoke-opencode-red-on-main.md
