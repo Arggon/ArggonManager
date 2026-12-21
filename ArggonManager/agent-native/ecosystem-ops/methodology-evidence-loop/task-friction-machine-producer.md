@@ -26,17 +26,17 @@ Order of work: (a) `bug-friction-test-writes-real-friction-log` is fixed and mer
 
 ## Acceptance
 
-- [ ] A refused `arggon update --status done` on a todo item appends exactly one refusal record and leaves the envelope and the exit code byte-identical to before the change
-- [ ] With either opt-out set (`x-friction: false` or `ARGGON_NO_FRICTION=1`), nothing is written
-- [ ] N identical refusals in one session produce one record under the stated dedup rule
-- [ ] An eval FAIL appends one record per failed case with stable fields
-- [ ] Redaction tests show no path, no secret and no item title text in any record of the new kinds
-- [ ] An unwritable state dir leaves the command's envelope, exit code and refusal unchanged and the command does not crash
-- [ ] No test writes outside a per-test temporary state dir
-- [ ] `arggon friction --report --json` classifies and fingerprints the new record kinds
-- [ ] The volume review is written on this item before the merge: records per 100 refusals and per eval run as measured, the dedup rule, and what happens at the log's line bound
+- [x] A refused `arggon update --status done` on a todo item appends exactly one refusal record and leaves the envelope and the exit code byte-identical to before the change
+- [x] With either opt-out set (`x-friction: false` or `ARGGON_NO_FRICTION=1`), nothing is written
+- [x] N identical refusals in one session produce one record under the stated dedup rule
+- [x] An eval FAIL appends one record per failed case with stable fields
+- [x] Redaction tests show no path, no secret and no item title text in any record of the new kinds
+- [x] An unwritable state dir leaves the command's envelope, exit code and refusal unchanged and the command does not crash
+- [x] No test writes outside a per-test temporary state dir
+- [x] `arggon friction --report --json` classifies and fingerprints the new record kinds
+- [x] The volume review is written on this item before the merge: records per 100 refusals and per eval run as measured, the dedup rule, and what happens at the log's line bound
 - [ ] The spec, the plan and the dated note on ADR 0024 are merged in the same PR, and the impact class is stated in the PR and on this item
-- [ ] `npm run check:plugin` and `npm run context:report -- --strict` exit 0 on the PR head
+- [x] `npm run check:plugin` and `npm run context:report -- --strict` exit 0 on the PR head
 
 ### 2026-12-21 @arggon-delivery-lead
 Work order (Stage 4, section 2) and risk triage at claim.
