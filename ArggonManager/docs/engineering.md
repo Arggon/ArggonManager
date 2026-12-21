@@ -192,6 +192,20 @@ reviewed: abc1234
 
 `reviewed:` takes a 7–40 character hexadecimal commit id (short or full, case-insensitive) in the same dated comment as the verdict; only its first occurrence counts. A verdict with no `reviewed:` line remains readable but is **unbound**: it records no revision, so sync cannot show that it still covers the PR head.
 
+**The verdict carries the verifier's evidence.** Below the `verdict:` and `reviewed:` lines, a verdict comment carries the verifier's evidence blocks verbatim — one per probe — in the verifier's existing output contract (`### <what it proves>`, `command:`, `expected:`, `observed:`, `exit:`, `does NOT prove:`). The lead pastes them; it does not retype, summarize or edit them. When no verifier ran, the verdict says so in one line. Evidence under the verdict is what lets a verdict be checked later, and `npm run loop:report` counts it by lines that start with the grammar tokens. No new format ships, and the verifier still has no tracker write.
+
+```
+### 2026-09-29 @Reviewer
+verdict: approve
+reviewed: abc1234
+### <what it proves>
+command: <the exact command, with the cwd>
+expected: <what the change claims>
+observed: <verbatim output, trimmed>
+exit: <code>
+does NOT prove: <the boundary>
+```
+
 `arggon sync --json` reports the binding separately from the verdict in `reviewFreshness` (per item carrying a verdict): `reviewed_revision`, the PR's current `head_revision`, and `freshness`:
 
 - `fresh` — the reviewed revision is the head, or every path changed between them lives under the tracker root. The verdict's own tracker commit (the `arggon comment` that recorded it) therefore does not invalidate the verdict it records.
