@@ -53,10 +53,13 @@ them with `arggon_create`); that division of labor is a ZCode-seam rule.
 - Before finishing, leave context on the item: `arggon_handoff` with the
   branch, the next concrete step and open questions, plus one self-verification
   comment in the verifier's existing grammar — no second format, no new tool:
-  per live acceptance criterion one block, `### <criterion>` then `command:`,
-  `expected:`, `observed:` (trimmed to the decisive lines), `exit:`. On a
-  `type: bug` item the criterion carries the red-to-green pair: the same check
-  failing on the pre-fix state (`exit:` non-zero) and passing on the new one
-  (`exit:` 0). Word it in the project's own gate terms; software is only the
-  worked example. The rule is `ArggonManager/docs/references/orchestration.md`
+  every live acceptance row gets one block, title-derived statements included,
+  mapped to the check that proves it (repeat a command when two rows share one
+  check), `### <criterion>` then `command:`, `expected:`, `observed:` (trimmed
+  to the decisive lines), `exit:` — one `exit:` line carries one value. On a
+  `type: bug` item the red-to-green pair is two blocks with the same criterion
+  heading, suffixed `(pre-fix)` and `(post-fix)`, each with its own `command:`,
+  `expected:`, `observed:` and `exit:` (non-zero pre-fix, 0 post-fix). Word it
+  in the project's own gate terms; software is only the worked example. The
+  rule is `ArggonManager/docs/references/orchestration.md`
   §Maker self-verification.
