@@ -31,9 +31,9 @@ Nothing is cut in this item. The full runs (2 tasks × 3 arms × 5 trials) need 
 - [x] The record restates the process metrics (self-verification compliance, scope discipline, duration, tool calls), the graders, the leakage audit, the budget and the pruning rule
 - [x] The re-registration's merge sha and date are recorded on this item before the first new run
 - [x] T3 is registered in the harness (task definition, the defect patch, its rubric and probe, the item stamp) and the probe reads red on the patched setup commit in a model-free build of every arm
-- [ ] The pilot runs at the minimum count (3 arms × 3 trials), alone, with a passed pre-flight recorded before it
-- [ ] Pilot numbers are recorded on this item with n, variance, the leakage audit result and per-arm readings for every metric
-- [ ] Nothing is cut in this item, and the full runs wait for the product manager's go-ahead after the pilot report
+- [x] The pilot runs at the minimum count (3 arms × 3 trials), alone, with a passed pre-flight recorded before it
+- [x] Pilot numbers are recorded on this item with n, variance, the leakage audit result and per-arm readings for every metric
+- [x] Nothing is cut in this item, and the full runs wait for the product manager's go-ahead after the pilot report
 
 ### 2026-12-21 @arggon-delivery-lead
 verdict: approve (a dated re-registration with one qualifying task, hypotheses and thresholds written before any run, and its threats named)
