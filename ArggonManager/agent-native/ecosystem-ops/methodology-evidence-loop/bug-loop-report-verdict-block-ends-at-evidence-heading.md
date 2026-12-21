@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [telemetry, tooling]
 created: "2026-12-21"
 updated: "2026-12-21"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-loop-report-verdict-block-ends-at-evidence-heading
 ---
 ## Context
 
