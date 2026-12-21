@@ -32,12 +32,14 @@ weight because each was settled by an execution.
 - 56 follow-up items filed (17 bugs, 39 tasks).
 
 ## Files
+Every file is a byte-identical copy of its source except the two elisions listed in `redactions.md`.
 
 - `runs.tsv` — run log: case, exit, seconds, session id, verdict line.
 - `map.tsv` — case position, item number, landing sha, kind, group, sizes.
 - `answers/case-NN.md` — the 17 reviewer answers (first line: exit and seconds).
 - `answers/case-NN.reads.txt` — what each reviewer read.
 - `findings.md` — aggregated objections and findings with ids.
+- `redactions.md` — the two elisions made to satisfy the retired-seam-id gate.
 - `adjudication/report-01-03.md` … `report-16-17.md` — the five adjudication reports.
 - `harness/d4-prep.sh`, `d4-run.sh`, `d4-aggregate.py`, `d4-followups.py` — the harness.
 

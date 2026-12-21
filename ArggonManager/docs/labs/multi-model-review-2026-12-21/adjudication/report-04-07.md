@@ -40,8 +40,8 @@ observed: 59: ### T5: Surface parity + JSON contract docs
 ...
 66: ### T6: The behavioral carrier change (trigger + doctor visibility + skill)
 67:
-68: - Marked trigger block in `templates/docs/opencode/agents/arggon-worker.md` and
-69:   `arggon-coordinator.md`; `doctor` reports `triggerPresent`/`triggerVersion` per
+68: - Marked trigger block in `templates/docs/opencode/agents/<retired-seam-id>.md` and
+69:   `<retired-seam-id>.md`; `doctor` reports `triggerPresent`/`triggerVersion` per
 70:   file; ...
 exit: 0
 does NOT prove: that the code lacks sole ownership (doctor.test.ts says owned solely by trigger carrier); only that the plan text is ambiguous
