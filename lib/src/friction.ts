@@ -526,15 +526,21 @@ export function frictionFingerprint(args: {
   errorCode: string | undefined;
   harness: string;
   majorVersion: string;
+  /** Optional record kind; absent or `capture` keeps the legacy material. */
+  kind?: "capture" | "refusal" | string;
+  /** Optional refusal class for `refusal` records. */
+  refusalClass?: string;
 }): string {
-  return sha256Hex(
-    frictionFingerprintMaterial([
-      args.commandShape,
-      args.errorCode ?? ABSENT,
-      args.harness,
-      args.majorVersion,
-    ]),
-  ).slice(0, FRICTION_FINGERPRINT_CHARS);
+  const components = [
+    args.commandShape,
+    args.errorCode ?? ABSENT,
+    args.harness,
+    args.majorVersion,
+  ];
+  if (args.kind === "refusal") {
+    components.push("refusal", args.refusalClass ?? "uncategorized");
+  }
+  return sha256Hex(frictionFingerprintMaterial(components)).slice(0, FRICTION_FINGERPRINT_CHARS);
 }
 
 /**
@@ -770,6 +776,8 @@ export type FrictionRecord = {
   node: string;
   narrative: string;
   evidence?: string;
+  kind?: "capture" | "refusal";
+  refusalClass?: string;
 };
 
 /** What a caller supplies; everything else is derived or read from the host. */
@@ -784,6 +792,10 @@ export type FrictionInput = {
   harness?: string;
   /** Optional file whose CONTENTS (never its path) are captured, capped 4000. */
   evidencePath?: string;
+  /** Optional record kind; absent reads as `capture`. */
+  kind?: "capture" | "refusal";
+  /** Optional refusal class for `refusal` records. */
+  refusalClass?: string;
 };
 
 /** Injectable seams (tests; every default is the real production behavior). */
@@ -905,6 +917,8 @@ export function buildFrictionRecord(input: FrictionInput, opts: FrictionOptions)
       errorCode,
       harness,
       majorVersion,
+      kind: input.kind,
+      refusalClass: input.refusalClass,
     }),
     reporterId: frictionReporterId(machineSalt, opts.repoAbsPath ?? resolveRepoAbsPath(opts.cwd)),
     commandShape: commandShapeCapped,
@@ -917,6 +931,8 @@ export function buildFrictionRecord(input: FrictionInput, opts: FrictionOptions)
     node: capField(process.version, FRICTION_ENV_FACT_CAP),
     narrative,
     ...(evidence !== undefined ? { evidence } : {}),
+    ...(input.kind !== undefined ? { kind: input.kind } : {}),
+    ...(input.refusalClass !== undefined ? { refusalClass: input.refusalClass } : {}),
   };
 }
 
