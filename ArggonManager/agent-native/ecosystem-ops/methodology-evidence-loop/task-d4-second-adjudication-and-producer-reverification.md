@@ -24,3 +24,18 @@ The first re-check re-adjudicates the 17 d4 findings classed as defects (9 in fi
 - [ ] Every follow-up item the second adjudication refutes is cancelled with the reason in a comment; the others are left as they are
 - [x] PR #918 is re-verified at its head by a worker on its agent definition's model: the item's gates, the acceptance probes and a reading of the diff against the review bar, recorded as a dated comment on `task-friction-machine-producer` with its evidence blocks, or followed by a fix round and a verdict bound to the new head
 - [ ] The before-and-after counts are recorded on this item, and the second reports are filed beside the first in the d4 lab record
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (re-posted at the head that passes the prose gate; one code span's delimiters widened, no word changed)
+reviewed: e95c0b10b32fd86615942fa9baca1a07a6524408
+impact class: not applicable, as before. This supersedes the approval at `f4cac7c4`, which was written before the gate ran on tracked files. No separate verifier ran; the delivery lead executed the probe below at the reviewed head.
+
+### the documents pass their gates and the copies differ from their sources in one recorded place
+command: `npx vitest run cli/src/prose-format.test.ts cli/src/agent-id-doc-contract.test.ts cli/src/spec-doc-numbers.test.ts cli/src/volatile-facts-doc-contract.test.ts`, `cmp` of the PR #918 copy against its source, `diff` of the second-adjudication copy against its source
+expected: every test passing; the #918 copy identical; the second copy differing on one line only
+observed: ` Tests 39 passed (39)`; the #918 copy identical; the second copy differs on one line (line 157, delimiters only), recorded in `redactions.md`
+exit: 0
+does NOT prove: the findings inside the reports; they were settled by the workers whose reports these are
+
+- PR #918's verdict was re-posted at code head `14f3572d4` after its fix round; row 3 is met.
+- acceptance: rows 1 to 4 met; four flips.
