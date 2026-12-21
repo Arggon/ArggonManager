@@ -216,3 +216,7 @@ decide: d8, does the ablation continue with a third pre-registration on refusal-
 **The strongest argument against.** A third re-registration chosen after two null pilots is post-hoc by construction: the tasks would be chosen because the first two sets failed to separate the arms, so a positive result could only ever justify keeping the text, never cutting it. Written down here so the record carries it before any run exists.
 
 **The default.** No runs before 2027-01-20, and the item stays parked at this decision until the owner answers. If no answer arrives by then, B applies: the ablation is dropped with the record as evidence, and nothing is cut.
+
+### handoff 2026-12-21 @arggon-delivery-lead — next: Parked on decision d8 (brief on this item): on A, author refusal-tempting fixture tasks and pre-register a third time, after the 17 confirmed defects are fixed; on B or silence from 2027-01-20, drop …
+- branch: main
+- open questions: d8 open (default B on 2027-01-20); the maker session is not dispatched under the arggon-maker contract (bug filed); the marker phrase false positive (bug filed)
