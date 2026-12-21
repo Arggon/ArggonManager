@@ -141,3 +141,8 @@ exit: 0
 does NOT prove: the rubric, which was never reached on a conclusive run
 
 Consequences: both channels are one harness defect, filed as `bug-ablation-replica-leaks-experiment-to-maker` (the identity's name, and the process view of the host). The disk quota is an operating fault of this run, not of the design: each replica is about 406 MB on a tmpfs that earlier scratch had filled; the scratch is removed and the rerun needs 9 replicas, about 3.7 GB. The rerun happens after the fix merges, alone, with a new seed fixed here before it.
+
+### 2026-12-21 @arggon-delivery-lead
+before the second run of the new pilot (delivery lead, Stage 4, 2026-12-21). The defect of attempt 1 is closed on `main`: PR #931 (`8af84c016fe10072c2f24cb1e0d3d0528f955f1e`) gives the replica a neutral identity and starts every maker session inside its own process view, refusing the run before any dispatch when the namespace is unavailable; both carry red-then-green tests and built-in checks that the lead reproduced on an arm A dry run.
+
+Fixed before the run: the seed is 804528. Same command as attempt 1, from merged `main` at `8af84c016`, after `--preflight`, alone: no other model-driven work runs while it does. The tmpfs holds 7.7 GB free, enough for nine replicas of about 406 MB. Attempt 1's four runs stay excluded as recorded; this is a fresh block of nine.
