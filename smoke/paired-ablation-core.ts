@@ -380,17 +380,17 @@ export function scheduleBatches<T>(
   return steps;
 }
 
-export type SessionRecord = { id: string; systemPrompts: string[] };
+export type SessionRecord = { id: string; userMessages: string[] };
 
 /**
  * The session-history audit over one hermetic store: exactly one session, its
- * id equal to the transcript's, exactly one system prompt naming the maker
- * agent. Any fault records the run `contaminated`.
+ * id equal to the transcript's, and its single `type='user'` message starts
+ * with the stamped prompt. Any fault records the run `contaminated`.
  */
 export function sessionHistoryFaults(
   sessions: SessionRecord[],
   expectedSessionId: string,
-  agentName: string,
+  stampedPrompt: string,
 ): string[] {
   const faults: string[] = [];
   if (sessions.length !== 1)
@@ -401,10 +401,12 @@ export function sessionHistoryFaults(
       faults.push(
         `session id ${session.id} does not equal the transcript's session id ${expectedSessionId}`,
       );
-    const naming = session.systemPrompts.filter((prompt) => prompt.includes(agentName));
-    if (session.systemPrompts.length !== 1 || naming.length !== 1)
+    const messages = session.userMessages;
+    if (messages.length !== 1 || !messages[0]?.startsWith(stampedPrompt))
       faults.push(
-        `expected exactly one system prompt naming ${agentName}, found ${naming.length} of ${session.systemPrompts.length}`,
+        `expected exactly one user message starting with the stamped prompt, found ${messages.length} message(s)${
+          messages.length === 1 ? " not starting with the stamped prompt" : ""
+        }`,
       );
   }
   return faults;

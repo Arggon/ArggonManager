@@ -455,28 +455,31 @@ describe("M6 — a different served model at the re-flight stops the block; rema
   });
 });
 
-describe("M7 — the session-history audit: one session, transcript's id, one maker system prompt", () => {
-  const good = [{ id: "ses_1", systemPrompts: ["You are arggon-maker, working one item."] }];
+describe("M7 — the session-history audit: one session, transcript's id, one user message carrying the stamped prompt", () => {
+  const stamped = "You are working one tracker item in this repository as the maker.";
+  const good = [{ id: "ses_1", userMessages: [stamped] }];
 
   it("a matching store has no faults", () => {
-    expect(sessionHistoryFaults(good, "ses_1", "arggon-maker")).toEqual([]);
+    expect(sessionHistoryFaults(good, "ses_1", stamped)).toEqual([]);
   });
 
-  it("two sessions, a mismatched id, or a second system prompt each fault", () => {
-    expect(sessionHistoryFaults([...good, good[0]], "ses_1", "arggon-maker")).toHaveLength(1);
-    expect(sessionHistoryFaults(good, "ses_other", "arggon-maker")).toHaveLength(1);
+  it("two sessions, a mismatched id, a second user message, or a differing prompt each fault", () => {
+    expect(
+      sessionHistoryFaults([...good, { id: "ses_1", userMessages: [stamped] }], "ses_1", stamped),
+    ).toHaveLength(1);
+    expect(sessionHistoryFaults(good, "ses_other", stamped)).toHaveLength(1);
     expect(
       sessionHistoryFaults(
-        [{ id: "ses_1", systemPrompts: ["arggon-maker prompt", "a second prompt"] }],
+        [{ id: "ses_1", userMessages: [stamped, "a second message"] }],
         "ses_1",
-        "arggon-maker",
+        stamped,
       ),
     ).toHaveLength(1);
     expect(
       sessionHistoryFaults(
-        [{ id: "ses_1", systemPrompts: ["an unnamed prompt"] }],
+        [{ id: "ses_1", userMessages: ["a different prompt"] }],
         "ses_1",
-        "arggon-maker",
+        stamped,
       ),
     ).toHaveLength(1);
   });
