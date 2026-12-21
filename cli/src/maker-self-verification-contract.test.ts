@@ -45,6 +45,10 @@ const RESTATEMENT_RULE = [
   "restating the problem in your own words",
   "smallest change that satisfies the acceptance contract",
   "inline (trivial) stays untouched",
+  "Post it before any other action on the item",
+  "Problem, in my words: greet.mjs prints",
+  "so the check fails.` and `Smallest change that satisfies the",
+  "acceptance contract: correct the string in greet.mjs; no other file.",
 ];
 
 /** The before-handoff half: the verifier's grammar, reused, plus the bug pair. */
@@ -101,6 +105,9 @@ describe("maker self-verification contract: template pin", () => {
     expect(carries(home, ["### Maker self-verification (dispatched makers)"])).toEqual([]);
     expect(
       carries(home, [
+        "Post it before any other action on the item",
+        "Problem, in my words: greet.mjs prints",
+        "acceptance contract: correct the string in greet.mjs; no other file.",
         "one grammar, no second format, no new tool, no new command",
         "every live acceptance row gets one block",
         "title-derived statements included",
