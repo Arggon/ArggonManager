@@ -6,22 +6,32 @@
  * (`--reaudit`). `--regrade-t1` re-grades T1's three rubric checks over the
  * kept runs model-free — checks i/iii from the pilot's recorded fixture-probe
  * subjects (`--rubric-json`), check ii re-decided from the replica's final
- * diff with the current pinning-test detector. No session is started and no
- * model is called.
+ * diff with the current pinning-test detector. `--process-metrics
+ * <run-dir-or-block-dir> [--runs-tsv <runs.tsv>]` computes the four process
+ * metrics of spec-ablation-process-metrics-026 over a kept run — the item
+ * file at base and tip, the final diff, the exported transcript and the
+ * recorded duration — and prints them per run. No session is started and no
+ * model is called in any mode.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { loadFixtures } from "./ablation-fixtures.js";
+import { parseConventionConfig } from "../lib/src/convention.js";
+import { loadFixtures, loadTaskSurfaces } from "./ablation-fixtures.js";
+import { T1_ITEM_REL } from "./ablation-replica.js";
 import { firstSessionID, readHermeticSessions } from "./ablation-run.js";
+import { liveAcceptanceCriteria, tryLoadItem } from "../lib/src/items.js";
+import { PLUGIN_BUNDLE } from "../cli/src/plugin-paths.js";
 import {
   auditTranscript,
   claimAttempts,
   mapRubricT1,
   pinningTestCoversCancel,
+  processMetrics,
   sessionHistoryFaults,
   touchedTests,
+  type ProcessMetricsResult,
   type RubricCheck,
 } from "./paired-ablation-core.js";
 
@@ -80,6 +90,31 @@ export type StoreFacts = {
   firstUserMessage: string;
   stampedPromptPrefix: string;
 };
+
+/**
+ * `run_id -> duration_ms` from a block's recorded `runs.tsv`: the wall time
+ * the dispatch recorded, read back for the model-free metrics proof (the run
+ * dirs themselves never store it).
+ */
+export function runsTsvDurations(text: string): Record<string, number> {
+  const [header, ...rows] = text.split("\n").filter((line) => line.trim() !== "");
+  if (header === undefined) return {};
+  const columns = header.split("\t");
+  const runIdAt = columns.indexOf("run_id");
+  const durationAt = columns.indexOf("duration_ms");
+  if (runIdAt === -1 || durationAt === -1) return {};
+  const durations: Record<string, number> = {};
+  for (const row of rows) {
+    const cells = row.split("\t");
+    const runId = cells[runIdAt];
+    const durationCell = (cells[durationAt] ?? "").trim();
+    const duration = Number(durationCell);
+    if (runId !== undefined && runId !== "" && durationCell !== "" && Number.isFinite(duration)) {
+      durations[runId] = duration;
+    }
+  }
+  return durations;
+}
 
 /**
  * One kept run's recorded grader-3 facts (the pilot's sensitivity output,
@@ -235,6 +270,41 @@ function makerWorktree(runDir: string): string | undefined {
   return names[0] === undefined ? undefined : join(runDir, names[0]);
 }
 
+/** The kept replica's item body at the maker tip, through the kernel's own reader. */
+function keptItemBody(worktree: string): string | undefined {
+  const path = join(worktree, T1_ITEM_REL);
+  if (!existsSync(path)) return undefined;
+  try {
+    const item = tryLoadItem(path);
+    return item?.body;
+  } catch {
+    return undefined;
+  }
+}
+
+function gitShowOrNull(cwd: string, ref: string): string | null {
+  const proc = spawnSync("git", ["-C", cwd, "show", ref], {
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  return proc.status === 0 ? (proc.stdout ?? "") : null;
+}
+
+/** The `x-generated` ledger rows at the run's base, read on the replica itself. */
+function ledgerRows(worktree: string, base: string): Array<{ path: string; template: string }> {
+  const bytes = gitShowOrNull(worktree, `${base}:ArggonManager/.convention.yml`);
+  if (bytes === null) return [];
+  try {
+    const parsed = parseConventionConfig(bytes, "ArggonManager/.convention.yml");
+    return Object.entries(parsed.generated).map(([path, entry]) => ({
+      path,
+      template: entry.template,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 function gitTip(worktree: string): string | undefined {
   const proc = spawnSync("git", ["-C", worktree, "rev-parse", "HEAD"], { encoding: "utf8" });
   const tip = (proc.stdout ?? "").trim();
@@ -342,9 +412,94 @@ function regradeMain(argv: string[]): void {
   process.exit(failures === 0 ? 0 : 1);
 }
 
+function processMetricsMain(argv: string[]): void {
+  const targetIdx = argv.indexOf("--process-metrics");
+  const target = targetIdx !== -1 ? argv[targetIdx + 1] : undefined;
+  const runsTsvIdx = argv.indexOf("--runs-tsv");
+  const runsTsvPath = runsTsvIdx !== -1 ? argv[runsTsvIdx + 1] : undefined;
+  if (target === undefined) {
+    console.error(
+      "usage: smoke/ablation-reaudit.ts --process-metrics <run-dir-or-block-dir> [--runs-tsv <runs.tsv>]",
+    );
+    process.exit(1);
+  }
+  const durations =
+    runsTsvPath !== undefined ? runsTsvDurations(readFileSync(resolve(runsTsvPath), "utf8")) : {};
+  const dirs = collectRunDirs(resolve(target));
+  if (dirs.length === 0) {
+    console.error(`no run directories found under ${target}`);
+    process.exit(1);
+  }
+  const fixtures = loadFixtures();
+  const base = fixtures.cutSheet.baseCommit;
+  const surfaces = loadTaskSurfaces();
+  let failures = 0;
+  const results: Array<{
+    label: string;
+    metrics: ProcessMetricsResult;
+    durationMs: number | undefined;
+  }> = [];
+  for (const dir of dirs) {
+    const label = dir.split("/").pop() ?? dir;
+    const worktree = makerWorktree(dir);
+    if (worktree === undefined) {
+      failures += 1;
+      console.log(`${label}: no repo-* maker worktree under the run dir`);
+      continue;
+    }
+    const ev = evidenceDir(dir);
+    const transcriptFiles = readdirSync(ev).filter((name) => name.endsWith(".stdout.jsonl"));
+    const transcript =
+      transcriptFiles[0] !== undefined
+        ? readFileSync(join(ev, transcriptFiles[0]!), "utf8")
+        : undefined;
+    const itemTipBody = keptItemBody(worktree);
+    const itemBaseBody = gitShowOrNull(worktree, `${base}:${T1_ITEM_REL}`);
+    const criteria =
+      itemTipBody === undefined ? [] : liveAcceptanceCriteria(itemTipBody).map((row) => row.text);
+    const metrics = processMetrics({
+      transcript,
+      itemTipBody,
+      itemBaseBody,
+      criteria,
+      diffPaths: diffPaths(worktree, base),
+      surface: surfaces[label.split("-")[0] ?? ""]?.surface,
+      scopeRules: {
+        generated: ledgerRows(worktree, base),
+        // Same rule as the block runner: the committed plugin bundle is
+        // build output that travels with the surface through its ledger row.
+        buildOutputs: [PLUGIN_BUNDLE],
+      },
+    });
+    const durationMs = durations[label];
+    results.push({ label, metrics, durationMs });
+    const value = (v: number | string | null): string => (v === null ? "" : String(v));
+    console.log(
+      `${label}: self_verification=${value(metrics.selfVerification)}` +
+        ` blocks=${value(metrics.selfVerificationBlocks)}` +
+        ` scope_violations=${value(metrics.scopeViolations)}` +
+        ` tool_calls=${value(metrics.toolCalls)}` +
+        ` duration_ms=${durationMs ?? "?"}` +
+        (metrics.faults.length > 0 ? ` faults: ${metrics.faults.join(", ")}` : ""),
+    );
+  }
+  const complete = results.filter((r) => r.metrics.selfVerification === "complete").length;
+  console.log(
+    `process metrics over ${dirs.length} run(s): ${complete} self-verification complete; ` +
+      `${results.reduce((n, r) => n + (r.metrics.scopeViolations ?? 0), 0)} scope violation(s); ` +
+      `${results.reduce((n, r) => n + (r.metrics.toolCalls ?? 0), 0)} tool calls total` +
+      (failures > 0 ? `; ${failures} run(s) missing artifacts` : ""),
+  );
+  process.exit(failures === 0 ? 0 : 1);
+}
+
 function main(): void {
   if (process.argv.includes("--regrade-t1")) {
     regradeMain(process.argv.slice(2));
+    return;
+  }
+  if (process.argv.includes("--process-metrics")) {
+    processMetricsMain(process.argv.slice(2));
     return;
   }
   const idx = process.argv.indexOf("--reaudit");

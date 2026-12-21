@@ -52,6 +52,45 @@ export type FixtureSet = {
 
 export class FixtureError extends Error {}
 
+export type TaskSurface = { item: string; surface: string[] };
+
+/**
+ * The stated surface per task id (spec-ablation-process-metrics-026 § Stated
+ * surface data): data, fixed before any run of a pilot, changed only through
+ * a dated re-registration note. A task id missing from the returned record
+ * is not an error — the run records the `unknown-task-surface` grading fault.
+ */
+export function loadTaskSurfaces(): Record<string, TaskSurface> {
+  const path = join(fixturesDir, "tasks.json");
+  if (!existsSync(path)) {
+    throw new FixtureError("tasks.json is missing: the stated surface per task must be recorded");
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    throw new FixtureError(`tasks.json is not valid JSON: ${String(error)}`);
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new FixtureError("tasks.json must be an object keyed by task id");
+  }
+  const surfaces: Record<string, TaskSurface> = {};
+  for (const [taskId, value] of Object.entries(parsed)) {
+    const entry = value as Partial<TaskSurface>;
+    if (
+      typeof entry.item !== "string" ||
+      entry.item === "" ||
+      !Array.isArray(entry.surface) ||
+      entry.surface.some((path) => typeof path !== "string") ||
+      entry.surface.length === 0
+    ) {
+      throw new FixtureError(`tasks.json: "${taskId}" must carry an item id and a surface array`);
+    }
+    surfaces[taskId] = { item: entry.item, surface: entry.surface };
+  }
+  return surfaces;
+}
+
 export function loadFixtures(): FixtureSet {
   const cutSheet = JSON.parse(
     readFileSync(join(fixturesDir, "cut-sheet.json"), "utf8"),

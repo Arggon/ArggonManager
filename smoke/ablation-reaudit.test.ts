@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reauditOne, regradeT1 } from "./ablation-reaudit.js";
+import { reauditOne, regradeT1, runsTsvDurations } from "./ablation-reaudit.js";
 
 describe("reauditOne — model-free session-history re-audit", () => {
   const stamped = "You are working one tracker item in this repository as the maker.";
@@ -90,5 +90,21 @@ describe("regradeT1 — model-free rubric re-grade over a kept run", () => {
     });
     expect(result.pinningTestInDiff).toBe(true);
     expect(result.score).toBe(1 / 3);
+  });
+});
+
+describe("runsTsvDurations — reads the recorded duration column from a block's runs.tsv", () => {
+  it("maps run_id to duration_ms and skips missing or non-numeric cells", () => {
+    const tsv = [
+      "run_id\tarm\tduration_ms\toutcome",
+      "T1-t1-a\tA\t1234\tpass-scored",
+      "T1-t2-b\tB\t\tnot-run",
+      "T1-t3-c\tC\tnot-a-number\tcontaminated",
+    ].join("\n");
+    expect(runsTsvDurations(tsv)).toEqual({ "T1-t1-a": 1234 });
+  });
+
+  it("a runs.tsv without a duration_ms column maps nothing", () => {
+    expect(runsTsvDurations("run_id\toutcome\nx\tpass-scored")).toEqual({});
   });
 });

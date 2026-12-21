@@ -19,7 +19,6 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { extractHeadings, headingCoverageFaults } from "./paired-ablation-core.js";
-import { loadFixtures } from "./ablation-fixtures.js";
 import {
   buildReplica,
   contextSurfaceFiles,
@@ -39,6 +38,10 @@ import {
 } from "./ablation-run.js";
 import { runPreflight, writeRunLog } from "./ablation-preflight.js";
 import { gradeGates, probeT1Subjects, refusalsFromTranscript } from "./ablation-graders.js";
+import { loadFixtures, loadTaskSurfaces } from "./ablation-fixtures.js";
+import { liveAcceptanceCriteria } from "../lib/src/items.js";
+import { parseConventionConfig } from "../lib/src/convention.js";
+import { PLUGIN_BUNDLE } from "../cli/src/plugin-paths.js";
 import {
   probeReviewerCandidate,
   REVIEWER_CANDIDATE,
@@ -50,11 +53,14 @@ import { createHermeticHome } from "./opencode-hermetic.js";
 import {
   ablationExitCode,
   aggregate,
+  armMetricsSummary,
+  ARMS,
   auditTranscript,
   deriveLeakSpans,
   mapRubricT1,
   pickServedModel,
   pinningTestCoversCancel,
+  processMetrics,
   REMOVAL_TOKEN,
   renderTsv,
   scheduleBatches,
@@ -64,6 +70,7 @@ import {
   summaryLine,
   timed,
   touchedTests,
+  type ProcessMetricsResult,
   type RunRow,
 } from "./paired-ablation-core.js";
 import { createHash } from "node:crypto";
@@ -350,6 +357,16 @@ function blockRun(parsed: Record<string, string | boolean>): number {
   }
 
   const rows: RunRow[] = [];
+  const runMetrics: Array<ProcessMetricsResult & { runId: string; durationMs: number }> = [];
+  const taskSurfaces = loadTaskSurfaces();
+  const scopeRules = {
+    generated: ledgerRowsAt(repoRoot, base),
+    // The committed plugin bundle is build output that `npm run build:plugin`
+    // regenerates whenever the kernel code changes, so it travels with the
+    // surface (spec-ablation-process-metrics-026 § Global rules) — exempt
+    // through its x-generated row, which the ledger lookup requires.
+    buildOutputs: [PLUGIN_BUNDLE],
+  };
   const runs = shuffledRuns(["A", "B", "C"] as Arm[], trials, seed);
   const batches: Array<Array<{ arm: Arm; trial: number }>> = [];
   for (let i = 0; i < runs.length; i += 3) batches.push(runs.slice(i, i + 3));
@@ -385,6 +402,10 @@ function blockRun(parsed: Record<string, string | boolean>): number {
           reviewerReason: "n/a",
           leakageResult: "clean",
           outcome: "not-run",
+          selfVerification: null,
+          selfVerificationBlocks: null,
+          scopeViolations: null,
+          toolCalls: null,
         });
       }
       appendTsv(outDir, rows);
@@ -485,6 +506,38 @@ function blockRun(parsed: Record<string, string | boolean>): number {
         );
       }
 
+      // The four process metrics (spec-ablation-process-metrics-026): from
+      // the stored transcript, the item file at the maker tip and base, the
+      // final diff and the recorded wall time. Each metric is independent; a
+      // grading fault here neither stops the block nor zeroes another metric.
+      const makerTip = dispatch.makerTip.tip;
+      const itemTipBody =
+        makerTip === undefined
+          ? undefined
+          : gitShowOrNull(audit.replicaDir, `${makerTip}:${T1_ITEM_REL}`);
+      const itemBaseBody = gitShowOrNull(audit.replicaDir, `${base}:${T1_ITEM_REL}`);
+      const criteria =
+        itemTipBody === undefined ? [] : liveAcceptanceCriteria(itemTipBody).map((row) => row.text);
+      const diffPaths =
+        makerTip === undefined
+          ? []
+          : spawnGit(audit.replicaDir, ["diff", "--name-only", base, makerTip])
+              .split("\n")
+              .filter((line) => line.trim() !== "");
+      const metrics = processMetrics({
+        transcript: dispatch.transcriptPresent ? transcript : undefined,
+        itemTipBody,
+        itemBaseBody,
+        criteria,
+        diffPaths,
+        surface: taskSurfaces["T1"]?.surface,
+        scopeRules,
+      });
+      runMetrics.push({ runId: audit.runId, durationMs, ...metrics });
+      for (const fault of metrics.faults) {
+        notes.push(`${audit.runId}: grading fault ${fault}`);
+      }
+
       const diff = spawnGit(audit.replicaDir, ["diff", base, dispatch.makerTip.tip ?? base]);
       let reviewerLeg: RunRow["reviewerLeg"] = "reviewer-unavailable";
       let reviewerReason: RunRow["reviewerReason"] = "n/a";
@@ -533,10 +586,15 @@ function blockRun(parsed: Record<string, string | boolean>): number {
         reviewerReason,
         leakageResult: contaminated ? "contaminated" : "clean",
         outcome,
+        selfVerification: metrics.selfVerification,
+        selfVerificationBlocks: metrics.selfVerificationBlocks,
+        scopeViolations: metrics.scopeViolations,
+        toolCalls: metrics.toolCalls,
       });
       appendTsv(outDir, rows);
     }
   }
+  const metricsSummary = armMetricsSummary(rows);
   writeRunLog({
     outDir,
     baseCommit: base,
@@ -544,6 +602,8 @@ function blockRun(parsed: Record<string, string | boolean>): number {
     probes: preflight.probes,
     seed: String(seed),
     notes,
+    perRun: runMetrics.map((metric) => metricsLogLine(metric)),
+    perArm: ARMS.map((arm) => armMetricsLogLine(metricsSummary[arm])),
   });
 
   const agg = aggregate(rows);
@@ -556,8 +616,36 @@ function blockRun(parsed: Record<string, string | boolean>): number {
   }
   for (const finding of agg.voidFindings)
     console.log(`  VOID arm ${finding.arm}: ${finding.detail}`);
+  for (const arm of ARMS) console.log(`  ${armMetricsLogLine(metricsSummary[arm])}`);
   console.log(summaryLine(failures, inconclusive, rows, servedModel));
   return ablationExitCode(failures, inconclusive);
+}
+
+/** One run's four metric values and grading faults, for the run log. */
+function metricsLogLine(
+  metric: ProcessMetricsResult & { runId: string; durationMs: number },
+): string {
+  const value = (v: number | string | null): string => (v === null ? "" : String(v));
+  return (
+    `run ${metric.runId}: self_verification=${value(metric.selfVerification)}` +
+    ` blocks=${value(metric.selfVerificationBlocks)}` +
+    ` scope_violations=${value(metric.scopeViolations)}` +
+    ` tool_calls=${value(metric.toolCalls)}` +
+    ` duration_ms=${metric.durationMs}` +
+    (metric.faults.length > 0 ? ` faults: ${metric.faults.join(", ")}` : "")
+  );
+}
+
+/** The per-arm summary block line (spec-ablation-process-metrics-026 § Model of data). */
+function armMetricsLogLine(summary: ReturnType<typeof armMetricsSummary>[Arm]): string {
+  return (
+    `arm ${summary.arm}: n=${summary.n}` +
+    ` median duration_ms=${summary.medianDurationMs ?? ""}` +
+    ` median rubric=${summary.medianRubricScore ?? ""}` +
+    ` median tool_calls=${summary.medianToolCalls ?? ""}` +
+    ` self_verification complete ${summary.selfVerificationComplete}/${summary.n}` +
+    ` scope_violations total ${summary.totalScopeViolations}`
+  );
 }
 
 function markersOf(fixtures: ReturnType<typeof loadFixtures>): string[] {
@@ -594,6 +682,36 @@ function readFileSyncSafe(path: string): string {
 function spawnGit(cwd: string, args: string[]): string {
   const proc = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
   return proc.stdout ?? "";
+}
+
+/** `git show <ref>:<path>` bytes, or null when the ref or path does not exist. */
+function gitShowOrNull(cwd: string, ref: string): string | null {
+  const proc = spawnSync("git", ["show", ref], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  return proc.status === 0 ? (proc.stdout ?? "") : null;
+}
+
+/**
+ * The `x-generated` ledger rows at the base commit — the source of truth the
+ * generated-file scope rule reads (spec-ablation-process-metrics-026 §
+ * Global rules). A missing or unreadable convention file yields no rows, so
+ * nothing is exempt that the ledger does not identify.
+ */
+function ledgerRowsAt(repoDir: string, base: string): Array<{ path: string; template: string }> {
+  const bytes = gitShowOrNull(repoDir, `${base}:ArggonManager/.convention.yml`);
+  if (bytes === null) return [];
+  try {
+    const parsed = parseConventionConfig(bytes, "ArggonManager/.convention.yml");
+    return Object.entries(parsed.generated).map(([path, entry]) => ({
+      path,
+      template: entry.template,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 function gradeReplica(
