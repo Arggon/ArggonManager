@@ -102,7 +102,7 @@ export type DispatchResult = {
   makerTip: MakerTip;
 };
 
-function firstSessionID(transcript: string): string | undefined {
+export function firstSessionID(transcript: string): string | undefined {
   for (const line of transcript.split("\n")) {
     if (!line.trim().startsWith("{")) continue;
     try {
