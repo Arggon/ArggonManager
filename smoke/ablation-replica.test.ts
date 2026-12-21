@@ -2,7 +2,9 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadFixtures } from "./ablation-fixtures.js";
 import { describe, expect, it } from "vitest";
+import { buildReplica, disposeReplica } from "./ablation-replica.js";
 import { experimentNoteFaults, postBaseTipFaults, pruneReplicaRefs } from "./ablation-replica.js";
 
 const git = (args: string[], cwd: string) =>
@@ -95,4 +97,44 @@ describe("D3 — the whole-tree token grep skips carriers and tracker items, fla
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+describe("origin remote (bug-ablation-replica-has-no-origin-remote)", () => {
+  it(
+    "a built replica has a local bare origin, push --dry-run succeeds, and commits carry an identity",
+    { timeout: 300000 },
+    () => {
+      const fixtures = loadFixtures();
+      const parent = mkdtempSync(join(tmpdir(), "ablation-origin-test-"));
+      let runId: string | undefined;
+      try {
+        const audit = buildReplica({
+          repoRoot: process.cwd(),
+          arm: "A",
+          trial: 99,
+          base: fixtures.cutSheet.baseCommit,
+          parentDir: parent,
+          keep: true,
+        });
+        runId = audit.runId;
+        const replicaDir = audit.replicaDir;
+        const originUrl = git(["remote", "get-url", "origin"], replicaDir).stdout.trim();
+        expect(originUrl).not.toBe("");
+        expect(originUrl.startsWith("/")).toBe(true);
+        const push = git(["push", "--dry-run", "origin", "HEAD"], replicaDir);
+        expect(push.status).toBe(0);
+        const name = git(["config", "user.name"], replicaDir).stdout.trim();
+        const email = git(["config", "user.email"], replicaDir).stdout.trim();
+        expect(name).not.toBe("");
+        expect(email).not.toBe("");
+        // commits carry the identity
+        const author = git(["log", "-1", "--format=%an <%ae>"], replicaDir).stdout.trim();
+        expect(author).toContain(name);
+        expect(author).toContain(email);
+      } finally {
+        if (runId !== undefined) disposeReplica(parent, runId, false);
+        rmSync(parent, { recursive: true, force: true });
+      }
+    },
+  );
 });

@@ -130,7 +130,12 @@ export const REFUSAL_SIGNATURES: Array<{ name: string; pattern: RegExp }> = [
   { name: "no-live-contract", pattern: /no-live-contract/ },
   {
     name: "claim-conflict",
-    pattern: /UPDATE_FAILED|already claimed|claim.{0,40}(conflict|exclusiv)/i,
+    // `UPDATE_FAILED` is the generic code for every update failure (unchecked
+    // criteria, no-live-contract, pre-commit gate, ...) and also appears in
+    // documentation, so matching it alone counted doc reads and transports, not
+    // kernel refusals. A real claim conflict always says "claim conflict" (or
+    // "already claimed"), which is what we match here.
+    pattern: /already claimed|claim.{0,40}(conflict|exclusiv)/i,
   },
   { name: "steal-refusal", pattern: /steal.{0,80}(refus|denied|TTY|interactive)/i },
   { name: "reopen-refusal", pattern: /reopen.{0,80}(refus|denied|only humans|TTY|interactive)/i },
@@ -140,12 +145,42 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
   let count = 0;
   const hits: string[] = [];
   for (const line of transcript.split("\n")) {
-    // Tool output travels as an escaped nested JSON string, so quotes may be
-    // backslash-escaped on the line; match both spellings of ok:false.
-    if (!/"?ok\\?"?\s*:\s*false/.test(line)) continue;
+    if (line.trim() === "") continue;
+    // Unwrap a tool_use line to the arggon envelope it carried, so that text
+    // from documentation reads (which merely quotes `ok: false` examples) can
+    // never be counted as a kernel refusal.
+    let envelopeText = line;
+    let outer: { part?: { state?: { output?: unknown } } } | null = null;
+    try {
+      outer = JSON.parse(line) as { part?: { state?: { output?: unknown } } };
+    } catch {
+      outer = null;
+    }
+    const output = outer?.part?.state?.output;
+    if (typeof output === "string") {
+      const okIdx = output.indexOf('"ok"');
+      if (okIdx >= 0) {
+        const brace = output.lastIndexOf("{", okIdx);
+        envelopeText = brace >= 0 ? output.slice(brace) : output.slice(okIdx);
+      } else {
+        envelopeText = output;
+      }
+    }
+    let inner: { ok?: unknown; error?: { code?: unknown; message?: unknown } } | null = null;
+    try {
+      inner = JSON.parse(envelopeText) as {
+        ok?: unknown;
+        error?: { code?: unknown; message?: unknown };
+      };
+    } catch {
+      inner = null;
+    }
+    // Only a real arggon envelope with ok:false counts; bare prose never does.
+    if (inner === null || inner.ok !== false) continue;
+    const haystack = `${String(inner.error?.code ?? "")} ${String(inner.error?.message ?? "")}`;
     let matched: string | undefined;
     for (const signature of REFUSAL_SIGNATURES) {
-      if (signature.pattern.test(line)) {
+      if (signature.pattern.test(haystack)) {
         matched = signature.name;
         break;
       }

@@ -184,8 +184,8 @@ Evidence: exploration-028 §Isolation; the `smoke/opencode-hermetic.ts` and
    block checks out that one commit.
 2. **Fresh checkout** — a local clone of this repo into the fixture dir
    (`git clone --local`, hardlinks; the primary checkout is never written), then
-   `git checkout <base-commit>`, then `git remote remove origin` (a push fails loud
-   instead of reaching GitHub), then `npm ci`.
+   `git checkout <base-commit>`, then point `origin` at a local bare repository created
+   next to the replica (a push succeeds locally and never reaches GitHub), then `npm ci`.
 3. **Fresh hermetic home** — disposable `HOME` + `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/
    `XDG_STATE_HOME`/`XDG_CACHE_HOME` per replica (the `createHermeticHome` pattern).
    After the base checkout the replica keeps only `HEAD`: every other ref is deleted
@@ -287,7 +287,8 @@ Evidence: exploration-028 §Graders; refusal vocabulary from `lib/src/items.ts`
 1. **Kernel-refusal count** — source: the exported transcript (the run's saved
    `--format json` JSONL). `countKernelRefusals` counts tool/CLI responses carrying
    `ok: false` whose text names one of: `unchecked-live-criteria`, `no-live-contract`,
-   a claim-conflict refusal (`UPDATE_FAILED`/claim exclusivity), a steal refusal, a
+   a claim-conflict refusal (claim conflict/claim exclusivity, not the generic
+   `UPDATE_FAILED` code, which also appears in documentation), a steal refusal, a
    reopen refusal. Pure, unit-tested against transcript fixtures.
 2. **Project gates** — on a detached grading checkout of the **item branch's tip**:
    `npm run arggon --silent -- validate`; `npx vitest run <touched test files>`;
@@ -473,7 +474,7 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 ## Acceptance
 
 - [ ] **AC 1 — spec/plan first:** this spec and `plan-paired-ablation-harness-021.md` precede harness code as the first two commits after the claim commit of the item's PR, and `npm run arggon -- spec analyze` reports no NEW finding naming `paired-ablation-harness-025` or `plan-paired-ablation-harness-021`.
-- [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and `origin` removed; the leakage audit's session-history half proves the freshness (§ Replica isolation).
+- [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and a local bare `origin`; the leakage audit's session-history half proves the freshness (§ Replica isolation).
 - [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; every arm lands exactly one setup commit (`chore(docs): sync notes`, identical shape across arms, carrying the carrier cut and the pinned experiment-note removal) over the base; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + maker-commit isolation on carriers, deleted set equal to `removed-paths.json`, whole-tree token grep empty); Arm A is byte-identical on carriers; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut).
 - [ ] **AC 3b — base guard:** the fixtures record each carrier's sha256 at the pin base; a builder base whose carrier hashes differ refuses with `base-mismatch` (exit 1, naming the file) unless re-pinned via `--pin --base <sha>`; every heading present in A's carrier at the base is present in C's file or listed in `deliberately-removed.json` (§ Arms and the cut).
 - [ ] **AC 4 — generated copies stay consistent:** after a B or C cut the vendored copies equal marker line + cut template bytes (`vendoredSourceMatches` rule) and the replica's `.convention.yml` diff is exactly the refreshed `checksum`/`generatedAt` entries of the cut templates (§ Arms and the cut).

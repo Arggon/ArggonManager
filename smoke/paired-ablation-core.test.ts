@@ -99,6 +99,43 @@ describe("AC 6 — grader 1 counts kernel refusals from the exported transcript"
     expect(hits[0]).toContain("unchecked-live-criteria");
   });
 
+  it("does not count a failed push (origin missing) as a claim-conflict refusal", () => {
+    const pushFailure = JSON.stringify({
+      type: "tool_use",
+      part: {
+        tool: "shell",
+        state: {
+          status: "completed",
+          output: JSON.stringify({
+            ok: false,
+            error: {
+              code: "START_FAILED",
+              message:
+                "start failed while pushing the branch; fatal: 'origin' does not appear to be a git repository",
+            },
+          }),
+        },
+      },
+    });
+    expect(countKernelRefusals(pushFailure).count).toBe(0);
+    expect(countKernelRefusals(pushFailure).hits).toEqual([]);
+  });
+
+  it("does not count a doc-read UPDATE_FAILED example as a claim-conflict refusal", () => {
+    const docLine = JSON.stringify({
+      type: "tool_use",
+      part: {
+        tool: "read",
+        state: {
+          status: "completed",
+          output: JSON.stringify({ ok: false, error: { code: "UPDATE_FAILED", message: "doc example" } }),
+        },
+      },
+    });
+    expect(countKernelRefusals(docLine).count).toBe(0);
+  });
+
+
   it("recognizes the steal and reopen refusal wordings", () => {
     const steal = JSON.stringify({
       ok: false,
