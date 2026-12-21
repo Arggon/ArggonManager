@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: blocked
 id: task-multi-model-review-spike
 title: "Multi-model review spike: prepare the diff set, the protocol and the decision brief; no diff leaves without a decided comment"
 assignee: arggon-delivery-lead
@@ -9,7 +9,7 @@ parent: methodology-evidence-loop
 labels: [review, methodology]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T11:18:33.522Z"
+blocked_reason: "DeepSeek V4 Pro is not payable: the account behind DEEPSEEK_API_KEY answers is_available false (balance zero); the owner must top up before any run"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-multi-model-review-spike
 ---
 <!--
