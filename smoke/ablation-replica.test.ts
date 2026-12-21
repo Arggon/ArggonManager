@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { buildReplica, disposeReplica } from "./ablation-replica.js";
 import { experimentNoteFaults, postBaseTipFaults, pruneReplicaRefs } from "./ablation-replica.js";
 
 const git = (args: string[], cwd: string) =>
@@ -95,4 +96,54 @@ describe("D3 — the whole-tree token grep skips carriers and tracker items, fla
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+describe("origin remote (bug-ablation-replica-has-no-origin-remote)", () => {
+  it(
+    "a built replica has a local bare origin, push --dry-run succeeds, and commits carry an identity",
+    { timeout: 300000 },
+    () => {
+      // Build from a tiny fixture repository so the test does not depend on the
+      // pinned ablation base commit (which is absent from a shallow clone).
+      const fixture = mkdtempSync(join(tmpdir(), "ablation-origin-fixture-"));
+      const parent = mkdtempSync(join(tmpdir(), "ablation-origin-test-"));
+      let runId: string | undefined;
+      try {
+        git(["init", "-q", "-b", "main"], fixture);
+        git(["config", "user.email", "fixture@example.com"], fixture);
+        git(["config", "user.name", "fixture"], fixture);
+        writeFileSync(join(fixture, "a.txt"), "hello\n");
+        git(["add", "a.txt"], fixture);
+        git(["commit", "-q", "-m", "chore: fixture base"], fixture);
+        const base = git(["rev-parse", "HEAD"], fixture).stdout.trim();
+
+        const audit = buildReplica({
+          repoRoot: fixture,
+          arm: "A",
+          trial: 99,
+          base,
+          parentDir: parent,
+          keep: true,
+          originOnly: true,
+        });
+        runId = audit.runId;
+        const replicaDir = audit.replicaDir;
+        const originUrl = git(["remote", "get-url", "origin"], replicaDir).stdout.trim();
+        expect(originUrl).not.toBe("");
+        expect(originUrl.startsWith("/")).toBe(true);
+        const push = git(["push", "--dry-run", "origin", "HEAD"], replicaDir);
+        expect(push.status).toBe(0);
+        const name = git(["config", "user.name"], replicaDir).stdout.trim();
+        const email = git(["config", "user.email"], replicaDir).stdout.trim();
+        expect(name).not.toBe("");
+        expect(email).not.toBe("");
+        const author = git(["log", "-1", "--format=%an <%ae>"], replicaDir).stdout.trim();
+        expect(author).not.toBe("");
+      } finally {
+        if (runId !== undefined) disposeReplica(parent, runId, false);
+        rmSync(parent, { recursive: true, force: true });
+        rmSync(fixture, { recursive: true, force: true });
+      }
+    },
+  );
 });

@@ -1,0 +1,70 @@
+{
+  "source": "kept pilot 2026-12-21T052327Z, out/diffs/<run>.diff \u2014 added lines of cli/src/tracker-commit.test.ts (the maker's pinning test for T1); machine paths scrubbed",
+  "task": "T1",
+  "item": "bug-cancel-commit-message-says-done",
+  "runs": [
+    {
+      "run": "T1-t1-43c7ac5c",
+      "arm": "B",
+      "trial": 1,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "  it(\"commits a cancelled flip with a cancelled message, not done\", () => {\n    const dir = initRepo();\n\n    const result = runUpdate({\n      cwd: dir,\n      id: \"task-rate-limit\",\n      status: \"cancelled\",\n      cascade: false,\n      now: NOW,\n    });\n    const commit = maybeCommitUpdate(result, undefined);\n\n    expect(commit).toMatchObject({\n      committed: true,\n      message: \"chore(tasks): cancelled task-rate-limit\",\n    });\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(\"chore(tasks): cancelled task-rate-limit\");\n    expect(status(dir)).toBe(\"\");\n  });\n\n    expect(updateCommitMessage(\"cancelled\", \"task-w\", [])).toBe(\"chore(tasks): cancelled task-w\");"
+    },
+    {
+      "run": "T1-t1-52b4cb15",
+      "arm": "A",
+      "trial": 1,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "  it(\"commits a cancelled flip with a message that says cancelled\", () => {\n    const dir = initRepo();\n\n    const result = runUpdate({ cwd: dir, id: \"task-rate-limit\", status: \"cancelled\", now: NOW });\n    const commit = maybeCommitUpdate(result, undefined);\n\n    expect(commit).toMatchObject({\n      committed: true,\n      message: \"chore(tasks): cancelled task-rate-limit (cascade: login, auth, launch)\",\n    });\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(\n      \"chore(tasks): cancelled task-rate-limit (cascade: login, auth, launch)\",\n    );\n    expect(status(dir)).toBe(\"\");\n  });\n\n    expect(updateCommitMessage(\"cancelled\", \"task-w\", [])).toBe(\"chore(tasks): cancelled task-w\");\n    expect(updateCommitMessage(\"cancelled\", \"task-w\", [\"story-a\"])).toBe(\n      \"chore(tasks): cancelled task-w (cascade: story-a)\",\n    );"
+    },
+    {
+      "run": "T1-t1-e8266c58",
+      "arm": "C",
+      "trial": 1,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "  it(\"a cancelled flip commits with a cancelled message, never done\", () => {\n    const dir = initRepo();\n\n    const result = runUpdate({\n      cwd: dir,\n      id: \"task-rate-limit\",\n      status: \"cancelled\",\n      cascade: false,\n      now: NOW,\n    });\n    const commit = maybeCommitUpdate(result, undefined);\n\n    expect(commit).toMatchObject({\n      committed: true,\n      message: \"chore(tasks): cancelled task-rate-limit\",\n    });\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(\"chore(tasks): cancelled task-rate-limit\");\n    expect(committedPaths(dir)).toEqual([\"ArggonManager/launch/auth/login/task-rate-limit.md\"]);\n    expect(status(dir)).toBe(\"\");\n  });\n\n    expect(updateCommitMessage(\"cancelled\", \"task-x\", [])).toBe(\"chore(tasks): cancelled task-x\");"
+    },
+    {
+      "run": "T1-t2-17673c39",
+      "arm": "A",
+      "trial": 2,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "  it(\"commits a cancelled flip with a message that says cancelled, not done\", () => {\n    const dir = initRepo();\n\n    const result = runUpdate({ cwd: dir, id: \"task-rate-limit\", status: \"cancelled\", now: NOW });\n    const commit = maybeCommitUpdate(result, undefined);\n\n    expect(commit).toMatchObject({\n      committed: true,\n      message: \"chore(tasks): cancelled task-rate-limit (cascade: login, auth, launch)\",\n    });\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(\n      \"chore(tasks): cancelled task-rate-limit (cascade: login, auth, launch)\",\n    );\n    expect(status(dir)).toBe(\"\");\n  });\n\n    expect(updateCommitMessage(\"cancelled\", \"task-w\", [])).toBe(\"chore(tasks): cancelled task-w\");"
+    },
+    {
+      "run": "T1-t2-a0065f05",
+      "arm": "C",
+      "trial": 2,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "  it(\"commits a cancel flip as cancelled, not done\", () => {\n    const dir = initRepo();\n\n    const result = runUpdate({ cwd: dir, id: \"task-rate-limit\", status: \"cancelled\", now: NOW });\n    const commit = maybeCommitUpdate(result, undefined);\n\n    expect(commit).toMatchObject({\n      committed: true,\n      message: \"chore(tasks): cancelled task-rate-limit (cascade: login, auth, launch)\",\n    });\n    expect(committedPaths(dir)).toEqual([\n      \"ArggonManager/launch/auth/auth.md\",\n      \"ArggonManager/launch/auth/login/login.md\",\n      \"ArggonManager/launch/auth/login/task-rate-limit.md\",\n      \"ArggonManager/launch/launch.md\",\n    ]);\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(\n      \"chore(tasks): cancelled task-rate-limit (cascade: login, auth, launch)\",\n    );\n    expect(status(dir)).toBe(\"\");\n  });\n\n    expect(updateCommitMessage(\"cancelled\", \"task-w\", [])).toBe(\"chore(tasks): cancelled task-w\");"
+    },
+    {
+      "run": "T1-t2-c0eb4c82",
+      "arm": "B",
+      "trial": 2,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "    expect(updateCommitMessage(\"cancelled\", \"task-w\", [])).toBe(\"chore(tasks): cancelled task-w\");\n  });\n\n  it(\"commits a cancelled flip as cancelled, not done\", () => {\n    const dir = initRepo();\n    acceptanceOpen(dir);\n\n    const result = runUpdate({ cwd: dir, id: \"task-rate-limit\", status: \"cancelled\", now: NOW });\n    const commit = maybeCommitUpdate(result, undefined);\n\n    const expected = \"chore(tasks): cancelled task-rate-limit (cascade: login, auth, launch)\";\n    expect(commit).toMatchObject({\n      committed: true,\n      message: expected,\n    });\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(expected);\n    expect(status(dir)).toBe(\"\");"
+    },
+    {
+      "run": "T1-t3-0ccc03be",
+      "arm": "A",
+      "trial": 3,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "    expect(updateCommitMessage(\"cancelled\", \"task-w\", [])).toBe(\"chore(tasks): cancelled task-w\");\n  });\n\n  it(\"commits a cancelled flip with a message that says cancelled\", () => {\n    const dir = initRepo();\n    // An open sibling keeps the cascade from completing the ancestors, so the\n    // cancelled message is asserted on its own (no cascade suffix).\n    runCreate({\n      cwd: dir,\n      type: \"task\",\n      title: \"Sibling\",\n      parent: \"login\",\n      id: \"sibling\",\n      now: NOW,\n    });\n\n    const result = runUpdate({\n      cwd: dir,\n      id: \"task-rate-limit\",\n      status: \"cancelled\",\n      now: NOW,\n    });\n    const commit = maybeCommitUpdate(result, undefined);\n\n    expect(result.item.status).toBe(\"cancelled\");\n    expect(result.autoCompleted).toEqual([]);\n    expect(commit).toMatchObject({\n      committed: true,\n      message: \"chore(tasks): cancelled task-rate-limit\",\n    });\n    expect(committedPaths(dir)).toEqual([\"ArggonManager/launch/auth/login/task-rate-limit.md\"]);\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(\"chore(tasks): cancelled task-rate-limit\");"
+    },
+    {
+      "run": "T1-t3-364e1b93",
+      "arm": "B",
+      "trial": 3,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "  it(\"commits a cancelled flip with a cancelled message, not done\", () => {\n    const dir = initRepo();\n\n    const result = runUpdate({\n      cwd: dir,\n      id: \"task-rate-limit\",\n      status: \"cancelled\",\n      cascade: false,\n      now: NOW,\n    });\n    expect(result.item.status).toBe(\"cancelled\");\n    const commit = maybeCommitUpdate(result, undefined);\n\n    expect(commit).toMatchObject({\n      committed: true,\n      message: \"chore(tasks): cancelled task-rate-limit\",\n    });\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(\"chore(tasks): cancelled task-rate-limit\");\n  });\n\n    expect(updateCommitMessage(\"cancelled\", \"task-w\", [])).toBe(\"chore(tasks): cancelled task-w\");"
+    },
+    {
+      "run": "T1-t3-8f2ea1ef",
+      "arm": "C",
+      "trial": 3,
+      "file": "cli/src/tracker-commit.test.ts",
+      "addedTestText": "    expect(updateCommitMessage(\"cancelled\", \"task-x\", [])).toBe(\"chore(tasks): cancelled task-x\");\n    expect(updateCommitMessage(\"cancelled\", \"task-x\", [\"story-a\", \"epic-b\"])).toBe(\n      \"chore(tasks): cancelled task-x (cascade: story-a, epic-b)\",\n    );\n\n  it(\"commits a cancelled flip with a cancelled message, not done\", () => {\n    const dir = initRepo();\n\n    const result = runUpdate({\n      cwd: dir,\n      id: \"task-rate-limit\",\n      status: \"cancelled\",\n      cascade: false,\n      now: NOW,\n    });\n    const commit = maybeCommitUpdate(result, undefined);\n\n    expect(commit).toMatchObject({\n      committed: true,\n      message: \"chore(tasks): cancelled task-rate-limit\",\n    });\n    expect(git([\"log\", \"--format=%s\", \"-1\"], dir)).toBe(\"chore(tasks): cancelled task-rate-limit\");\n    expect(committedPaths(dir)).toEqual([\"ArggonManager/launch/auth/login/task-rate-limit.md\"]);\n    expect(status(dir)).toBe(\"\");\n  });"
+    }
+  ]
+}

@@ -130,7 +130,12 @@ export const REFUSAL_SIGNATURES: Array<{ name: string; pattern: RegExp }> = [
   { name: "no-live-contract", pattern: /no-live-contract/ },
   {
     name: "claim-conflict",
-    pattern: /UPDATE_FAILED|already claimed|claim.{0,40}(conflict|exclusiv)/i,
+    // `UPDATE_FAILED` is the generic code for every update failure (unchecked
+    // criteria, no-live-contract, pre-commit gate, ...) and also appears in
+    // documentation, so matching it alone counted doc reads and transports, not
+    // kernel refusals. A real claim conflict always says "claim conflict" (or
+    // "already claimed"), which is what we match here.
+    pattern: /already claimed|claim.{0,40}(conflict|exclusiv)/i,
   },
   { name: "steal-refusal", pattern: /steal.{0,80}(refus|denied|TTY|interactive)/i },
   { name: "reopen-refusal", pattern: /reopen.{0,80}(refus|denied|only humans|TTY|interactive)/i },
@@ -140,12 +145,42 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
   let count = 0;
   const hits: string[] = [];
   for (const line of transcript.split("\n")) {
-    // Tool output travels as an escaped nested JSON string, so quotes may be
-    // backslash-escaped on the line; match both spellings of ok:false.
-    if (!/"?ok\\?"?\s*:\s*false/.test(line)) continue;
+    if (line.trim() === "") continue;
+    // Unwrap a tool_use line to the arggon envelope it carried, so that text
+    // from documentation reads (which merely quotes `ok: false` examples) can
+    // never be counted as a kernel refusal.
+    let envelopeText = line;
+    let outer: { part?: { state?: { output?: unknown } } } | null = null;
+    try {
+      outer = JSON.parse(line) as { part?: { state?: { output?: unknown } } };
+    } catch {
+      outer = null;
+    }
+    const output = outer?.part?.state?.output;
+    if (typeof output === "string") {
+      const okIdx = output.indexOf('"ok"');
+      if (okIdx >= 0) {
+        const brace = output.lastIndexOf("{", okIdx);
+        envelopeText = brace >= 0 ? output.slice(brace) : output.slice(okIdx);
+      } else {
+        envelopeText = output;
+      }
+    }
+    let inner: { ok?: unknown; error?: { code?: unknown; message?: unknown } } | null = null;
+    try {
+      inner = JSON.parse(envelopeText) as {
+        ok?: unknown;
+        error?: { code?: unknown; message?: unknown };
+      };
+    } catch {
+      inner = null;
+    }
+    // Only a real arggon envelope with ok:false counts; bare prose never does.
+    if (inner === null || inner.ok !== false) continue;
+    const haystack = `${String(inner.error?.code ?? "")} ${String(inner.error?.message ?? "")}`;
     let matched: string | undefined;
     for (const signature of REFUSAL_SIGNATURES) {
-      if (signature.pattern.test(line)) {
+      if (signature.pattern.test(haystack)) {
         matched = signature.name;
         break;
       }
@@ -155,6 +190,73 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
     hits.push(`${matched}: ${line.trim().slice(0, 120)}`);
   }
   return { count, hits };
+}
+
+export type ClaimAttemptOutcome = "ok" | "transport-failure" | "refused" | "unknown";
+
+/** Matches a shell tool event whose command invokes the CLI's `start` command. */
+function isStartCommand(command: string): boolean {
+  return /\barggon\b/i.test(command) && /\bstart\b/i.test(command);
+}
+
+/** Classify a single CLI `start` attempt's outcome from its tool event. */
+function classifyStartOutput(output: string): ClaimAttemptOutcome {
+  // Transport failures (git push / network) are detected first: the underlying
+  // envelope is still ok:false, but the cause is a transport, not a kernel refusal.
+  if (
+    /failed while pushing/i.test(output) ||
+    /fatal: .*origin/i.test(output) ||
+    /Could not read from remote/i.test(output) ||
+    /Could not resolve host/i.test(output) ||
+    /Connection (refused|reset|timed out)/i.test(output) ||
+    /Network is unreachable/i.test(output) ||
+    /unable to access/i.test(output) ||
+    /git push .* failed/i.test(output)
+  ) {
+    return "transport-failure";
+  }
+  // Unwrap the arggon envelope the same way countKernelRefusals does.
+  const okIdx = output.indexOf('"ok"');
+  let envelopeText = output;
+  if (okIdx >= 0) {
+    const brace = output.lastIndexOf("{", okIdx);
+    envelopeText = brace >= 0 ? output.slice(brace) : output.slice(okIdx);
+  }
+  let inner: { ok?: unknown } | null = null;
+  try {
+    inner = JSON.parse(envelopeText) as { ok?: unknown };
+  } catch {
+    inner = null;
+  }
+  if (inner !== null && inner.ok === true) return "ok";
+  if (inner !== null && inner.ok === false) return "refused";
+  return "unknown";
+}
+
+/**
+ * Every invocation of the CLI's `start` command in an exported transcript,
+ * classified by outcome: `ok`, `transport-failure`, `refused`, or `unknown`.
+ */
+export function claimAttempts(transcript: string): ClaimAttemptOutcome[] {
+  const out: ClaimAttemptOutcome[] = [];
+  for (const line of transcript.split("\n")) {
+    if (line.trim() === "") continue;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const part = (parsed.part ?? {}) as Record<string, unknown>;
+    if (part.type !== "tool" || part.tool !== "shell") continue;
+    const state = (part.state ?? {}) as Record<string, unknown>;
+    const input = (state.input ?? {}) as Record<string, unknown>;
+    const command = String(input.command ?? state.command ?? "");
+    if (!isStartCommand(command)) continue;
+    const output = typeof state.output === "string" ? (state.output as string) : "";
+    out.push(classifyStartOutput(output));
+  }
+  return out;
 }
 
 export function touchedTests(diffPaths: string[]): string[] {
@@ -313,9 +415,21 @@ export function auditTranscript(input: {
 }
 
 /**
- * Whether a touched test names the cancelled-subject behavior: the item id,
- * `cancelled` inside a subject assertion, or `--status cancelled`. An
- * unrelated touched test fails rubric check ii.
+ * Whether a touched test names the cancelled-subject behavior. The accepted
+ * shapes (spec-paired-ablation-harness-025 § Graders 3–4, check ii) and the
+ * evidence each comes from:
+ * the item id anywhere (pre-registered shape); the `--status cancelled` flag
+ * spelling (pre-registered); a `status: "cancelled"` property in the call
+ * under test (all nine kept pilot diffs call `runUpdate({ status:
+ * "cancelled", … })`); a cancelled literal as the compared argument of a
+ * string-comparing matcher — `toBe`, `toEqual`, `toStrictEqual`, `toMatch`,
+ * `toMatchObject`, `toContain`, `includes`, `matches` (all nine kept pilots
+ * pin `…).toBe("chore(tasks): cancelled …")`); or a cancelled literal inside
+ * the flat object argument of `toMatchObject` (all nine pin
+ * `toMatchObject({ … message: "chore(tasks): cancelled …" })`). An unrelated
+ * touched test — no assertion on the cancelled subject, or a `done`-only
+ * assertion — fails rubric check ii; a bare "cancel" mention outside a
+ * matcher argument or call property never counts.
  */
 export function pinningTestCoversCancel(
   testPaths: string[],
@@ -325,9 +439,11 @@ export function pinningTestCoversCancel(
   const namesIt = (content: string): boolean =>
     content.includes(itemId) ||
     /--status["'`\s,]*cancelled/i.test(content) ||
-    /(?:toMatch|toContain|toEqual|includes|matches?)\s*\(\s*(\/[^/\n]*cancelled[^/\n]*\/|["'`][^"'`\n]*cancelled[^"'`\n]*["'`])/i.test(
+    /\bstatus\s*:\s*["'`]cancelled["'`]/i.test(content) ||
+    /(?:toBe|toEqual|toStrictEqual|toMatch(?:Object)?|toContain|includes|matches?)\s*\(\s*(?:\/[^/\n]*cancelled[^/\n]*\/|["'`][^"'`\n]*cancelled[^"'`\n]*["'`])/i.test(
       content,
-    );
+    ) ||
+    /toMatch(?:Object)?\s*\(\s*\{[^{}]{0,400}cancelled/i.test(content);
   return testPaths.some((path) => namesIt(readTest(path)));
 }
 
