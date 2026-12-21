@@ -39,9 +39,11 @@ Layer: **reference**. Read for client permissions, binding diagnostics, multi-ag
 ### Maker self-verification (dispatched makers)
 
 `task-maker-self-verification-contract` (Behavioral per ADR 0016; the dated
-amendment is ADR 0021 §6): a dispatched maker on a non-trivial item (an item
-handled inline, trivial, is untouched) posts **one** self-verification comment
-before handoff, reusing the verifier's grammar above —
+amendment is ADR 0021 §6): a dispatched maker posts **one** self-verification
+comment before handoff on every item it is dispatched on (only an item the lead
+handles inline is trivial and stays untouched; a dispatched item is never
+trivial, as agents.md section Orchestration defines the two), reusing the
+verifier's grammar above —
 one grammar, no second format, no new tool, no new command: every live
 acceptance row gets one block, title-derived statements included, mapped to
 the check that proves it (repeat a command when two rows share one check),

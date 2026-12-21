@@ -42,7 +42,8 @@ const ADR_0021 = "ArggonManager/docs/adr/0021-agents-primary-workers-human-produ
  * before the handoff, on a non-trivial item only. */
 const DUTY_RULE = [
   "**non-trivial** item",
-  "an inline trivial item stays untouched",
+  "only an item the lead handles inline is trivial and stays untouched",
+  "an item you are dispatched on is never trivial",
   "post one self-verification comment",
   "before the handoff",
   "in the verifier's existing grammar",
@@ -111,7 +112,8 @@ describe("maker self-verification contract: template pin", () => {
       carries(home, [
         "posts **one** self-verification comment",
         "before handoff",
-        "handled inline, trivial, is untouched",
+        "only an item the lead handles inline is trivial and stays untouched",
+        "a dispatched item is never trivial",
         "one grammar, no second format, no new tool, no new command",
         "every live acceptance row gets one block",
         "title-derived statements included",

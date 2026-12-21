@@ -48,7 +48,8 @@ them with `mcp__arggon__arggon_create`); that division of labor is this seam's r
   after merge.
 - Before finishing, leave context on the item: `mcp__arggon__arggon_handoff` with
   the branch, the next concrete step and open questions. On a **non-trivial**
-  item (an inline trivial item stays untouched), post one self-verification
+  item (only an item the lead handles inline is trivial and stays untouched;
+  an item you are dispatched on is never trivial), post one self-verification
   comment before the handoff (`mcp__arggon__arggon_comment`), in the verifier's
   existing grammar — no second format, no new tool:
   every live acceptance row gets one block, title-derived statements included,
