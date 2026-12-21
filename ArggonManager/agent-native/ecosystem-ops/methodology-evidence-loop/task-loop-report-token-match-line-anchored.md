@@ -27,8 +27,8 @@ Requested work: loop:report counts a verdict as carrying an evidence block when 
 
 ## Acceptance
 
-- [ ] The evidence-token match is anchored to a line that starts with the token (expected:, observed:, exit:), so prose that mentions a token does not count
-- [ ] A test pins it: a verdict whose only occurrence of expected: is inside a sentence is not counted, and one with an expected: line is
-- [ ] The measured value on this tracker is recorded before and after the change, with the two verdict blocks on task-loop-health-report named as the before-case
+- [x] The evidence-token match is anchored to a line that starts with the token (expected:, observed:, exit:), so prose that mentions a token does not count
+- [x] A test pins it: a verdict whose only occurrence of expected: is inside a sentence is not counted, and one with an expected: line is
+- [x] The measured value on this tracker is recorded before and after the change, with the two verdict blocks on task-loop-health-report named as the before-case
 
 ## Notes
