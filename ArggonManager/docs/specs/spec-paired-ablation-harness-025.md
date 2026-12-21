@@ -101,6 +101,13 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   hashes, and re-runs the arm C heading audit at that base (it refuses, naming the
   heading, when the audit no longer passes; re-deriving arm C bytes is likewise a
   fixture commit). No fixture check touches the working tree.
+- **The pin base is `b4b1199cbcc60bb7143ad3c86b98dc0979d7c15d`** — merged `main` as of
+  2026-12-21, carrying the s7 maker self-verification rule in
+  `ArggonManager/docs/references/orchestration.md` (the run log records the same sha as
+  its `base commit` line, and the pilot's run log must repeat it). At that base arm C's
+  orchestration file **carries** the `### Maker self-verification (dispatched makers)`
+  section — the heading-coverage audit passes with no deliberately-removed entry for
+  it, so the rule rides every arm and cannot confound the comparison.
 - **How arm C's bytes are produced:** by judgment in a reviewed fixture commit, from
   B's bytes, deletion-only (C drops, never rewrites, so surviving rules stay
   byte-verbatim): it drops every B passage, dated/precedent/defect narrative sentences
