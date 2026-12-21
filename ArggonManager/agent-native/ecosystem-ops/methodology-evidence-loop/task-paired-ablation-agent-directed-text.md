@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-paired-ablation-agent-directed-text
 title: "Paired ablation of agent-directed text: pre-registered design and exploration record, runs only when a model is served"
+assignee: arggon-delivery-lead
+branch: feat/task-paired-ablation-agent-directed-text
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T00:08:23.994Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-paired-ablation-agent-directed-text
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-paired-ablation-agent-directed-text.md
