@@ -237,6 +237,42 @@ Evidence: exploration-028 §Isolation; the `smoke/opencode-hermetic.ts` and
    graders run on the item branch's tip commit inside the replica.
 6. Grading runs in a detached checkout of the final commit (`git worktree add --detach`),
    never in the maker's (possibly dirty) claim worktree.
+7. **Neutral replica identity** — the replica's git identity is
+   `arggon-maker <arggon-maker@example.com>`. The maker's environment resolves its
+   own login through `GITHUB_USER` → `GITHUB_ACTOR` → `gh api user` →
+   `git config user.name`, and the allow-list env plus the hermetic home leave
+   `gh` unauthenticated, so every `arggon comment` and `arggon handoff` the maker
+   runs echoes `@<identity>` into its transcript — the instrument channel through
+   which the first attempt of the re-registered pilot (record on
+   `task-ablation-re-registration`, 2026-12-21) faulted four of four runs: the
+   identity was then `ablation-maker`, a tier-one token in every run. The identity
+   therefore carries no experiment token (`ablation`, `arm A/B/C`, `cut sheet`)
+   and no word of the design: it is the same login the stamped prompt already
+   gives the maker (`--assignee arggon-maker`), the repo's own agent-role
+   vocabulary. No other harness-controlled string in front of the maker carries
+   the token — the stamped prompt, the item stamp, the run id and the replica's
+   paths and branch names, and the allow-list env are token-free (the
+   operator-chosen `ABLATION_TMP_DIR` is the operator's string and must stay
+   token-free too). A built-in dry-run check runs one `comment` and one
+   `handoff` through the built replica's kernel under the session's exact env
+   and requires the two-tier transcript audit clean on their combined output
+   (§ Leakage audit, AC 9).
+8. **Process view** — the session spawns as one
+   `unshare --user --map-current-user --pid --fork --mount-proc=/proc -- <opencode> …`
+   process: a PID namespace with its own `/proc`, wrapped in a user namespace
+   that maps the current user to itself (not to root), so the session's files
+   stay writable and npm's behavior is unchanged by uid. The maker's shell then
+   sees only the session's own processes — it cannot read the orchestrator's
+   command line from the host's process table, the second measured channel of
+   pilot attempt 1 (two of four makers listed processes and read the block's
+   argv, experiment name and design in one line). The namespace scopes
+   visibility only; the hermetic home, the allow-list env and the local bare
+   origin continue to bound what the session can reach. `unshare` missing or
+   refused ⇒ the harness refuses the run with `pid-namespace-unavailable`
+   instead of dispatching a session that can see the host. A model-free
+   dry-run check lists processes from inside the wrapper and requires a marker
+   process started outside to be invisible there, visible on the host (§
+   Leakage audit, AC 9); the check runs before the first run of a block.
 
 ### Credential seeding (paths and key names only; no credential is ever printed)
 
@@ -297,7 +333,9 @@ semantics).
    (hermetic home, seeded `opencode` credential, one bounded "reply with exactly OK"
    turn). The first candidate that serves is the block's model.
 2. The served model is written to the run log **before anything else runs**; zero full
-   runs before a served model exists. All three candidates walled or seed-failed ⇒ exit
+   runs before a served model exists, and the process-view check of the session's
+   spawn wrapper (§ Replica isolation 8) reads green before the first run starts. All
+   three candidates walled or seed-failed ⇒ exit
    2, outcome `inconclusive`, no runs start, the run log names the blocker.
 3. Before each batch of three the pre-flight re-runs (a batch is one trial across the
    three arms in shuffled order). If the newly served model differs from the block's
@@ -550,7 +588,7 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 - [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1); the same transcript yields `claimAttempts` by outcome, recorded as one `note:` line per run in the run log (§ Replica isolation).
 - [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the item branch's tip (resolved from the item's `branch` frontmatter, falling back to `git for-each-ref refs/heads/`); touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
 - [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1]; check ii's pinning-test detector accepts exactly the shapes named in § Graders 3–4 (ii), each carried by a kept-pilot evidence line and unit-tested over the sanitized nine-diff fixture `smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json` (§ Graders 3–4); T3's three rubric checks (create-envelope probe, not-otherwise-changed guard, pinning-test-travels) are decided by `mapRubricT3` over the same fixture-probe machinery with no judge step, each shape unit-tested, and the probe's red-before/green-after reading on the pinned base is proven model-free over the fixture patch (§ Graders 3–4, § Arms and the cut).
-- [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
+- [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), the identity check (one `arggon comment` and one `arggon handoff` run through the built replica's kernel under the session's exact allow-list env audit clean of every experiment token — § Replica isolation 7), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
 - [ ] **AC 9a — session-history re-audit:** a model-free mode re-reads a kept replica's stamped prompt, transcript session id and hermetic store and runs the corrected session-history audit, printing one line per run with its faults or `clean` and exiting 0 only when no run faults (§ Leakage audit).
 - [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) probes the pinned cross-family candidate and dispatches behind an injected runner; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled`, `not-probed` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
 - [ ] **AC 11 — pre-flight:** the pinned order probes one minimal session per candidate before the first run and before each batch of three; the served model is in the run log before anything else; all-walled ⇒ exit 2 + `inconclusive` + zero runs; a model change stops the block; a mid-run wall is `inconclusive (quota wall)` and exit 2, never a pass, never a product failure; a session past `--timeout-ms` (default 1200000) is `inconclusive (timeout)`, excluded from medians, counted per arm in the summary (§ Pre-flight).

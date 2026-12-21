@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,8 +7,12 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_TIMEOUT_MS,
   MAKER_ENV_KEYS,
+  pidNamespaceProbe,
+  pidNamespaceRefusal,
   planDispatch,
+  processViewFaults,
   resolveMakerTip,
+  sessionSpawnCommand,
 } from "./ablation-run.js";
 
 const home = {
@@ -204,4 +208,56 @@ describe("M1 — hasCommit resolves the item branch's tip, not the replica root'
       rmSync(clone, { recursive: true, force: true });
     }
   });
+});
+
+describe("process view (bug-ablation-replica-leaks-experiment-to-maker)", () => {
+  it("the session command is spawned inside its own PID namespace, never bare", () => {
+    const cmd = sessionSpawnCommand("opencode", ["run", "--standalone"]);
+    expect(cmd.file).toBe("unshare");
+    expect(cmd.args).toContain("--user");
+    expect(cmd.args).toContain("--map-current-user");
+    expect(cmd.args).toContain("--pid");
+    expect(cmd.args).toContain("--fork");
+    expect(cmd.args).toContain("--mount-proc=/proc");
+    expect(cmd.args[cmd.args.indexOf("--") + 1]).toBe("opencode");
+    expect(cmd.args[cmd.args.indexOf("--") + 2]).toBe("run");
+  });
+
+  it("a refused or missing unshare refuses the session with a named fault", () => {
+    expect(pidNamespaceRefusal({ PATH: "/nonexistent-pidns-probe" })).toContain(
+      "pid-namespace-unavailable",
+    );
+  });
+
+  it(
+    "a marker process started outside is visible on the host and invisible inside the session's process view",
+    { timeout: 60_000 },
+    (ctx) => {
+      const probe = pidNamespaceProbe();
+      if (!probe.ok) {
+        ctx.skip(`user namespaces unavailable on this host: ${probe.detail}`);
+        return;
+      }
+      const dir = mkdtempSync(join(tmpdir(), "ablation-pidns-marker-"));
+      const markerFile = join(dir, "host-marker.txt");
+      writeFileSync(markerFile, "marker\n");
+      const marker = spawn("tail", ["-f", markerFile], { stdio: "ignore", detached: true });
+      marker.unref();
+      try {
+        // Present outside: this is exactly what the old bare spawn exposed to
+        // the maker's shell — the host's process table with every host argv.
+        const host = spawnSync("ps", ["-e", "-o", "cmd"], { encoding: "utf8", timeout: 15_000 });
+        expect(host.status, host.stderr).toBe(0);
+        expect(host.stdout).toContain(markerFile);
+        const view = processViewFaults();
+        expect(view.faults).toEqual([]);
+        expect(view.detail).toContain("invisible");
+      } finally {
+        try {
+          if (marker.pid !== undefined) process.kill(-marker.pid, "SIGKILL");
+        } catch {}
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

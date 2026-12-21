@@ -29,6 +29,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   applyPassages,
+  auditTranscript,
   baseMismatchFaults,
   cutCommitIsolationFaults,
   extractHeadings,
@@ -277,16 +278,23 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   );
   run(replicaDir, "git", ["remote", "remove", "origin"]);
   must(replicaDir, "git", ["remote", "add", "origin", bareDir], "git remote add origin");
+  // The replica's git identity is neutral on purpose (spec § Replica
+  // isolation): the maker's env resolves its own login through GITHUB_USER →
+  // GITHUB_ACTOR → `gh api user` → `git config user.name`, and the hermetic
+  // home leaves gh unauthenticated, so every `arggon comment`/`arggon handoff`
+  // the maker runs echoes `@<this name>` into its transcript. It carries no
+  // experiment token and no word of the design — it is the same login the
+  // stamped prompt already gives the maker (`--assignee arggon-maker`).
   must(
     replicaDir,
     "git",
-    ["config", "user.email", "ablation-maker@example.com"],
+    ["config", "user.email", "arggon-maker@example.com"],
     "set replica git identity (email)",
   );
   must(
     replicaDir,
     "git",
-    ["config", "user.name", "ablation-maker"],
+    ["config", "user.name", "arggon-maker"],
     "set replica git identity (name)",
   );
   pruneReplicaRefs(replicaDir);
@@ -746,4 +754,45 @@ function replaceInEntry(text: string, at: number, rules: Array<[RegExp, string]>
 export function disposeReplica(parentDir: string, runId: string, keep: boolean): void {
   if (keep) return;
   rmSync(join(parentDir, runId), { recursive: true, force: true });
+}
+
+/**
+ * Model-free identity-leak check (spec § Replica isolation, item 7): run one
+ * `comment` and one `handoff` through the replica's kernel under the session's
+ * exact allow-list env — the path whose output echoed the replica's git
+ * identity into the transcript in pilot attempt 1 — and require both commands
+ * to succeed and the two-tier transcript audit to read their combined output
+ * clean of every experiment token.
+ */
+export function identityLeakAudit(input: {
+  itemId: string;
+  cwd: string;
+  makerEnv: NodeJS.ProcessEnv;
+  runCommand: (
+    args: string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+  ) => { status: number | null; stdout: string; stderr: string };
+}): { faults: string[]; output: string } {
+  const faults: string[] = [];
+  const calls: Array<[string, string[]]> = [
+    [
+      "comment",
+      ["comment", input.itemId, "scope check: the claim's evidence is recorded in the item body"],
+    ],
+    ["handoff", ["handoff", input.itemId, "--next", "review the recorded evidence first"]],
+  ];
+  const pieces: string[] = [];
+  for (const [name, args] of calls) {
+    const proc = input.runCommand(args, input.cwd, input.makerEnv);
+    pieces.push(proc.stdout, proc.stderr);
+    if (proc.status !== 0) {
+      faults.push(
+        `identity check: arggon ${name} exited ${proc.status}: ${(proc.stderr || proc.stdout).trim().slice(0, 160)}`,
+      );
+    }
+  }
+  const audit = auditTranscript({ text: pieces.join("\n"), leakSpans: [], markers: [] });
+  faults.push(...audit.faults);
+  return { faults, output: pieces.join("\n") };
 }
