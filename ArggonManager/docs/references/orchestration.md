@@ -38,8 +38,8 @@ Layer: **reference**. Read for client permissions, binding diagnostics, multi-ag
 
 ### Maker self-verification (dispatched makers)
 
-`task-maker-self-verification-contract` (`task-maker-self-verification-contract`,
-Behavioral per ADR 0016; the dated amendment is ADR 0021 §6): a dispatched
+`task-maker-self-verification-contract` (Behavioral per ADR 0016; the dated
+amendment is ADR 0021 §6): a dispatched
 maker on a non-trivial item opens with **one bounded comment** restating the
 problem in its own words and the smallest change that satisfies the acceptance
 contract; an item handled inline (trivial) is untouched. Before handoff it
