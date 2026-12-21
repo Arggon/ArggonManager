@@ -45,3 +45,9 @@ Adopted means: at least 24 of the first 30 verdicts dated after this item's merg
 - Otherwise, with fewer than 24 of 30, option 2 (an evidence-only comment grammar for the verifier, parsed report-only) is re-briefed on `task-loop-health-report` as a `decide:` brief with the measured share on its face.
 
 The merge sha is appended here after the merge.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+adoption measure, baseline recorded before this item's merge (delivery lead, Stage 4). Both prerequisites are in place: `task-loop-report-token-match-line-anchored` merged as `75520e9d5`, and the fix for `bug-loop-report-verdict-block-ends-at-evidence-heading` (PR #914, head `8cfacac4d`) makes the report read evidence written under `### <what it proves>` headings and count `command:`.
+- `npm run loop:report -- --since 2026-10-10`, field `recentVerdicts`, before #914: total 138, every evidence count 0, dated-comment bytes 937,094.
+- after #914: total 138, `commandBlockCount` 6, `expectedBlockCount` 1, `observedBlockCount` 1, `exitBlockCount` 1, `commandExpectedObservedExitCount` 1, `doesNotProveCount` 1; dated-comment bytes 1,227,210, share 0.1565 to 0.2049, because text under non-dated `###` headings inside a dated comment now stays in that comment.
+- The one verdict carrying all four fields is the approval on `task-loop-report-token-match-line-anchored`, written in the d2 shape before the rule merged. The adoption cohort starts at this item's merge date.
