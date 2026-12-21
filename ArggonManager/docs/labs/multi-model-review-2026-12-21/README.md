@@ -31,8 +31,16 @@ weight because each was settled by an execution.
 - By severity: 17 defects, 7 risks, 19 test gaps, 12 doc statements, 1 scope.
 - 56 follow-up items filed (17 bugs, 39 tasks).
 
+A second adjudication of the 17 findings classed as defects, by a worker on
+its agent definition's model with fresh probes, confirmed all 17 again
+(17 `confirmed again`, 0 `refuted`, 0 `not-checkable`); no follow-up was
+cancelled (56 open before and after). The PR #918 report is a re-verification
+on the configured model; its one finding and the fix round that followed are
+recorded on the item `task-friction-machine-producer`.
+
 ## Files
-Every file is a byte-identical copy of its source except the two elisions listed in `redactions.md`.
+
+Every file is a byte-identical copy of its source except the changes listed in `redactions.md` (the two elisions and one prose-gate delimiter adjustment).
 
 - `runs.tsv` — run log: case, exit, seconds, session id, verdict line.
 - `map.tsv` — case position, item number, landing sha, kind, group, sizes.
@@ -41,6 +49,8 @@ Every file is a byte-identical copy of its source except the two elisions listed
 - `findings.md` — aggregated objections and findings with ids.
 - `redactions.md` — the two elisions made to satisfy the retired-seam-id gate.
 - `adjudication/report-01-03.md` … `report-16-17.md` — the five adjudication reports.
+- `adjudication-second/report-second.md` — the second adjudication of the 17 findings classed as defects.
+- `reverification/pr-918-report.md` — the re-verification of PR #918.
 - `harness/d4-prep.sh`, `d4-run.sh`, `d4-aggregate.py`, `d4-followups.py` — the harness.
 
 ## Rerun
