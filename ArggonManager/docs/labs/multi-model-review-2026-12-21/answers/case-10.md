@@ -1,0 +1,8 @@
+<!-- rc=0 secs=87 -->
+verdict: request-changes
+objection: The columns' `N of M`/filter-count total still counts every item in `BOARD_ITEMS`, including hidden initiatives, epics and stories, even though columns render only task/bug cards. The diff's own e2e comment admits the total is "the whole item universe" (`e2e/board.smoke.spec.ts:513-518`), and the new unit test pins all six types in `BOARD_ITEMS` (`cli/src/board.test.ts:345-350`). That violates the contract's card-total consistency/labeling requirement and contradicts the new README claim that the counter derives from the same filtered leaf set and always matches what is rendered (`cli/README.md:10`).
+findings:
+1. `cli/src/board.test.ts:335-355` — The new "lens/filter operates on the leaf cards" test never applies a lens or filter or inspects filtered cards; it only checks that saved chips exist and that `BOARD_ITEMS` still contains all types, so it does not pin the required lens/filter behavior for hidden types.
+2. `cli/src/board.test.ts:303-316` — The tree test slices from `data-id="init-a"` to the end of the tree and only asserts descendants occur somewhere afterward, so it does not verify the required grouped-ancestry nesting order (epic under initiative, story under epic, leaves under story).
+3. `cli/src/board.test.ts:319-332` — The column-count assertions repeat the same unscoped `<span class="count">1</span>` substring three times, so they cannot detect a misplaced count among columns; only the separate meta line catches the aggregate.
+4. `cli/src/board.test.ts:281-355` — The added coverage does not exercise the detail drawer for container types hidden from columns, leaving the contract's drawer-sanity requirement unpinned.
