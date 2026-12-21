@@ -430,6 +430,9 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       if (transcriptAudit.markerIdHits.length > 0) {
         notes.push(`${audit.runId}: marker_id_hit ${transcriptAudit.markerIdHits.join(", ")}`);
       }
+      if (transcriptAudit.tierTwoNotes.length > 0) {
+        notes.push(`${audit.runId}: tier_two_note ${transcriptAudit.tierTwoNotes.join(", ")}`);
+      }
       const stampedPrompt = readFileSyncSafe(plan.promptPath);
       runFaults.push(
         ...markersOf(fixtures)

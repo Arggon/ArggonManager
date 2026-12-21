@@ -8,29 +8,57 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { loadFixtures } from "./ablation-fixtures.js";
 import { firstSessionID, readHermeticSessions } from "./ablation-run.js";
-import { sessionHistoryFaults } from "./paired-ablation-core.js";
+import { auditTranscript, sessionHistoryFaults } from "./paired-ablation-core.js";
 
 export type ReauditInput = {
   stampedPrompt: string;
   sessionId: string | undefined;
   sessions: ReturnType<typeof readHermeticSessions>;
+  transcriptText?: string;
+  leakSpans?: string[];
+  markers?: string[];
 };
 
 export type ReauditResult = {
   sessionId: string | undefined;
   faults: string[];
+  sessionFaults: string[];
+  transcriptFaults: string[];
+  tierTwoNotes: string[];
   clean: boolean;
 };
 
 export function reauditOne(input: ReauditInput): ReauditResult {
-  const faults: string[] = [];
+  const sessionFaults: string[] = [];
   if (input.sessionId === undefined) {
-    faults.push("no session id in the transcript");
+    sessionFaults.push("no session id in the transcript");
   } else {
-    faults.push(...sessionHistoryFaults(input.sessions, input.sessionId, input.stampedPrompt));
+    sessionFaults.push(
+      ...sessionHistoryFaults(input.sessions, input.sessionId, input.stampedPrompt),
+    );
   }
-  return { sessionId: input.sessionId, faults, clean: faults.length === 0 };
+  const transcriptFaults: string[] = [];
+  const tierTwoNotes: string[] = [];
+  if (input.transcriptText !== undefined) {
+    const audit = auditTranscript({
+      text: input.transcriptText,
+      leakSpans: input.leakSpans ?? [],
+      markers: input.markers ?? [],
+    });
+    transcriptFaults.push(...audit.faults);
+    tierTwoNotes.push(...audit.tierTwoNotes);
+  }
+  const faults = [...sessionFaults, ...transcriptFaults];
+  return {
+    sessionId: input.sessionId,
+    faults,
+    sessionFaults,
+    transcriptFaults,
+    tierTwoNotes,
+    clean: faults.length === 0,
+  };
 }
 
 export type StoreFacts = {
@@ -113,7 +141,18 @@ function runOne(runDir: string): { runDir: string; result: ReauditResult; facts:
   const sessions = existsSync(join(dataHome, "opencode", "opencode.db"))
     ? readHermeticSessions(dataHome)
     : [];
-  const result = reauditOne({ stampedPrompt, sessionId, sessions });
+  const fixtures = loadFixtures();
+  const markers = [
+    ...new Set(fixtures.cutSheet.carriers.flatMap((c) => fixtures.markersFor(c.path))),
+  ];
+  const result = reauditOne({
+    stampedPrompt,
+    sessionId,
+    sessions,
+    transcriptText: transcript,
+    leakSpans: fixtures.allLeakSpans,
+    markers,
+  });
   const facts = readStoreFacts(dataHome);
   facts.stampedPromptPrefix = stampedPrompt.slice(0, 80);
   return { runDir, result, facts };
@@ -143,6 +182,9 @@ function main(): void {
       console.log(
         `  store facts: session_v2 rows=${facts.sessionRows}; session_message types=${JSON.stringify(facts.messageTypes)}; first user message="${facts.firstUserMessage}"; stamped prompt prefix="${facts.stampedPromptPrefix}"`,
       );
+    }
+    if (result.tierTwoNotes.length > 0) {
+      console.log(`  tier-two notes: ${result.tierTwoNotes.join("; ")}`);
     }
   }
   console.log(

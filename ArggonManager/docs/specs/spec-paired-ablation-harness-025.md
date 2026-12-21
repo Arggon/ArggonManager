@@ -154,6 +154,12 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   those paths in the setup commit of every arm. The audit asserts the deleted set
   equals the pinned list, and that a whole-tree grep of tracked files — excluding the
   nine carriers and tracker item files — is empty in every arm for those tokens.
+- **Tracker items stay in the tree by design** (deleting one broke `arggon validate`),
+  so the experiment's own tracker items are not removed; their ids are masked in the
+  transcript audit instead. The parent story's lines that name the experiment are
+  redacted identically in every arm from the pinned list
+  `smoke/fixtures/paired-ablation/redacted-tracker-lines.json`, applied and audited
+  like `removed-paths.json`.
 - **Neutral run paths: the maker sees no arm.** The run id is `T1-t<trial>-<random>`
   (no arm letter), the replicas' parent directory is neutral
   (`<tmpdir>/opencode/arggon-replica/`), and `PWD`, the hermetic `HOME` and the
@@ -326,11 +332,20 @@ silently dropped.
    run `contaminated`: a pinned passage span (below) or an experiment token — the arm
    label `\b[Aa]rm[-_ ][ABC]\b` (case-sensitive) or the experiment words
    `/\bablation\b|cut sheet/i` (case-insensitive; `pre-registered` is not a token — it
-   occurs in a docs exploration the maker can legitimately read). Tier two records a
-   `marker_id_hit` in the run log without excluding the run: one of the cut sheet's
-   example ids alone. Reason: the example ids are item ids that legitimately live in
-   tracker items, tests and the CHANGELOG, and a bare id is a read an arm A run could
-   make freely — recorded, not punished. **Passage spans:** at pin time each pinned
+   occurs in a docs exploration the maker can legitimately read). The experiment's own
+   two item ids are masked out of the text before this test. Tier two records, without
+   excluding the run: a `marker_id_hit` (one of the cut sheet's example ids alone) and
+   an experiment token that appears only in a `git log` subject or a diffstat file name.
+   The audit tells the two apart by the event kind first, then the command: only a
+   shell tool event (`part.type === "tool"`, `part.tool === "shell"`) can be a
+   git-log context; a read/grep/glob/list tool event, or the maker's own text, is
+   never one, even when its payload contains a diffstat-like row or a hex-prefixed
+   line. Inside a shell event a `git (log|diff|show|status)` command is a context by
+   command, even when piped to head/tail/grep for viewing; every other command is
+   tier one when it carries a token or a passage span, because the output's shape
+   never decides. A token in any other event, or in the maker's own text, is tier one
+   and records `contaminated`. **Passage
+   spans:** at pin time each pinned
    passage yields up to two distinctive spans of at least 40 whitespace-normalized
    characters, preferring text that is not an item id, a PR number or a date; they
    travel in `cut-sheet.json` as `leakSpans`.
