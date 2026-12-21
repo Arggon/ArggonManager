@@ -8,8 +8,9 @@
  * `--timeout-ms` bound (default 1200000) makes a run past its time
  * `inconclusive (timeout)`. No unit test here spawns a session.
  */
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { quotaReason } from "./opencode-wave.js";
@@ -39,6 +40,129 @@ export type DispatchPlan = {
  */
 export const MAKER_ENV_KEYS = ["PATH", "LANG", "TZ", "TERM", "TMPDIR"] as const;
 
+/** The maker env: the allow-list plus the hermetic home and PWD at the replica. */
+export function makerSessionEnv(replicaDir: string, hermetic: HermeticHome): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of MAKER_ENV_KEYS) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  return { ...env, ...hermetic.env, PWD: replicaDir };
+}
+
+/**
+ * The process view of a maker session (bug-ablation-replica-leaks-experiment-to-maker):
+ * the session spawns inside a PID namespace with its own `/proc`, wrapped in a
+ * user namespace that maps the current user to itself (not to root), so the
+ * session's files stay writable and npm's behavior is unchanged by uid. The
+ * maker's shell then sees only the session's own processes — it cannot read
+ * the orchestrator's command line from the host's process table.
+ */
+const PID_NAMESPACE_ARGS = [
+  "--user",
+  "--map-current-user",
+  "--pid",
+  "--fork",
+  "--mount-proc=/proc",
+] as const;
+
+/** How a session command is spawned: never bare, always namespaced. */
+export function sessionSpawnCommand(
+  opencodeBin: string,
+  argv: string[],
+): { file: string; args: string[] } {
+  return { file: "unshare", args: [...PID_NAMESPACE_ARGS, "--", opencodeBin, ...argv] };
+}
+
+/** The named fault for a run that would have to see the host process table. */
+export const PID_NAMESPACE_FAULT = "pid-namespace-unavailable";
+
+/**
+ * Probe the namespace once with `true`: unavailable (no `unshare`) or refused
+ * (kernel denies user namespaces) ⇒ the harness refuses the run instead of
+ * dispatching a session that can see the host.
+ */
+export function pidNamespaceProbe(env: NodeJS.ProcessEnv = process.env): {
+  ok: boolean;
+  detail: string;
+} {
+  const proc = spawnSync("unshare", [...PID_NAMESPACE_ARGS, "true"], {
+    encoding: "utf8",
+    timeout: 15_000,
+    env: { PATH: env.PATH ?? "" },
+  });
+  if (proc.error !== undefined && (proc.error as NodeJS.ErrnoException).code === "ENOENT") {
+    return { ok: false, detail: "unshare not found on PATH" };
+  }
+  if (proc.status !== 0) {
+    return { ok: false, detail: (proc.stderr ?? "unshare failed").trim().slice(0, 200) };
+  }
+  return {
+    ok: true,
+    detail: "unshare --user --map-current-user --pid --fork --mount-proc=/proc true exited 0",
+  };
+}
+
+/** The refusal message, or undefined when the namespace is available. */
+export function pidNamespaceRefusal(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const probe = pidNamespaceProbe(env);
+  return probe.ok
+    ? undefined
+    : `${PID_NAMESPACE_FAULT}: the maker session must not see the host process table; namespace probe failed: ${probe.detail}`;
+}
+
+/**
+ * Model-free process-view check: a marker process started outside must be
+ * visible to a bare `ps` on the host (what the old spawn exposed) and
+ * invisible to the same listing run through the session's spawn command.
+ */
+export function processViewFaults(): { faults: string[]; detail: string } {
+  const faults: string[] = [];
+  const dir = mkdtempSync(join(tmpdir(), "ablation-pidns-"));
+  const markerFile = join(dir, "host-process-marker.txt");
+  writeFileSync(markerFile, "marker\n");
+  const marker = spawn("tail", ["-f", markerFile], { stdio: "ignore", detached: true });
+  marker.unref();
+  try {
+    const listArgs = ["-e", "-o", "cmd"];
+    let visible = false;
+    for (let i = 0; i < 20 && !visible; i += 1) {
+      const host = spawnSync("ps", listArgs, { encoding: "utf8", timeout: 15_000 });
+      visible = host.status === 0 && (host.stdout ?? "").includes(markerFile);
+      if (!visible) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+    if (!visible) {
+      faults.push(
+        "process-view check could not run: the host marker process is not visible to ps on the host",
+      );
+      return { faults, detail: "host marker not visible outside" };
+    }
+    const insideWrap = sessionSpawnCommand("sh", ["-c", "ps -e -o cmd"]);
+    const inside = spawnSync(insideWrap.file, insideWrap.args, {
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    if (inside.status !== 0) {
+      faults.push(
+        `process-view listing failed inside the namespace: ${(inside.stderr ?? "").trim().slice(0, 160)}`,
+      );
+      return { faults, detail: "listing failed inside the namespace" };
+    }
+    if ((inside.stdout ?? "").includes(markerFile)) {
+      faults.push(`the session's process view shows a host process: ${markerFile}`);
+    }
+    const lines = (inside.stdout ?? "").split("\n").filter((line) => line.trim() !== "").length;
+    return {
+      faults,
+      detail: `host marker invisible inside the session's process view (ps -e -o cmd listed ${lines} processes, all the namespace's own)`,
+    };
+  } finally {
+    try {
+      if (marker.pid !== undefined) process.kill(-marker.pid, "SIGKILL");
+    } catch {}
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /**
  * The session plan for one run. The prompt travels as one argv element and is
  * identical across arms by construction (one fixture constant); the harness
@@ -59,10 +183,6 @@ export function planDispatch(input: {
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const evidenceDir = join(input.replicaDir, "..", "evidence");
   mkdirSync(evidenceDir, { recursive: true });
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of MAKER_ENV_KEYS) {
-    if (process.env[key] !== undefined) env[key] = process.env[key];
-  }
   const promptPath = join(evidenceDir, `${input.label}.prompt.txt`);
   writeFileSync(promptPath, input.prompt, "utf8");
   return {
@@ -80,7 +200,7 @@ export function planDispatch(input: {
       "--auto",
       input.prompt,
     ],
-    env: { ...env, ...input.hermetic.env, PWD: input.replicaDir },
+    env: makerSessionEnv(input.replicaDir, input.hermetic),
     cwd: input.replicaDir,
     timeoutMs,
     transcriptPath: join(evidenceDir, `${input.label}.stdout.jsonl`),
@@ -209,13 +329,23 @@ export function readHermeticSessions(dataHome: string): SessionRecord[] {
  * transcript refuses grading.
  */
 export function dispatchSession(plan: DispatchPlan, base: string): DispatchResult {
-  const proc = spawnSync(plan.opencodeBin, plan.argv, {
+  // The run refuses before any dispatch when the session could not get its
+  // own process view: a session that can see the host never starts.
+  const refusal = pidNamespaceRefusal();
+  if (refusal !== undefined) throw new Error(refusal);
+  const cmd = sessionSpawnCommand(plan.opencodeBin, plan.argv);
+  const proc = spawnSync(cmd.file, cmd.args, {
     cwd: plan.cwd,
     env: plan.env,
     encoding: "utf8",
     timeout: plan.timeoutMs,
     maxBuffer: 64 * 1024 * 1024,
   });
+  const unshareFailed =
+    (proc.stdout ?? "").trim() === "" && (proc.stderr ?? "").includes("unshare:");
+  if (unshareFailed) {
+    throw new Error(`${PID_NAMESPACE_FAULT}: ${(proc.stderr ?? "").trim().slice(0, 200)}`);
+  }
   const timedOut =
     proc.error !== undefined && (proc.error as NodeJS.ErrnoException).code === "ETIMEDOUT";
   const transcript = proc.stdout ?? "";

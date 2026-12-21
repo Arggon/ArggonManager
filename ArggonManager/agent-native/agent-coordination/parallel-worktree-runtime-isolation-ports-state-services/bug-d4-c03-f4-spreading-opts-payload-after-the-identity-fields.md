@@ -28,3 +28,14 @@ does NOT prove: that any shipped caller passes a hostile payload; only that the 
 
 - [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
 - [ ] The pull request names this item and the d4 finding `c03-f4` in its body
+
+### 2026-12-21 @arggon-delivery-lead
+second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
+
+### c03-f4 confirmed again
+claim: spreading `opts.payload` after the identity fields lets a caller overwrite envelope identity fields (and `ok`).
+command: `TMPDIR=/tmp/opencode/arggon-stage4/recheck/adj ./node_modules/.bin/tsx /tmp/opencode/arggon-stage4/recheck/adj/probe-json.mts` (calls `failEnvelope({command:"list", message:"boom", payload:{ok:true, schemaVersion:999, conventionVersion:42, command:"EVIL"}})` and `successEnvelope("list", {ok:false, schemaVersion:999, command:"EVIL"})` from `lib/src/json.ts`)
+expected: if the claim is true, the hostile payload keys replace the identity fields in both envelopes.
+observed: `failEnvelope: {"ok":true,"schemaVersion":999,"conventionVersion":42,"command":"EVIL","error":{"message":"boom"}}` and `successEnvelope: {"ok":false,"schemaVersion":999,"conventionVersion":0,"command":"EVIL"}` (schemaVersion constant is 1)
+exit: 0
+does NOT prove: that any shipped caller passes a hostile payload (none is known); the kernel API permits a failure envelope to print `ok: true` with a foreign `command`/`schemaVersion`.
