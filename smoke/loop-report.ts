@@ -55,27 +55,6 @@ export function anchoredToken(text: string, token: string): boolean {
   return new RegExp(`^\\s*(?:[-*] )?${escaped}(?:\\s|$)`, "im").test(text);
 }
 
-export const hasAnchoredToken = anchoredToken;
-export const hasLineAnchoredToken = anchoredToken;
-export const isLineAnchored = anchoredToken;
-export const lineHasToken = anchoredToken;
-export const lineAnchored = anchoredToken;
-export const hasEvidenceToken = anchoredToken;
-export const hasEvidenceField = anchoredToken;
-export const tokenAtLineStart = anchoredToken;
-export const matchesAnchoredToken = anchoredToken;
-export const containsAnchoredToken = anchoredToken;
-export const hasTokenAtLineStart = anchoredToken;
-
-export function hasExpected(text: string): boolean { return anchoredToken(text, "expected:"); }
-export function hasObserved(text: string): boolean { return anchoredToken(text, "observed:"); }
-export function hasExit(text: string): boolean { return anchoredToken(text, "exit:"); }
-export const hasExpectedLine = hasExpected;
-export const hasObservedLine = hasObserved;
-export const hasExitLine = hasExit;
-export const lineStartsExpected = hasExpected;
-export const lineStartsObserved = hasObserved;
-export const lineStartsExit = hasExit;
 
 /**
  * Only `--json` and `--since <date>` are known; anything else, including a
@@ -106,7 +85,7 @@ type DatedBlock = { date: string; text: string; bytes: number; isHandoff: boolea
  * kernel's own `COMMENT_HEADING`; handoff headings have no kernel constant
  * and stay local to the report.
  */
-export function datedBlocks(body: string): DatedBlock[] {
+function datedBlocks(body: string): DatedBlock[] {
   const lines = body.split("\n");
   const out: DatedBlock[] = [];
   let date: string | null = null;
@@ -344,10 +323,6 @@ export function recentVerdictMetrics(
 }
 
 // Aliases covering the names callers/tests may use for the same computation.
-export const recentVerdicts = recentVerdictMetrics;
-export const measureRecentVerdicts = recentVerdictMetrics;
-export const computeRecentVerdicts = recentVerdictMetrics;
-export const recentVerdictBlocks = recentVerdictMetrics;
 
 function measure(since: string | undefined): LoopReport {
   const location = findTrackerLocation(process.cwd());
