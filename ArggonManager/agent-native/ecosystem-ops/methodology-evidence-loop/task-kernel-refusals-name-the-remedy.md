@@ -70,3 +70,6 @@ reviewed: 6def971ec129b839c3d38a984b2cc76a91544488
 - Worktree clean after the maker's reverted `arggon init` incident; the branch carries no scaffold file.
 - The five live acceptance rows are ticked on the branch in tracker-only commit `f366e0742`, after the reviewed code head; `arggon validate` exit 0 there.
 - Unverified: the bundle under a live OpenCode runtime (only byte regeneration and the plugin check were executed).
+
+### 2026-12-21 @arggon-delivery-lead
+Impact class: not applicable. PR #890 touches no carrier, template, lab doc or skill file (`lib/src/rules.ts`, `lib/src/status.ts`, two test files and the generated plugin bundle). Kernel message text is not methodology.
