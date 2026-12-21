@@ -88,3 +88,18 @@ decide: d6, the paired ablation's task set and metrics before any further maker 
 decided: B: re-register the task set and metrics first, with its own pilot before any full runs (product owner, in session 2026-12-21; the owner's words: "ok", quoting "B.").
 Reason on record: all nine pilot runs solved T1, so the rubric cannot separate the arms and the remaining sessions would buy medians equal by construction.
 Scope: the four harness bugs close first, a dated re-registration record merges before the first new run with its own hypotheses and thresholds, and the pilot runs at the minimum count, alone. Nothing is cut, and the full runs wait for the product manager's go-ahead after the pilot report. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does; the work is `task-ablation-re-registration`.
+
+### 2026-12-21 @arggon-delivery-lead
+owner decision at Gate C (recorded by the delivery lead, Stage 4, 2026-12-21; the product manager relayed it in session): the full runs are not authorized. Nothing is cut. The reasons, on the measured numbers:
+1. The rubric reads the same in every arm on both pilots. T1: all nine runs solved it. T3: two of three checks in every arm, the third failing everywhere because no maker touched a test. The outcome metric has no discriminating power on the available tasks.
+2. Under the re-registration rule exactly one task qualifies, so the two-task design cannot run as pre-registered without widening the rule after seeing data.
+3. A null result on tasks that never tempt the mistakes the narrative guards against cannot justify cutting text whose value is protective.
+
+### both pilots, in one place
+- Pilot 1, T1, seed 804526, record 028: nine runs, none scoreable at the time (session-history instrument defect on all nine); every run solved T1; rubric 2 of 3 on every tip once the detector sees the makers' assertion shapes, the first check reading the cancelled subject on all nine tips when re-run; kernel refusal counts measured the instrument (one failed push per run, six runs with no successful claim).
+- Pilot 2, T3, seed 804528, record 029: nine runs, eight conclusive (one arm A run excluded by a marker phrase that lives in a file no arm cuts, filed as `bug-ablation-marker-phrase-not-unique-to-cut-passages`); rubric 2 of 3 in every arm; kernel refusals 0 everywhere; duration medians A 170,064 ms (n 2), B 166,649 (n 3), C 120,950 (n 3); tool-call medians 42, 42, 43; scope violations 0 everywhere.
+
+### the self-verification metric is not applicable, in both pilots
+The pilot's maker did not run under the `arggon-maker` contract. The harness dispatches the maker session as `opencode run --standalone --model <model> --format json --auto <prompt>` with no `--agent`, so the session runs under the default agent with the stamped prompt, which asks for a plain `comment` with the evidence, not for the contract's blocks. The contract exists in every replica (`.opencode/agents/arggon-maker.md` at the base, mode `subagent`) and nothing selects it. So the process metric "self-verification compliance" measures unprompted behaviour here and is labelled not applicable in every table, never "not followed": pilot 1's 2 of 3 in arm C and 0 of 6 elsewhere, and pilot 2's 0 of 8, are makers writing or not writing blocks nobody asked them for. These pilots carry no signal for the d3 window. Filed as `bug-ablation-maker-session-not-dispatched-under-the-maker-contract`.
+
+The item stays `blocked`; the handoff names this decision. Brief d8 follows in the next comment.
