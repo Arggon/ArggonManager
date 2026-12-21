@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-evals-without-skill-arm
 title: "Evals with a without-skill arm: derive the 19 commands with and without the skill over N trials and report the difference"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [evals, skill]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T00:08:37.640Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-evals-without-skill-arm
 ---
 <!--
