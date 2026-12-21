@@ -248,3 +248,19 @@ does NOT prove: the full suite; CI's `cli` job owns that
 - read: the README against the measurement record on this item, number by number; the file list; the lab index entry. The maker checked every copy with `cmp`; the counts above are the lead's.
 - the reviewer model on this item's rows: the rows name DeepSeek V4 Pro; the owner's later `decided:` moved the reviewer to `opencode-go/deepseek-v4.1-flash`, and all 17 runs are recorded under that model with the flash-tier caveat. The row about no second family being configured did not occur: a second family was configured and ran.
 - acceptance: rows 1 to 9 met; the tick commit is exactly nine flips.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (unchanged after two elisions; the record now passes the seam-id gate that stopped CI)
+reviewed: 26a6cfa7a443c409ab55b6480d36e1d2830a1263
+impact class: not applicable, as before.
+This supersedes the verdict at `0aaac8317`, which read the record before CI ran; everything it says stands. No separate verifier ran; the delivery lead executed the probe below at the reviewed head.
+
+### the gate that failed now passes, and the elisions are exactly two
+command: `npx vitest run cli/src/agent-id-doc-contract.test.ts` and `grep -rnE "arggon-worker|arggon-coordinator" ArggonManager/docs/labs/multi-model-review-2026-12-21 | wc -l`
+expected: the test passes; the count is 0; `redactions.md` lists the two elisions
+observed: `Tests 5 passed (5)`; count `0`; `redactions.md` present with two rows, both in `adjudication/report-04-07.md`
+exit: 0
+does NOT prove: the full suite; CI's `cli` job owns that, and it is the gate that found this
+
+- the one copy that is no longer byte-identical is that report, by two placeholders; no finding, claim, command or exit code changed.
+- acceptance: rows 1 to 9 met; nine flips.
