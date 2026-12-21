@@ -135,6 +135,18 @@ describe("maker self-verification contract: template pin", () => {
     ).toEqual([]);
   });
 
+  it("ADR 0021 section 6 records the split that withdrew the restatement, dated", () => {
+    const adr = readFileSync(join(repoRoot, ADR_0021), "utf8");
+    expect(
+      carries(adr, [
+        "withdrawn from the maker contract",
+        "`task-maker-restatement-first-action`",
+        "1 of 8 sessions",
+        "default drop, 2027-01-17",
+      ]),
+    ).toEqual([]);
+  });
+
   it("the pin fires on the pre-fix template bytes (the check can fail)", () => {
     // The opencode maker template's final bullet before the contract existed:
     // template bytes without the report grammar. Every pinned fragment is

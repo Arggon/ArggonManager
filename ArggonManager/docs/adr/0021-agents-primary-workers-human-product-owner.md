@@ -399,6 +399,22 @@ which items ever reach them.
 > `exit:`, on a bug item a red-to-green pair. The remap above is untouched;
 > the rule lives in `docs/references/orchestration.md` §Maker self-verification.
 
+> **Amendment (2026-12-21, split of `task-maker-self-verification-contract`;
+> decision d5 on `task-maker-restatement-first-action`): the first-action
+> restatement is withdrawn from the maker contract before this item merged.**
+> What was tried: the paragraph above as written, then a worked example and an
+> ordering clause added after the second live run. What was measured: four live
+> runs, each alone, on one bug and one task fixture, 3 models over 8 dispatched
+> sessions; the restatement was the first comment in 1 of 8 sessions, on the
+> bug fixture of the third run, and in no other. What ships: the
+> self-verification report alone, per live acceptance criterion a
+> `### <criterion>` block with `command:` / `expected:` / `observed:` /
+> `exit:`, on a bug item a red-to-green pair. What was deferred: whether the
+> duty returns with a structural mechanism instead of prose, as
+> product-owner decision d5 on `task-maker-restatement-first-action`,
+> default drop, 2027-01-17. The paragraph above stays as the record of what
+> was tried.
+
 ## Consequences
 
 - **The stated rule finally matches the code.** Four human-only gates stop being
