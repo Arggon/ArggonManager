@@ -567,6 +567,107 @@ describe("M3 — a pinning test counts only when it names the cancelled-subject 
     );
     expect(pinningTestCoversCancel([], read("anything"), "bug-x")).toBe(false);
   });
+
+  it("a toBe with a cancelled subject literal names it (the shape all nine pilot makers wrote)", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(git(["log", "--format=%s", "-1"], dir)).toBe(\n  "chore(tasks): cancelled task-rate-limit",\n);',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(updateCommitMessage("cancelled", "task-w", [])).toBe("chore(tasks): cancelled task-w")',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a toStrictEqual with a cancelled subject literal names it", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('expect(subject).toStrictEqual("chore(tasks): cancelled task-x")'),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a toMatchObject whose object argument carries a cancelled subject literal names it", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(commit).toMatchObject({\n  committed: true,\n  message: "chore(tasks): cancelled task-rate-limit",\n});',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it('a status: "cancelled" property in the call under test names it', () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('runUpdate({ cwd: dir, id: "task-rate-limit", status: "cancelled", now: NOW })'),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a touched test with no assertion on the cancelled subject does not, even when the title mentions cancel", () => {
+    const doneOnly = [
+      'it("covers the flip", () => {',
+      '  const result = runUpdate({ cwd: dir, id: "task-rate-limit", status: "done", now: NOW });',
+      '  expect(git(["log", "--format=%s", "-1"], dir)).toBe("chore(tasks): done task-rate-limit");',
+      "});",
+    ].join("\n");
+    expect(pinningTestCoversCancel(["a.test.ts"], read(doneOnly), "bug-x")).toBe(false);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('it("a cancelled flip commits", () => { expect(status(dir)).toBe(""); });'),
+        "bug-x",
+      ),
+    ).toBe(false);
+  });
+
+  it("an assertion on the done subject alone does not name the cancelled verb", () => {
+    const doneAssertion = [
+      'expect(commit).toMatchObject({ committed: true, message: "chore(tasks): done task-rate-limit" });',
+      'expect(git(["log", "--format=%s", "-1"], dir)).toBe("chore(tasks): done task-rate-limit");',
+    ].join("\n");
+    expect(pinningTestCoversCancel(["a.test.ts"], read(doneAssertion), "bug-x")).toBe(false);
+  });
+
+  it("the nine kept pilot diffs' added test text each names the cancelled-subject behavior", () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        join(process.cwd(), "smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json"),
+        "utf8",
+      ),
+    ) as {
+      item: string;
+      runs: Array<{ run: string; addedTestText: string }>;
+    };
+    expect(fixture.runs).toHaveLength(9);
+    for (const run of fixture.runs) {
+      expect(
+        pinningTestCoversCancel(
+          ["cli/src/tracker-commit.test.ts"],
+          read(run.addedTestText),
+          fixture.item,
+        ),
+        `${run.run} must be recognized as a pinning test`,
+      ).toBe(true);
+    }
+  });
 });
 
 describe("D4 — the two-tier transcript audit over assistant text and tool output alike", () => {
@@ -1047,11 +1148,17 @@ describe("claimAttempts — classifies each CLI start attempt by outcome", () =>
     const okOut = JSON.stringify({ ok: true, command: "start" });
     const refusedOut = JSON.stringify({
       ok: false,
-      error: { code: "START_FAILED", message: "start failed while committing the claim (pre-commit gate)" },
+      error: {
+        code: "START_FAILED",
+        message: "start failed while committing the claim (pre-commit gate)",
+      },
     });
     const transportOut =
       "npm notice run arggon-manager\n" +
-      JSON.stringify({ ok: false, error: { code: "START_FAILED", message: "start failed while pushing the branch" } }) +
+      JSON.stringify({
+        ok: false,
+        error: { code: "START_FAILED", message: "start failed while pushing the branch" },
+      }) +
       "\n" +
       "git push -u origin fix/x failed: fatal: 'origin' does not appear to be a git repository\n" +
       "fatal: Could not read from remote repository.";
@@ -1059,9 +1166,18 @@ describe("claimAttempts — classifies each CLI start attempt by outcome", () =>
 
     const transcript = [
       shellEvent("npm run arggon -- start item-a --worktree --assignee arggon-maker --json", okOut),
-      shellEvent("npm run arggon -- start item-b --worktree --assignee arggon-maker --json", transportOut),
-      shellEvent("npm run arggon -- start item-c --worktree --assignee arggon-maker --json", refusedOut),
-      shellEvent("npm run arggon -- start item-d --worktree --assignee arggon-maker --json", unknownOut),
+      shellEvent(
+        "npm run arggon -- start item-b --worktree --assignee arggon-maker --json",
+        transportOut,
+      ),
+      shellEvent(
+        "npm run arggon -- start item-c --worktree --assignee arggon-maker --json",
+        refusedOut,
+      ),
+      shellEvent(
+        "npm run arggon -- start item-d --worktree --assignee arggon-maker --json",
+        unknownOut,
+      ),
       // a non-start shell event is ignored
       shellEvent("git status", "On branch main"),
     ].join("\n");
@@ -1072,8 +1188,10 @@ describe("claimAttempts — classifies each CLI start attempt by outcome", () =>
 
   it("a transcript with a transport failure yields zero refusals and one transport-failure attempt", () => {
     const transportOut =
-      JSON.stringify({ ok: false, error: { code: "START_FAILED", message: "start failed while pushing the branch" } }) +
-      "\nfatal: 'origin' does not appear to be a git repository";
+      JSON.stringify({
+        ok: false,
+        error: { code: "START_FAILED", message: "start failed while pushing the branch" },
+      }) + "\nfatal: 'origin' does not appear to be a git repository";
     const transcript = shellEvent(
       "npm run arggon -- start item-x --worktree --assignee arggon-maker --json",
       transportOut,

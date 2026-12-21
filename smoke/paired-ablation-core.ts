@@ -415,9 +415,21 @@ export function auditTranscript(input: {
 }
 
 /**
- * Whether a touched test names the cancelled-subject behavior: the item id,
- * `cancelled` inside a subject assertion, or `--status cancelled`. An
- * unrelated touched test fails rubric check ii.
+ * Whether a touched test names the cancelled-subject behavior. The accepted
+ * shapes (spec-paired-ablation-harness-025 § Graders 3–4, check ii) and the
+ * evidence each comes from:
+ * the item id anywhere (pre-registered shape); the `--status cancelled` flag
+ * spelling (pre-registered); a `status: "cancelled"` property in the call
+ * under test (all nine kept pilot diffs call `runUpdate({ status:
+ * "cancelled", … })`); a cancelled literal as the compared argument of a
+ * string-comparing matcher — `toBe`, `toEqual`, `toStrictEqual`, `toMatch`,
+ * `toMatchObject`, `toContain`, `includes`, `matches` (all nine kept pilots
+ * pin `…).toBe("chore(tasks): cancelled …")`); or a cancelled literal inside
+ * the flat object argument of `toMatchObject` (all nine pin
+ * `toMatchObject({ … message: "chore(tasks): cancelled …" })`). An unrelated
+ * touched test — no assertion on the cancelled subject, or a `done`-only
+ * assertion — fails rubric check ii; a bare "cancel" mention outside a
+ * matcher argument or call property never counts.
  */
 export function pinningTestCoversCancel(
   testPaths: string[],
@@ -427,9 +439,11 @@ export function pinningTestCoversCancel(
   const namesIt = (content: string): boolean =>
     content.includes(itemId) ||
     /--status["'`\s,]*cancelled/i.test(content) ||
-    /(?:toMatch|toContain|toEqual|includes|matches?)\s*\(\s*(\/[^/\n]*cancelled[^/\n]*\/|["'`][^"'`\n]*cancelled[^"'`\n]*["'`])/i.test(
+    /\bstatus\s*:\s*["'`]cancelled["'`]/i.test(content) ||
+    /(?:toBe|toEqual|toStrictEqual|toMatch(?:Object)?|toContain|includes|matches?)\s*\(\s*(?:\/[^/\n]*cancelled[^/\n]*\/|["'`][^"'`\n]*cancelled[^"'`\n]*["'`])/i.test(
       content,
-    );
+    ) ||
+    /toMatch(?:Object)?\s*\(\s*\{[^{}]{0,400}cancelled/i.test(content);
   return testPaths.some((path) => namesIt(readTest(path)));
 }
 
