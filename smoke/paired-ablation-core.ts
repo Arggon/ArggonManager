@@ -157,7 +157,6 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
   return { count, hits };
 }
 
-/** Test files among a diff's changed paths (the touched surface's tests). */
 export function touchedTests(diffPaths: string[]): string[] {
   return diffPaths.filter((path) => /(^|\/)[^/]*\.test\.[jt]sx?$/.test(path));
 }
@@ -515,10 +514,6 @@ export function aggregate(rows: RunRow[]): Aggregate {
   return { perArm, inconclusiveByArm, pairs, voidFindings, verdictText };
 }
 
-// ---------------------------------------------------------------------------
-// Pre-flight and reviewer decisions
-// ---------------------------------------------------------------------------
-
 /** The pre-flight's pinned candidate order (exploration-028 §Budget cap). */
 export const PINNED_MODEL_ORDER = [
   "opencode-go/deepseek-v4.1-flash",
@@ -531,7 +526,6 @@ export type ProbeResult = { candidate: string; kind: ProbeKind; reason?: string 
 
 export type ServedModel = { model: string } | { blocked: ProbeResult[] };
 
-/** The first candidate in the pinned order whose probe served is the block's model. */
 export function pickServedModel(probes: ProbeResult[]): ServedModel {
   const byCandidate = new Map(probes.map((probe) => [probe.candidate, probe]));
   for (const candidate of PINNED_MODEL_ORDER) {
@@ -546,7 +540,6 @@ export function pickServedModel(probes: ProbeResult[]): ServedModel {
   };
 }
 
-/** Leading alphabetic prefix of the model segment, lowercased (`glm-5.3` → glm). */
 export function familyOf(model: string): string {
   const segment = model.includes("/") ? model.slice(model.indexOf("/") + 1) : model;
   const match = /^[a-z]+/i.exec(segment);
@@ -596,17 +589,11 @@ export function isCrossFamily(makerModel: string, candidateModel: string): boole
   return familyOf(makerModel) !== familyOf(candidateModel);
 }
 
-/** First-pass verdict line out of a reviewer reply (`verdict: approve|request-changes`). */
 export function parseReviewerVerdict(reply: string): "approve" | "request-changes" | null {
   const match = /^\s*verdict:\s*(approve|request-changes)\s*$/im.exec(reply);
   return (match?.[1] as "approve" | "request-changes" | undefined) ?? null;
 }
 
-// ---------------------------------------------------------------------------
-// Cut-sheet mechanics (pure; the builder owns files)
-// ---------------------------------------------------------------------------
-
-/** How often `needle` occurs in `haystack` (overlapping counted separately). */
 function countOccurrences(haystack: string, needle: string): number {
   let count = 0;
   let at = haystack.indexOf(needle);
@@ -644,12 +631,10 @@ export function applyPassages(
   return { ok: true, result };
 }
 
-/** After a B cut: no passage bytes and no marker may remain in the carrier. */
 export function passageRemovalFaults(result: string, markers: string[]): string[] {
   return markers.filter((marker) => marker.length > 0 && result.includes(marker));
 }
 
-/** Headings of a Markdown file, normalized (`## T — x` → "## t — x"). */
 export function extractHeadings(markdown: string): string[] {
   return markdown
     .split("\n")
@@ -672,10 +657,6 @@ export function headingCoverageFaults(
   return baseHeadings.filter((heading) => !kept.has(heading) && !removed.has(heading));
 }
 
-/**
- * The base guard: the fixtures' recorded carrier hashes must equal the actual
- * hashes at the builder's base, or the base is foreign to the pin.
- */
 export function baseMismatchFaults(
   pinned: Record<string, string>,
   actual: Record<string, string>,
@@ -694,10 +675,6 @@ export function cutCommitIsolationFaults(
   return makerDiffPaths.filter((path) => carriers.has(path));
 }
 
-// ---------------------------------------------------------------------------
-// Run classification, TSV, exit rule
-// ---------------------------------------------------------------------------
-
 export type RunEnd = {
   transcriptPresent: boolean;
   quotaReason: string | undefined;
@@ -705,11 +682,6 @@ export type RunEnd = {
   hasCommit: boolean;
 };
 
-/**
- * One pure mapping from how a maker session ended to its outcome column: the
- * transcript first (nothing grades without it), then the provider wall, then
- * the time bound, then whether the replica gained a commit.
- */
 export function classifyRunEnd(end: RunEnd): Outcome {
   if (!end.transcriptPresent) return "missing-transcript";
   if (end.quotaReason !== undefined) return "inconclusive (quota wall)";

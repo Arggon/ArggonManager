@@ -109,7 +109,6 @@ function firstSessionID(transcript: string): string | undefined {
       const event = JSON.parse(line) as { sessionID?: string };
       if (event.sessionID !== undefined) return event.sessionID;
     } catch {
-      // transcript noise
     }
   }
   return undefined;

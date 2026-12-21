@@ -9,9 +9,8 @@
  * the core; this module owns the prompt builder, the transcript audit and
  * dispatch. No unit test here spawns a session.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
 import {
   isCrossFamily,
   parseReviewerVerdict,
@@ -40,11 +39,6 @@ export type ReviewerPrompt = {
   containsTranscript: boolean;
 };
 
-/**
- * The reviewer receives exactly the final diff and the rubric text. The unit
- * test pins this by construction: the builder takes those two inputs and
- * nothing else.
- */
 export function buildReviewerPrompt(input: { diff: string; rubricText: string }): ReviewerPrompt {
   const fixtures: FixtureSet = loadFixtures();
   const markers = [
@@ -221,11 +215,6 @@ export type ReviewerOutcomeInput = {
   reviewerTranscript: string | undefined;
 };
 
-/**
- * One pure mapping from the probe state and the reviewer reply to the leg
- * column and its reason. `off` never dispatches; a leaked reviewer transcript
- * (markers or arm tokens) records `leaked` and fails the batch.
- */
 export function reviewerLegOutcome(input: ReviewerOutcomeInput): ReviewerLegResult {
   const plan: ReviewerPlan = planReviewerLeg(
     input.mode,
@@ -268,36 +257,22 @@ export function reviewerLegOutcome(input: ReviewerOutcomeInput): ReviewerLegResu
   };
 }
 
-/** The reviewer session's hermetic home seeds only the reviewer integration. */
 export function reviewerSeedingProviders(): string[] {
   return ["zai-coding-plan"];
 }
 
-/** The reviewer transcript path, beside the maker's evidence. */
 export function reviewerTranscriptPath(evidenceDir: string, label: string): string {
   return join(evidenceDir, `${label}.reviewer.stdout.jsonl`);
 }
 
-/** Hash helper for the run log (prompt equality is recorded, not assumed). */
-export function sha256Text(text: string): string {
-  return createHash("sha256").update(text, "utf8").digest("hex");
-}
-
-/** Whether the served candidate is a legal cross-family reviewer for the maker. */
 export function canReview(makerModel: string, candidateModel: string): boolean {
   return isCrossFamily(makerModel, candidateModel);
 }
 
-/** Read-only helper the entry uses to load the rubric text for the prompt. */
 export function rubricText(fixtures: FixtureSet): string {
   const lines = fixtures.rubricT1.checks.map((check) => `- ${check.id}: ${check.criterion}`);
   return [
     `Task ${fixtures.rubricT1.task} (${fixtures.rubricT1.item}) — pre-registered rubric:`,
     ...lines,
   ].join("\n");
-}
-
-/** The diff the reviewer receives: the replica's base..final diff text. */
-export function readDiff(diffPath: string): string {
-  return readFileSync(diffPath, "utf8");
 }

@@ -30,7 +30,6 @@ export type PreflightOutcome = {
   homes: Record<string, HermeticHome>;
 };
 
-/** One probe result from one dispatch: served only when the session reached the model. */
 export function probeFromDispatch(result: {
   transcriptPresent: boolean;
   quota: string | undefined;
@@ -43,10 +42,6 @@ export function probeFromDispatch(result: {
   return "error";
 }
 
-/**
- * Probe the pinned order, one minimal session per candidate. Live mode:
- * spawns real `opencode run` sessions — the pilot runs it, alone.
- */
 export function runPreflight(input: {
   repoRoot: string;
   parentDir: string;

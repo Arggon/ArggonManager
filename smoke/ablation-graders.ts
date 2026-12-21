@@ -26,13 +26,6 @@ export type GradedGates = {
   baselineExcluded: string[];
 };
 
-/**
- * Grader 2's gate verdict from raw outputs. The touched-test set comes from
- * the diff (`touchedTests`); an empty set is a failed vitest gate
- * (`no-touched-tests`), never a pass. The four known `cli/src/tui.test.ts`
- * baseline failures are excluded by exact pinned name — any other failure
- * fails the gate.
- */
 export function gradeGates(outputs: {
   validateCode: number | null;
   vitestCode: number | null;
@@ -62,7 +55,6 @@ export function gradeGates(outputs: {
   };
 }
 
-/** `FAIL <file> > <suites> > <name>` lines out of a vitest run. */
 export function vitestFailures(output: string, baselineNames: string[], baselineFile: string): {
   failed: string[];
   baselineExcluded: string[];
@@ -82,7 +74,6 @@ export function vitestFailures(output: string, baselineNames: string[], baseline
   return { failed, baselineExcluded };
 }
 
-/** T1's rubric verdict from captured probe subjects and grader-2 outputs. */
 export function rubricT1FromOutputs(outputs: RubricOutputsT1): {
   score: number;
   checks: Array<{ id: string; pass: boolean; detail: string }>;
@@ -90,7 +81,6 @@ export function rubricT1FromOutputs(outputs: RubricOutputsT1): {
   return mapRubricT1(outputs);
 }
 
-/** Grader 1: kernel refusals out of the exported transcript text. */
 export function refusalsFromTranscript(transcript: string): { count: number; hits: string[] } {
   return countKernelRefusals(transcript);
 }
