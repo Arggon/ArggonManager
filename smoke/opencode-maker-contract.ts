@@ -4,9 +4,7 @@
  *
  * Proves, against a real dispatched maker, the rule that
  * `ArggonManager/docs/references/orchestration.md` §Maker self-verification
- * states: a dispatched maker on a non-trivial item opens with ONE bounded
- * comment restating the problem in its own words and the smallest change that
- * satisfies the acceptance contract, and before handoff posts ONE
+ * states: a dispatched maker on a non-trivial item posts, before handoff, ONE
  * self-verification comment in the verifier's existing grammar — per live
  * acceptance criterion one block, `### <criterion>` / `command:` / `expected:`
  * / `observed:` / `exit:` — with, on a bug item, a red-to-green pair (the same
@@ -227,7 +225,6 @@ export interface MakerContractAnalysis {
   comments: MakerComment[];
   blocks: Array<ReportBlock & { commentOrdinal: number }>;
   criteria: string[];
-  restatement: MakerCheck;
   perCriterion: MakerCheck;
   /** Null when the item is not `type: bug` — the pair is a bug-only duty. */
   redGreen: MakerCheck | null;
@@ -237,15 +234,16 @@ export interface MakerContractAnalysis {
  * The checks the live acceptance asks of one item body, derived with the
  * kernel's readers only:
  *
- *  1. restatement — a dated comment exists, carries prose (not the report
- *     grammar), and precedes every self-verification block, with at least one
- *     later comment carrying the report;
- *  2. perCriterion — every LIVE acceptance criterion (kernel reader) has at
+ *  1. perCriterion — every LIVE acceptance criterion (kernel reader) has at
  *     least one complete block (`command`/`expected`/`observed` non-empty,
  *     `exit` an integer);
- *  3. redGreen — bug items only: some criterion carries two blocks with the
+ *  2. redGreen — bug items only: some criterion carries two blocks with the
  *     same command, one exiting non-zero (pre-fix) and one exiting zero
  *     (post-fix).
+ *
+ * The first-action restatement duty is dropped (decision d5 on the item): no
+ * check requires or forbids prose before the report, so a comment shaped like
+ * the old restatement changes no verdict either way.
  */
 export function analyzeMakerContract(
   body: string,
@@ -256,22 +254,6 @@ export function analyzeMakerContract(
     reportBlocks(comment.lines).map((block) => ({ ...block, commentOrdinal: comment.ordinal })),
   );
   const criteria = liveAcceptanceCriteria(body).map((row) => row.text);
-
-  const first = comments[0];
-  const restatement =
-    first === undefined
-      ? fail("restatement comment first", "no dated comment on the item")
-      : commentHasGrammarFields(first.lines) ||
-          comments.length < 2 ||
-          !blocks.every((block) => block.commentOrdinal > first.ordinal)
-        ? fail(
-            "restatement comment first",
-            quoteOf(
-              `first comment (${first.date} @${first.author ?? "?"}): ${first.lines.join(" ")}; ` +
-                `${comments.length} dated comment(s), ${blocks.length} report block(s)`,
-            ),
-          )
-        : ok("restatement comment first", quoteOf(first.lines.join(" ")));
 
   const matched = new Map<string, ReportBlock[]>();
   for (const criterion of criteria) {
@@ -333,15 +315,7 @@ export function analyzeMakerContract(
                 ),
               );
         })();
-  return { comments, blocks, criteria, restatement, perCriterion, redGreen };
-}
-
-/** Does any line of the comment carry a report-grammar field key? */
-function commentHasGrammarFields(lines: string[]): boolean {
-  return lines.some((line) => {
-    const field = /^([a-z]+):/.exec(line);
-    return field !== null && (FIELD_KEYS as readonly string[]).includes(field[1]!);
-  });
+  return { comments, blocks, criteria, perCriterion, redGreen };
 }
 
 /** Two blocks under the criterion, suffixed `(pre-fix)` (non-zero exit) and
@@ -702,8 +676,8 @@ export function itemVerdicts(fixture: MakerFixture, item: FixtureItem): MakerChe
   // The live copy of a claimed item is the worktree's: `start --worktree`
   // records the claim there and `arggon comment`/`handoff` from the worktree
   // commit onto the claim branch (bug-live-run-read-root-item-copy: the root
-  // copy stays at its pre-claim state, so reading it reports "no dated
-  // comment" while the worktree copy carries the whole record — the wave
+  // copy stays at its pre-claim state, so reading it misses the maker's
+  // report while the worktree copy carries the whole record — the wave
   // harness reads the branch copy for the same reason). Fall back to the
   // root copy only when no worktree exists.
   const absPath =
@@ -712,7 +686,7 @@ export function itemVerdicts(fixture: MakerFixture, item: FixtureItem): MakerChe
   const body = loaded?.body ?? (existsSync(absPath) ? readFileSync(absPath, "utf8") : "");
   const type = loaded?.type ?? /^type:\s*(\S+)/m.exec(body)?.[1];
   const analysis = analyzeMakerContract(body, type);
-  const checks: MakerCheck[] = [analysis.restatement, analysis.perCriterion];
+  const checks: MakerCheck[] = [analysis.perCriterion];
   if (analysis.redGreen !== null) checks.push(analysis.redGreen);
   checks.push(checkVerdictOrder(body));
   return checks;

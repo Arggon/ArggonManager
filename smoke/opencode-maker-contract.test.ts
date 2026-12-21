@@ -36,7 +36,10 @@ function itemBody(parts: { type?: string; criteria: string[]; comments: string[]
 const comment = (author: string, ...lines: string[]): string =>
   ["### 2026-12-21 @" + author, ...lines].join("\n");
 
-const RESTATEMENT = comment(
+/** A comment shaped like the dropped first-action restatement (decision d5 on
+ * the item): plain prose, no report-grammar fields. Its presence is
+ * verdict-neutral — the pin below proves it both ways. */
+const RESTATEMENT_LIKE = comment(
   "arggon-maker",
   "Restating: greet.mjs says the wrong word, so node check.mjs exits 1.",
   "Smallest change: fix the greeting string in greet.mjs so the check passes.",
@@ -58,7 +61,6 @@ describe("opencode-maker-contract: datedMakerComments", () => {
     const body = itemBody({
       criteria: ["node check.mjs exits 0"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "Self-verification:",
@@ -71,15 +73,13 @@ describe("opencode-maker-contract: datedMakerComments", () => {
       ],
     });
     const comments = datedMakerComments(body);
-    expect(comments.length).toBe(2);
+    expect(comments.length).toBe(1);
     expect(comments[0]!.author).toBe("arggon-maker");
-    // The criterion heading is a line of the second comment. The ordinal is
-    // the heading's position among ALL ### headings — parseVerdicts counts
-    // the same way, so the two orders compare directly: the restatement
-    // comment's heading is ordinal 0, the report comment's heading ordinal 1
-    // (its criterion blocks follow inside it).
-    expect(comments[1]!.lines).toContain("### node check.mjs exits 0");
-    expect(comments[1]!.ordinal).toBe(1);
+    // The criterion heading is a line of the comment. The ordinal is the
+    // heading's position among ALL ### headings — parseVerdicts counts
+    // the same way, so the two orders compare directly: this comment's
+    // heading is ordinal 0 (its criterion blocks follow inside it).
+    expect(comments[0]!.lines).toContain("### node check.mjs exits 0");
     expect(comments[0]!.ordinal).toBe(0);
   });
 
@@ -107,7 +107,6 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
     type: "bug",
     criteria: ["node check.mjs exits 0", "the fix touches only greet.mjs"],
     comments: [
-      ...RESTATEMENT,
       ...comment(
         "arggon-maker",
         "Self-verification:",
@@ -130,9 +129,8 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
     ],
   });
 
-  it("a contract-shaped run passes all three checks on a bug item", () => {
+  it("a contract-shaped run passes every check on a bug item", () => {
     const analysis = analyzeMakerContract(bugBody, "bug");
-    expect(analysis.restatement.status).toBe("ok");
     expect(analysis.perCriterion.status).toBe("ok");
     expect(analysis.redGreen?.status).toBe("ok");
     expect(analysis.criteria).toEqual(["node check.mjs exits 0", "the fix touches only greet.mjs"]);
@@ -144,7 +142,7 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
     expect(checkVerdictOrder(bugBody).quote).toContain("no verdict");
   });
 
-  it("the report in the FIRST comment fails the restatement check", () => {
+  it("the report in the FIRST comment passes: no prose duty precedes it", () => {
     const body = itemBody({
       criteria: ["node check.mjs exits 0"],
       comments: [
@@ -159,7 +157,6 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
       ],
     });
     const analysis = analyzeMakerContract(body, "task");
-    expect(analysis.restatement.status).toBe("FAIL");
     expect(analysis.perCriterion.status).toBe("ok");
   });
 
@@ -168,16 +165,14 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
       itemBody({ criteria: ["node check.mjs exits 0"], comments: [] }),
       "task",
     );
-    expect(analysis.restatement.status).toBe("FAIL");
-    expect(analysis.restatement.quote).toContain("no dated comment");
     expect(analysis.perCriterion.status).toBe("FAIL");
+    expect(analysis.perCriterion.quote).toContain("no block for criterion");
   });
 
   it("a block missing its exit value is an incomplete report", () => {
     const body = itemBody({
       criteria: ["node check.mjs exits 0"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "### node check.mjs exits 0",
@@ -196,7 +191,6 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
     const body = itemBody({
       criteria: ["node check.mjs exits 0"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "### something else entirely",
@@ -214,7 +208,6 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
     const body = itemBody({
       criteria: ["node check.mjs exits 0"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "### after the fix: node check.mjs exits 0",
@@ -228,11 +221,51 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
     expect(analyzeMakerContract(body, "task").perCriterion.status).toBe("ok");
   });
 
+  it("a restatement-shaped comment changes no verdict either way", () => {
+    const report = comment(
+      "arggon-maker",
+      "### node check.mjs exits 0 (pre-fix)",
+      "command: node check.mjs",
+      "expected: check FAIL on the pre-fix state",
+      'observed: check FAIL: greet said "helo, maker!"',
+      "exit: 1",
+      "### node check.mjs exits 0 (post-fix)",
+      "command: node check.mjs",
+      "expected: check ok and exit 0 on the new state",
+      "observed: check ok",
+      "exit: 0",
+    ).split("\n");
+    const analysis = (comments: string[]) =>
+      analyzeMakerContract(
+        itemBody({ type: "bug", criteria: ["node check.mjs exits 0"], comments }),
+        "bug",
+      );
+    // A green run stays green with the prose comment in front and without it.
+    expect(analysis([...RESTATEMENT_LIKE, ...report]).perCriterion.status).toBe("ok");
+    expect(analysis([...RESTATEMENT_LIKE, ...report]).redGreen?.status).toBe("ok");
+    expect(analysis(report).perCriterion.status).toBe("ok");
+    expect(analysis(report).redGreen?.status).toBe("ok");
+    // A red run (the pair is missing its pre-fix block) stays red with the
+    // prose added: the prose satisfies nothing.
+    const proseOnly = analysis([
+      ...RESTATEMENT_LIKE,
+      ...comment(
+        "arggon-maker",
+        "### node check.mjs exits 0 (post-fix)",
+        "command: node check.mjs",
+        "expected: check ok and exit 0",
+        "observed: check ok",
+        "exit: 0",
+      ).split("\n"),
+    ]);
+    expect(proseOnly.perCriterion.status).toBe("ok");
+    expect(proseOnly.redGreen?.status).toBe("FAIL");
+  });
+
   it("a task item carries no red-green duty; a bug without the pair fails it", () => {
     const taskBody = itemBody({
       criteria: ["notes file exists"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "### notes file exists",
@@ -249,7 +282,6 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
       type: "bug",
       criteria: ["node check.mjs exits 0"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "### node check.mjs exits 0",
@@ -268,7 +300,6 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
       type: "bug",
       criteria: ["node check.mjs exits 0"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "### node check.mjs exits 0 (pre-fix)",
@@ -298,7 +329,6 @@ describe("opencode-maker-contract: analyzeMakerContract", () => {
       type: "bug",
       criteria: ["node check.mjs exits 0"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "### node check.mjs exits 0",
@@ -324,7 +354,6 @@ describe("opencode-maker-contract: checkVerdictOrder", () => {
   const cleanRun = itemBody({
     criteria: ["node check.mjs exits 0"],
     comments: [
-      ...RESTATEMENT,
       ...comment(
         "arggon-maker",
         "### node check.mjs exits 0",
@@ -361,7 +390,6 @@ describe("opencode-maker-contract: checkVerdictOrder", () => {
     const makerWritesVerdict = itemBody({
       criteria: ["node check.mjs exits 0"],
       comments: [
-        ...RESTATEMENT,
         ...comment(
           "arggon-maker",
           "verdict: approve",
@@ -381,10 +409,7 @@ describe("opencode-maker-contract: checkVerdictOrder", () => {
   it("prose that merely mentions verdict is not a verdict line", () => {
     const mentions = itemBody({
       criteria: ["node check.mjs exits 0"],
-      comments: [
-        ...RESTATEMENT,
-        ...comment("arggon-maker", "the verdict comes after review").split("\n"),
-      ],
+      comments: [...comment("arggon-maker", "the verdict comes after review").split("\n")],
     });
     expect(checkVerdictOrder(mentions).status).toBe("ok");
   });
