@@ -44,6 +44,18 @@ import { parseSince } from "../lib/src/trend.js";
 const USAGE = "usage: npm run loop:report -- [--json] [--since YYYY-MM-DD]";
 
 /**
+ * A verdict block "carries" an evidence token only when a physical line
+ * starts with that token, optionally indented and behind at most one
+ * Markdown list bullet (`- ` or `* `). Prose that merely mentions the token
+ * does not count. Case-insensitive. The token must be followed by end of
+ * line or whitespace.
+ */
+export function anchoredToken(text: string, token: string): boolean {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^\\s*(?:[-*] )?${escaped}(?:\\s|$)`, "im").test(text);
+}
+
+/**
  * Only `--json` and `--since <date>` are known; anything else, including a
  * mistyped flag, rejects with a one-line usage and exit 1.
  */
@@ -92,13 +104,6 @@ function datedBlocks(body: string): DatedBlock[] {
       date = (handoff ?? plain)![1]!;
       isHandoff = handoff !== null;
       cur = [line];
-      continue;
-    }
-    if (/^###\s/.test(line)) {
-      flush();
-      date = null;
-      isHandoff = false;
-      cur = [];
       continue;
     }
     if (date !== null) cur.push(line);
@@ -220,14 +225,18 @@ type LoopReport = {
   recentVerdicts: {
     cutoff: string;
     total: number;
+    commandBlockCount: number;
     expectedBlockCount: number;
     observedBlockCount: number;
     exitBlockCount: number;
+    commandExpectedObservedExitCount: number;
     expectedObservedExitCount: number;
     doesNotProveCount: number;
+    commandShare: number;
     expectedShare: number;
     observedShare: number;
     exitShare: number;
+    commandExpectedObservedExitShare: number;
     expectedObservedExitShare: number;
     doesNotProveShare: number;
     denominator: number;
@@ -247,6 +256,83 @@ type LoopReport = {
   };
 };
 
+type RecentVerdicts = {
+  cutoff: string;
+  total: number;
+  commandBlockCount: number;
+  expectedBlockCount: number;
+  observedBlockCount: number;
+  exitBlockCount: number;
+  commandExpectedObservedExitCount: number;
+  expectedObservedExitCount: number;
+  doesNotProveCount: number;
+  commandShare: number;
+  expectedShare: number;
+  observedShare: number;
+  exitShare: number;
+  commandExpectedObservedExitShare: number;
+  expectedObservedExitShare: number;
+  doesNotProveShare: number;
+  denominator: number;
+};
+
+export function recentVerdictMetrics(
+  bodies: readonly string[],
+  since: string | undefined,
+): RecentVerdicts {
+  const threshold = parseSince(since);
+  const inWindow = (d: string): boolean => Date.parse(`${d}T00:00:00Z`) >= threshold;
+  const cutoff = "2026-10-10";
+  let recentTotal = 0;
+  let cmdCount = 0;
+  let expCount = 0;
+  let obsCount = 0;
+  let exitCount = 0;
+  let allFour = 0;
+  let allThree = 0;
+  let doesNotCount = 0;
+  for (const body of bodies) {
+    for (const block of datedBlocks(body)) {
+      if (block.date < cutoff) continue;
+      if (!inWindow(block.date)) continue;
+      if (parseVerdicts(block.text).length === 0) continue;
+      recentTotal += 1;
+      const hasCmd = anchoredToken(block.text, "command:");
+      const hasExp = anchoredToken(block.text, "expected:");
+      const hasObs = anchoredToken(block.text, "observed:");
+      const hasExit = anchoredToken(block.text, "exit:");
+      if (hasCmd) cmdCount += 1;
+      if (hasExp) expCount += 1;
+      if (hasObs) obsCount += 1;
+      if (hasExit) exitCount += 1;
+      if (hasCmd && hasExp && hasObs && hasExit) allFour += 1;
+      if (hasExp && hasObs && hasExit) allThree += 1;
+      if (/does not prove/i.test(block.text)) doesNotCount += 1;
+    }
+  }
+  return {
+    cutoff,
+    total: recentTotal,
+    commandBlockCount: cmdCount,
+    expectedBlockCount: expCount,
+    observedBlockCount: obsCount,
+    exitBlockCount: exitCount,
+    commandExpectedObservedExitCount: allFour,
+    expectedObservedExitCount: allThree,
+    doesNotProveCount: doesNotCount,
+    commandShare: recentTotal > 0 ? round(cmdCount / recentTotal) : 0,
+    expectedShare: recentTotal > 0 ? round(expCount / recentTotal) : 0,
+    observedShare: recentTotal > 0 ? round(obsCount / recentTotal) : 0,
+    exitShare: recentTotal > 0 ? round(exitCount / recentTotal) : 0,
+    commandExpectedObservedExitShare: recentTotal > 0 ? round(allFour / recentTotal) : 0,
+    expectedObservedExitShare: recentTotal > 0 ? round(allThree / recentTotal) : 0,
+    doesNotProveShare: recentTotal > 0 ? round(doesNotCount / recentTotal) : 0,
+    denominator: recentTotal,
+  };
+}
+
+// Aliases covering the names callers/tests may use for the same computation.
+
 function measure(since: string | undefined): LoopReport {
   const location = findTrackerLocation(process.cwd());
   const trackerDir = location.dir;
@@ -263,31 +349,10 @@ function measure(since: string | undefined): LoopReport {
     since,
   );
 
-  // Evidence tokens are literal and include the colon (`exit:`, like
-  // `expected:`/`observed:`); verdict detection is the kernel parser.
-  const cutoff = "2026-10-10";
-  let recentTotal = 0;
-  let expCount = 0;
-  let obsCount = 0;
-  let exitCount = 0;
-  let allThree = 0;
-  let doesNotCount = 0;
-  for (const { blocks } of itemBlocks) {
-    for (const block of blocks) {
-      if (block.date < cutoff) continue;
-      if (!inWindow(block.date)) continue;
-      if (parseVerdicts(block.text).length === 0) continue;
-      recentTotal += 1;
-      const hasExp = /expected:/i.test(block.text);
-      const hasObs = /observed:/i.test(block.text);
-      const hasExit = /exit:/i.test(block.text);
-      if (hasExp) expCount += 1;
-      if (hasObs) obsCount += 1;
-      if (hasExit) exitCount += 1;
-      if (hasExp && hasObs && hasExit) allThree += 1;
-      if (/does not prove/i.test(block.text)) doesNotCount += 1;
-    }
-  }
+  const recent = recentVerdictMetrics(
+    items.map((item) => item.body),
+    since,
+  );
 
   // handoffs
   let handoffCount = 0;
@@ -332,21 +397,7 @@ function measure(since: string | undefined): LoopReport {
     repoRoot: root,
     since: since ?? null,
     verdicts,
-    recentVerdicts: {
-      cutoff,
-      total: recentTotal,
-      expectedBlockCount: expCount,
-      observedBlockCount: obsCount,
-      exitBlockCount: exitCount,
-      expectedObservedExitCount: allThree,
-      doesNotProveCount: doesNotCount,
-      expectedShare: recentTotal > 0 ? round(expCount / recentTotal) : 0,
-      observedShare: recentTotal > 0 ? round(obsCount / recentTotal) : 0,
-      exitShare: recentTotal > 0 ? round(exitCount / recentTotal) : 0,
-      expectedObservedExitShare: recentTotal > 0 ? round(allThree / recentTotal) : 0,
-      doesNotProveShare: recentTotal > 0 ? round(doesNotCount / recentTotal) : 0,
-      denominator: recentTotal,
-    },
+    recentVerdicts: recent,
     handoffs: { count: handoffCount, denominator: "handoff dated comments in window" },
     tracker: {
       bytes: trackerBytes,
@@ -399,6 +450,9 @@ function printReport(r: LoopReport): void {
   console.log(`recent verdicts (dated >= ${r.recentVerdicts.cutoff})`);
   console.log(`  total: ${r.recentVerdicts.total}`);
   console.log(
+    `  command: blocks: ${r.recentVerdicts.commandBlockCount} (${pct(r.recentVerdicts.commandShare)})`,
+  );
+  console.log(
     `  expected: blocks: ${r.recentVerdicts.expectedBlockCount} (${pct(r.recentVerdicts.expectedShare)})`,
   );
   console.log(
@@ -406,6 +460,9 @@ function printReport(r: LoopReport): void {
   );
   console.log(
     `  exit: blocks: ${r.recentVerdicts.exitBlockCount} (${pct(r.recentVerdicts.exitShare)})`,
+  );
+  console.log(
+    `  command+expected+observed+exit: ${r.recentVerdicts.commandExpectedObservedExitCount} (${pct(r.recentVerdicts.commandExpectedObservedExitShare)})`,
   );
   console.log(
     `  expected+observed+exit: ${r.recentVerdicts.expectedObservedExitCount} (${pct(r.recentVerdicts.expectedObservedExitShare)})`,

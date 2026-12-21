@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
@@ -11,10 +12,15 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { FRICTION_MAX_LINES, readFrictionLog, type FrictionRecord } from "@arggondev/lib";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  FRICTION_MAX_LINES,
+  readFrictionLog,
+  type FrictionRecord,
+  worktreeStateBase,
+} from "@arggondev/lib";
 import { runCli, cliEntryPath, cliNodeArgs } from "./test-spawn.js";
 
 /**
@@ -23,14 +29,62 @@ import { runCli, cliEntryPath, cliNodeArgs } from "./test-spawn.js";
  * across two worktrees, the air-gapped path, and rotation as seen from the
  * command. Kernel behavior is covered in `lib/src/friction.test.ts`.
  *
- * Hermetic throughout: every run passes `ARGGON_STATE_DIR`, so no test touches
- * a real `~/.local/state` and every fixture dies in `afterEach`.
+ * Hermetic throughout: every spawn that can record friction sets
+ * `ARGGON_STATE_DIR` to a per-test temporary directory, and the one spawn that
+ * exercises the empty/unset fallback redirects the platform base itself to a
+ * per-test temporary directory via the variables the kernel reads, so no test
+ * touches a real platform state dir and every fixture dies in `afterEach`.
  */
 
 const tmpDirs: string[] = [];
 afterEach(() => {
   for (const dir of tmpDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
+
+// File-level guard: the real platform state base must never receive a record
+// from any test in this file. Resolve it exactly as the kernel does when no
+// override applies (worktreeStateBase), never hardcode ~/.local/state.
+const realStateBase = worktreeStateBase(
+  Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "ARGGON_STATE_DIR")),
+  homedir(),
+);
+const realLogPath = join(realStateBase, "arggon", "friction.jsonl");
+function realLogSnapshot(): { exists: boolean; sha256: string | null } {
+  if (!existsSync(realLogPath)) return { exists: false, sha256: null };
+  return {
+    exists: true,
+    sha256: createHash("sha256").update(readFileSync(realLogPath)).digest("hex"),
+  };
+}
+const realLogBaseline = realLogSnapshot();
+
+// Redirect the platform state base (the fallback when ARGGON_STATE_DIR is
+// empty/unset) to a per-test temporary directory for every test in this file,
+// so no spawn can reach the real platform base. The variables below are exactly
+// the ones worktreeStateBase reads.
+let platformStateBase = "";
+beforeEach(() => {
+  platformStateBase = mkdtempSync(join(tmpdir(), "arggon-friction-platform-"));
+  // Redirect the platform base on every OS the kernel supports: XDG_STATE_HOME
+  // (Linux), LOCALAPPDATA (Windows), and HOME (macOS, where the base is
+  // $HOME/Library/Application Support; Node's homedir() reads HOME on POSIX).
+  process.env.XDG_STATE_HOME = platformStateBase;
+  process.env.LOCALAPPDATA = platformStateBase;
+  process.env.HOME = platformStateBase;
+  const resolved = worktreeStateBase(process.env, homedir());
+  expect(resolved.startsWith(platformStateBase)).toBe(true);
+});
+afterEach(() => {
+  delete process.env.XDG_STATE_HOME;
+  delete process.env.LOCALAPPDATA;
+  delete process.env.HOME;
+});
+afterEach(() => {
+  const now = realLogSnapshot();
+  expect(now.exists, "real friction log existence changed").toBe(realLogBaseline.exists);
+  expect(now.sha256, "real friction log bytes changed").toBe(realLogBaseline.sha256);
+});
+
 function mkdtempSync(prefix: string): string {
   const dir = _mkdtempSync(prefix);
   tmpDirs.push(dir);
@@ -140,8 +194,8 @@ describe("arggon friction (CLI)", () => {
     capture(["with override", "--command", "validate", "--json"], f.env, f.repo);
     expect(existsSync(join(f.state, "arggon", "friction.jsonl"))).toBe(true);
 
-    // Without the override the base is the platform's: assert the log path the
-    // envelope reports lives under a state base, not under the repo.
+    // Empty reads as unset, so the platform base is used (here redirected to a
+    // per-test temp dir by beforeEach). The record must land under that base.
     const bare = capture(
       ["no override", "--command", "validate", "--json"],
       { ARGGON_STATE_DIR: "" },
@@ -149,7 +203,8 @@ describe("arggon friction (CLI)", () => {
     );
     const path = (JSON.parse(bare.stdout) as { path: string }).path;
     expect(path).toContain("friction.jsonl");
-    expect(path.startsWith(f.repo)).toBe(false);
+    expect(path.startsWith(platformStateBase)).toBe(true);
+    expect(existsSync(join(platformStateBase, "arggon", "friction.jsonl"))).toBe(true);
   });
 });
 
