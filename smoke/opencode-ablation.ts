@@ -26,6 +26,7 @@ import {
   disposeReplica,
   ReplicaRefusal,
   T1_ITEM_REL,
+  TRACKER_ITEM_FRONTMATTER,
   type Arm,
   type ReplicaAudit,
 } from "./ablation-replica.js";
@@ -191,12 +192,14 @@ function pin(parsed: Record<string, string | boolean>): number {
   }
 
   // Pinned experiment-note removal list (spec § Arms and the cut): tracked
-  // files at the base, outside the nine carriers, agent-native, package.json
-  // and lockfiles, whose content matches the experiment-note tokens.
+  // files at the base, outside the nine carriers, tracker item files
+  // (frontmatter `type:` — tracker prose stays by design), package.json and
+  // lockfiles, whose content matches the experiment-note tokens.
   const carrierPaths = new Set(fixtures.cutSheet.carriers.map((carrier) => carrier.path));
-  const excluded = (path: string): boolean =>
+  const excluded = (path: string, content: string): boolean =>
     carrierPaths.has(path) ||
     path.startsWith("ArggonManager/agent-native/") ||
+    TRACKER_ITEM_FRONTMATTER.test(content) ||
     path === "package.json" ||
     /(^|\/)(package-lock\.json|bun\.lockb|bun\.lock|yarn\.lock|pnpm-lock\.yaml)$/.test(path);
   const listed = spawnSync("git", ["ls-tree", "-r", "--name-only", base], {
@@ -208,14 +211,18 @@ function pin(parsed: Record<string, string | boolean>): number {
     .map((line) => line.trim())
     .filter((line) => line !== "");
   const removedPaths = listed
-    .filter((path) => !excluded(path) && REMOVAL_TOKEN.test(show(path)))
+    .map((path) => ({ path, content: show(path) }))
+    .filter(({ path, content }) => !excluded(path, content) && REMOVAL_TOKEN.test(content))
+    .map(({ path }) => path)
     .sort();
-  const leakSpans = fixtures.cutSheet.carriers.flatMap((carrier) =>
-    carrier.passages.map((passage) => ({
-      id: passage.id,
-      spans: deriveLeakSpans(fixtures.passageBytes.get(passage.id)!),
-    })),
-  );
+  const leakSpans = fixtures.cutSheet.carriers
+    .flatMap((carrier) =>
+      carrier.passages.map((passage) => ({
+        id: passage.id,
+        spans: deriveLeakSpans(fixtures.passageBytes.get(passage.id)!),
+      })),
+    )
+    .filter((entry) => entry.spans.length > 0);
   fixtures.cutSheet.leakSpans = leakSpans;
 
   const outDir = String(parsed.out ?? fixturesDir);

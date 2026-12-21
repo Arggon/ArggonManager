@@ -85,8 +85,8 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
   carriers at the named base, requires every pinned passage to still occur exactly
   once there, re-records carrier hashes, re-runs the arm C heading audit at that base,
   scans the base for experiment-note tokens (`/\bablation\b|cut
-sheet|\barm[-_ ]?[ABC]\b/i`, outside the nine carriers, `ArggonManager/agent-native/**`,
-  `package.json` and lockfiles) into `removed-paths.json`, and derives the passages'
+sheet|\barm[-_ ]?[ABC]\b/i`, outside the nine carriers, tracker item files with
+  frontmatter `type:`, `package.json` and lockfiles) into `removed-paths.json`, and derives the passages'
   `leakSpans`, refusing loudly where judgment must re-derive a fixture.
 - Proof: `npx vitest run smoke/paired-ablation-fixtures.test.ts` green.
 - Depends on: T1 (independent of T2).

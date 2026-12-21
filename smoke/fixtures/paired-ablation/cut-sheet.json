@@ -229,5 +229,140 @@
     ".opencode/**",
     ".claude-marketplace/**",
     ".zcode-marketplace/**"
+  ],
+  "leakSpans": [
+    {
+      "id": "eng-adr-precedent",
+      "spans": [
+        "What was missing was not a check but this sentence: three merged ADRs (0022, 0023, 0025) were left reading `Proposed` and needed the retroactive fix tracked as `bug-adr-status-drift-merged-adr-proposed`.",
+        ") from one whose status line merely lagged, and twelve ADRs (0001–0012) share a single introducing commit, so git archaeology has no per-record answer either."
+      ]
+    },
+    {
+      "id": "eng-rename-clause",
+      "spans": [
+        "the rename landed with `orphaned` detection and the checksum-guarded reap as its precondition, so"
+      ]
+    },
+    {
+      "id": "eng-verifier-citation",
+      "spans": [
+        "(`bug-verifier-cannot-read-the-tracker-no-allow-side`; `agents.md` §Orchestration)"
+      ]
+    },
+    {
+      "id": "conv-frontmatter-corruption",
+      "spans": [
+        "Before this rule the worst possible corruption was the only shape `validate` accepted: required-field checks are skipped when there is no block to check them against, so a file whose whole block was deleted — by a conflict-resolution script, a truncated write — was read as body prose and the tree reported `ok`, while the item could not be listed, claimed, gated on `done` or resolved by `depends_on`."
+      ]
+    },
+    {
+      "id": "conv-acceptance-decided",
+      "spans": [
+        "Decided and documented by `bug-three-acceptance-parsers-diverging`, because three renderers and the gate used to carry three grammars between them and disagreed on the reference shapes."
+      ]
+    },
+    {
+      "id": "conv-donegate-history",
+      "spans": [
+        "— because a dated comment block is append-only history: an unticked box inside one records what the criteria _were_, so counting it made an item's verdict depend on its comment record rather than on the work"
+      ]
+    },
+    {
+      "id": "conv-donegate-vacuous",
+      "spans": [
+        "— that is vacuous success, the defect class `bug-verification-regex-matching-nothing` and `bug-wave-probe-file-check-model-dependent` already name"
+      ]
+    },
+    {
+      "id": "conv-authoring-rejected",
+      "spans": [
+        "The two rejected alternatives: a mandatory body flag would break compatible `create` callers, and auto-checking the default criterion would fabricate completion."
+      ]
+    },
+    {
+      "id": "conv-depends-citation",
+      "spans": [
+        "(bug-update-depends-on-multiline-rejected)."
+      ]
+    },
+    {
+      "id": "refconv-inversion",
+      "spans": [
+        "That inversion is what had the goal contract telling an agent an item was finished at the exact moment the done gate was blocking it (bug-three-acceptance-parsers-diverging)."
+      ]
+    },
+    {
+      "id": "ar-install-ordering",
+      "spans": [
+        "The eight-incident record behind `bug-start-install-ordering` was exactly this ordering: the preparation steps degraded silently (the primary install missing or mid-install at prep time, a farm that could not be created, a sibling checkout's `.bin` on PATH masking the absent install) and the claim commit then died at the gate with a bare `tsx: command not found`."
+      ]
+    },
+    {
+      "id": "ar-probed",
+      "spans": [
+        "Probed 2026-10-15 (`bug-task-permissions-enforcement-not-observed`, harness `npm run smoke:permissions-probe`; OpenCode v2.0.29) — one denied and one allowed command per client runtime, recorded as command / expected / observed / exit / does-NOT-prove"
+      ]
+    },
+    {
+      "id": "refeng-pr586",
+      "spans": [
+        "i.e. it recreates the PR #586 false positive the lane exists to name"
+      ]
+    },
+    {
+      "id": "refeng-measured",
+      "spans": [
+        "(measured: 0 paired deletions across the last 500 commits, out of 40 `D` rows)"
+      ]
+    },
+    {
+      "id": "refeng-recipe",
+      "spans": [
+        "(proven on the live-reload race, bug-live-reload-sse-race / PR #521)"
+      ]
+    },
+    {
+      "id": "reforch-invisible",
+      "spans": [
+        "— silently, which is how 7 open PRs became invisible to the tracker"
+      ]
+    },
+    {
+      "id": "pit-merge-tail",
+      "spans": [
+        "— bug-start-claim-branch-inherits-unpushed-tracker-commits"
+      ]
+    },
+    {
+      "id": "pit-hygiene-tail",
+      "spans": [
+        "— bug-zcode-agents-brace-elided-retired-ids"
+      ]
+    },
+    {
+      "id": "pit-merge-tail",
+      "spans": [
+        "— bug-start-claim-branch-inherits-unpushed-tracker-commits"
+      ]
+    },
+    {
+      "id": "pit-hygiene-tail",
+      "spans": [
+        "— bug-zcode-agents-brace-elided-retired-ids"
+      ]
+    },
+    {
+      "id": "pit-merge-tail",
+      "spans": [
+        "— bug-start-claim-branch-inherits-unpushed-tracker-commits"
+      ]
+    },
+    {
+      "id": "pit-hygiene-tail",
+      "spans": [
+        "— bug-zcode-agents-brace-elided-retired-ids"
+      ]
+    }
   ]
 }

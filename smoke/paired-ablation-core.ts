@@ -260,6 +260,15 @@ export function deriveLeakSpans(passageText: string): string[] {
     }
   }
   if (acc.length >= 40) candidates.push(acc);
+  // A span must survive an escaped nested-JSON spelling, so quotes and
+  // backslashes are split out of every candidate and the ≥40-char remainders
+  // join the clean pool.
+  const splitClean = candidates.flatMap((candidate) =>
+    candidate
+      .split(/["\\]+/)
+      .map((piece) => piece.replace(/^[\s,;:]+|[\s,;:]+$/g, ""))
+      .filter((piece) => piece.length >= 40),
+  );
   const clean = candidates.filter(
     (span) =>
       !ITEM_ID_LIKE.test(span) &&
@@ -267,11 +276,11 @@ export function deriveLeakSpans(passageText: string): string[] {
       !DATE_LIKE.test(span) &&
       !/["\\]/.test(span),
   );
-  const pool = clean.length > 0 ? clean : candidates;
+  const pool = clean.length > 0 ? clean : splitClean.length > 0 ? splitClean : candidates;
   return [...pool]
     .sort((a, b) => b.length - a.length)
     .slice(0, 2)
-    .sort((a, b) => candidates.indexOf(a) - candidates.indexOf(b));
+    .sort((a, b) => pool.indexOf(a) - pool.indexOf(b));
 }
 
 /** Wall time around one dispatch, in milliseconds. */

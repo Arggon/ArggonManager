@@ -171,7 +171,10 @@ export function postBaseTipFaults(repo: string, base: string): string[] {
 
 const experimentNoteToken = REMOVAL_TOKEN;
 
-/** Whole-tree token grep over tracked files, outside the carriers and agent-native. */
+/** Tracker item frontmatter: tracker prose stays in the tree by design (spec § Arms and the cut). */
+export const TRACKER_ITEM_FRONTMATTER = /^---\r?\ntype: (?:bug|task|story|epic|initiative)\b/;
+
+/** Whole-tree token grep over tracked files, outside the carriers and tracker items. */
 export function experimentNoteFaults(
   replicaDir: string,
   trackedFiles: string[],
@@ -184,6 +187,7 @@ export function experimentNoteFaults(
     const absolute = join(replicaDir, rel);
     if (!existsSync(absolute) || !statSync(absolute).isFile()) continue;
     const text = readFileSync(absolute, "utf8");
+    if (TRACKER_ITEM_FRONTMATTER.test(text)) continue;
     const hit = experimentNoteToken.exec(text);
     if (hit !== null) faults.push(`${rel}: "${hit[0]}"`);
   }

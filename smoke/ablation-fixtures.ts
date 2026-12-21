@@ -113,8 +113,8 @@ export function loadFixtures(): FixtureSet {
   }
   const leakSpans = cutSheet.leakSpans ?? [];
   for (const entry of leakSpans) {
-    if (!Array.isArray(entry.spans) || entry.spans.length === 0) {
-      throw new FixtureError(`cut-sheet.json: leakSpans entry ${entry.id} has no spans`);
+    if (!Array.isArray(entry.spans)) {
+      throw new FixtureError(`cut-sheet.json: leakSpans entry ${entry.id} has no spans array`);
     }
     for (const span of entry.spans) {
       if (span.replace(/\s+/g, " ").length < 40) {

@@ -106,6 +106,42 @@ describe("AC 9 — the marker grep set covers every carrier, and AC 5 — the pr
   });
 });
 
+describe("D3/D5 — the pinned removal list and the passage leak spans", () => {
+  it("removed-paths.json is sorted, non-empty and carries no tracker item or carrier", () => {
+    expect(fixtures.removedPaths.length).toBeGreaterThan(0);
+    for (const path of fixtures.removedPaths) {
+      expect(fixtures.cutSheet.carriers.some((carrier) => carrier.path === path)).toBe(false);
+      expect(path.includes("ArggonManager/agent-native/")).toBe(false);
+    }
+    for (let i = 1; i < fixtures.removedPaths.length; i++) {
+      expect(fixtures.removedPaths[i - 1] < fixtures.removedPaths[i]).toBe(true);
+    }
+  });
+
+  it("leakSpans: every entry has 1–2 spans of ≥40 normalized chars, one row per pinned passage id", () => {
+    const passageIds = new Set(
+      fixtures.cutSheet.carriers.flatMap((carrier) => carrier.passages.map((p) => p.id)),
+    );
+    for (const entry of fixtures.leakSpans) {
+      expect(passageIds.has(entry.id)).toBe(true);
+      expect(entry.spans.length).toBeGreaterThanOrEqual(1);
+      expect(entry.spans.length).toBeLessThanOrEqual(2);
+      for (const span of entry.spans) {
+        expect(span.replace(/\s+/g, " ").length).toBeGreaterThanOrEqual(40);
+        expect(/["\\]/.test(span)).toBe(false);
+      }
+    }
+    expect(fixtures.allLeakSpans.length).toBeGreaterThan(0);
+  });
+
+  it("each span occurs in its passage's whitespace-normalized bytes", () => {
+    for (const entry of fixtures.leakSpans) {
+      const bytes = fixtures.passageBytes.get(entry.id)!.replace(/\s+/g, " ");
+      for (const span of entry.spans) expect(bytes.includes(span)).toBe(true);
+    }
+  });
+});
+
 describe("AC 3b — the heading-coverage audit behaves on a synthetic fixture", () => {
   it("a C file missing an uncovered heading faults; a covered or deliberately-removed heading passes", () => {
     const base = ["## claim rule", "## done gate", "### 2026-10-06 @arggon"];

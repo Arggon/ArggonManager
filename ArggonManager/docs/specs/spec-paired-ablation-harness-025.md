@@ -143,14 +143,14 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   no carrier file).
 - **Experiment notes are removed identically in every arm from a pinned list.** At
   `--pin --base <sha>` the harness scans the base's tracked files — outside the nine
-  cut-sheet carrier rows, outside `ArggonManager/agent-native/**`, and outside
+  cut-sheet carrier rows, outside tracker item files (frontmatter `type:` — tracker
+  prose stays in the tree by design, see the residual-risk bullet), and outside
   `package.json` and lockfiles — for content matching
   `/\bablation\b|cut sheet|\barm[-_ ]?[ABC]\b/i`, and writes the sorted path list to
   `smoke/fixtures/paired-ablation/removed-paths.json`. The builder deletes exactly
   those paths in the setup commit of every arm. The audit asserts the deleted set
   equals the pinned list, and that a whole-tree grep of tracked files — excluding the
-  nine carriers and `ArggonManager/agent-native/**` — is empty in every arm for those
-  tokens.
+  nine carriers and tracker item files — is empty in every arm for those tokens.
 - **Neutral run paths: the maker sees no arm.** The run id is `T1-t<trial>-<random>`
   (no arm letter), the replicas' parent directory is neutral
   (`<tmpdir>/opencode/arggon-replica/`), and `PWD`, the hermetic `HOME` and the
@@ -163,8 +163,8 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   (`smoke/opencode-ablation.ts` and friends) in a replica tree.
 - **Residual risk, stated:** the base's git history keeps the passages, and tracker
   prose that mentions the experiment stays in the tree. Both are covered by detection,
-  not prevention: the transcript audit (§ Leakage audit) and the
-  `ArggonManager/agent-native/**` exclusion are tripwires, not walls.
+  not prevention: the transcript audit (§ Leakage audit) and the tracker-item
+  exclusion are tripwires, not walls.
 
 ### Replica isolation (one run = one replica)
 

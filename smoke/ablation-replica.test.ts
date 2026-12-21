@@ -43,7 +43,7 @@ describe("M11 — after the base checkout the replica keeps only HEAD", () => {
   });
 });
 
-describe("D3 — the whole-tree token grep skips carriers and agent-native, flags everything else", () => {
+describe("D3 — the whole-tree token grep skips carriers and tracker items, flags everything else", () => {
   it("flags ablation/arm tokens in ordinary tracked files and skips the excluded sets", () => {
     const dir = mkdtempSync(join(tmpdir(), "ablation-token-"));
     try {
@@ -59,6 +59,11 @@ describe("D3 — the whole-tree token grep skips carriers and agent-native, flag
         join(dir, "ArggonManager", "docs", "carrier.md"),
         "carrier prose about ablation\n",
       );
+      mkdirSync(join(dir, "ArggonManager", "methodology-productization"), { recursive: true });
+      writeFileSync(
+        join(dir, "ArggonManager", "methodology-productization", "item.md"),
+        "---\ntype: task\nid: task-x\n---\ntracker prose mentioning the ablation record",
+      );
       const faults = experimentNoteFaults(
         dir,
         [
@@ -66,6 +71,7 @@ describe("D3 — the whole-tree token grep skips carriers and agent-native, flag
           "exploration.md",
           "ArggonManager/agent-native/item.md",
           "ArggonManager/docs/carrier.md",
+          "ArggonManager/methodology-productization/item.md",
         ],
         ["ArggonManager/docs/carrier.md"],
       );
@@ -74,6 +80,7 @@ describe("D3 — the whole-tree token grep skips carriers and agent-native, flag
       expect(faults[1]).toContain("exploration.md");
       expect(faults.join("\n")).not.toContain("agent-native");
       expect(faults.join("\n")).not.toContain("carrier.md");
+      expect(faults.join("\n")).not.toContain("methodology-productization");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
