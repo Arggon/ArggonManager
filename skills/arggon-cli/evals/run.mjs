@@ -1,8 +1,20 @@
 #!/usr/bin/env node
-// Eval harness for the arggon-cli skill. Derives every command from SKILL.md
-// only, runs them against a temp fixture repo, and scores pass/fail.
-// Usage: node skills/arggon-cli/evals/run.mjs
-import { execFileSync } from "node:child_process";
+// Eval harness for the arggon-cli skill. Two modes:
+//
+// Script round (no arguments): runs the 19 cases as pre-derived commands
+// against a temp fixture repo (E0-E19) and scores pass/fail. Exit 0 all pass,
+// 1 any FAIL.
+//
+// Paired round (`--trials N`, N >= 3): one fresh `opencode run` session per
+// arm per trial derives all 19 cases from its arm's sources alone — "with"
+// reads the skill tree the fixture's init generated; "without" gets `--help`
+// and the README only, with the skill tree deleted exactly as E19 does. A
+// provider quota wall marks the session inconclusive: never a pass, never a
+// product failure. Reports per-case pass counts per arm, the difference in
+// percentage points, n, a variance measure, and the raw table in EVALS.md's
+// shape. Requires dist/cli.js (`npm run build`) and an installed `opencode`.
+// Usage: node skills/arggon-cli/evals/run.mjs --help
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -15,10 +27,34 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  CASES,
+  aggregate,
+  parseArgs,
+  parseVerdicts,
+  planSessions,
+  quotaReason,
+  renderEvalsTable,
+  renderReport,
+  resolveModel,
+} from "./harness.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..", "..", "..");
 const cli = join(repoRoot, "dist", "cli.js");
+
+// Fixture seed chain, shared by both modes: initiative -> epic -> story -> task.
+const seed = [
+  ["create", "initiative", "Eval MVP"],
+  ["create", "epic", "Auth", "--parent", "eval-mvp"],
+  ["create", "story", "Login", "--parent", "auth", "--id", "story-login"],
+  ["create", "task", "Probe", "--parent", "story-login"],
+];
+
+// Any argument selects the paired model-driven round (or --help); a bare run
+// keeps the script mode below, unchanged. runPaired always exits.
+const argv = process.argv.slice(2);
+if (argv.length > 0) runPaired(argv);
 
 let pass = 0;
 let fail = 0;
@@ -53,12 +89,6 @@ function jsonOf(res) {
 // --- fixture: init + initiative -> epic -> story -> task (skill Quick Reference)
 const dir = mkdtempSync(join(tmpdir(), "arggon-eval-"));
 check("E0", "init", run(["init", dir]).status === 0);
-const seed = [
-  ["create", "initiative", "Eval MVP"],
-  ["create", "epic", "Auth", "--parent", "eval-mvp"],
-  ["create", "story", "Login", "--parent", "auth", "--id", "story-login"],
-  ["create", "task", "Probe", "--parent", "story-login"],
-];
 for (const a of seed) {
   const r = run(a, { cwd: dir });
   if (r.status !== 0) check("E0", `seed ${a[1]} ${a[2]}`, false, r.stderr || r.stdout);
@@ -362,3 +392,240 @@ console.log(`\n${pass} passed, ${fail} failed`);
 rmSync(dir, { recursive: true, force: true });
 rmSync(join(repoRoot, "board.html"), { force: true });
 process.exit(fail === 0 ? 0 : 1);
+
+// ---------------------------------------------------------------------------
+// Paired model-driven round. Everything below is a function declaration so
+// the argument dispatch at the top can call it before this block initializes.
+// ---------------------------------------------------------------------------
+
+function usage(message) {
+  const text = `arggon-cli skill evals
+
+Modes:
+  node skills/arggon-cli/evals/run.mjs
+      Script round (default): runs the 19 cases as pre-derived commands against
+      a temp fixture (E0-E19). Exit 0 all pass, 1 any FAIL.
+
+  node skills/arggon-cli/evals/run.mjs --trials <N> [flags]
+      Paired model-driven round: one fresh \`opencode run\` session per arm per
+      trial; the session derives all 19 cases from its arm's sources alone and
+      prints EVAL <ID> PASS|FAIL markers the harness scores.
+        with     sources: the skill tree the fixture's init generated
+        without  sources: \`--help\` output and README.md only; the skill tree
+                 is deleted from the fixture exactly as E19 does
+      Requires dist/cli.js (npm run build) and an installed \`opencode\`.
+
+Flags:
+  --trials <N>    sessions per arm; integer, at least 3 (default 3)
+  --arm <a>       with | without | both (default both)
+  --model <p/m>   providerID/modelID override; else ARGON_EVALS_MODEL, then
+                  OPENCODE_WAVE_MODEL / OPENCODE_SMOKE_MODEL, then the default
+  --help          this text
+
+Paired exit codes: 0 every session conclusive and no FAIL verdicts;
+1 a conclusive session scored a FAIL (a finding, not a crash); 2 inconclusive
+(provider quota wall, missing \`opencode\`, failed fixture seed) or usage error
+— an inconclusive round never reads as a pass or a product failure.`;
+  if (message !== undefined) console.error(`error: ${message}\n`);
+  console.log(text);
+}
+
+function seedFixture({ removeSkillTree = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "arggon-eval-"));
+  const errors = [];
+  const initStatus = run(["init", dir]).status;
+  if (initStatus !== 0) errors.push("init failed");
+  for (const a of seed) {
+    const r = run(a, { cwd: dir });
+    if (r.status !== 0)
+      errors.push(`seed ${a[1]} ${a[2]}: ${(r.stderr || r.stdout).slice(0, 200)}`);
+  }
+  // E19's skill-tree removal, mirrored (run.mjs script mode lines with the
+  // rmSync of .agents/skills plus the friction.md absence assertion): the
+  // without arm's deriving agent finds no bundled skill, so its only sources
+  // are --help and the README.
+  let skillGone = null;
+  if (removeSkillTree) {
+    rmSync(join(dir, ".agents", "skills"), { recursive: true, force: true });
+    skillGone = !existsSync(
+      join(dir, ".agents", "skills", "arggon-cli", "references", "friction.md"),
+    );
+    if (!skillGone) errors.push("skill tree still present after removal");
+  }
+  return { dir, initStatus, ok: errors.length === 0, errors, skillGone };
+}
+
+function trackerRootOf(dir) {
+  // Same disk-read rule as script mode: `ArggonManager/` on the v5 layout,
+  // `tasks/` on a legacy one — never assumed.
+  return existsSync(join(dir, "ArggonManager")) ? "ArggonManager" : "tasks";
+}
+
+function buildPrompt(plan, ctx) {
+  const sources =
+    plan.arm === "with"
+      ? [
+          "Allowed derivation sources: the installed arggon skill — every file under",
+          `${join(ctx.dir, ".agents", "skills", "arggon-cli")} (start at SKILL.md and read the reference files it points to).`,
+          "Nothing else.",
+        ].join(" ")
+      : [
+          "Allowed derivation sources: the CLI's own help",
+          `(node ${ctx.cliPath} --help, and any subcommand's --help) and the README at`,
+          `${join(ctx.repoRoot, "README.md")}. Nothing else. The skill tree has been deleted from this`,
+          "fixture; do not read or recreate it.",
+        ].join(" ");
+  const cases = CASES.map((c) => `- ${c.id} — ${c.task} (passes when: ${c.predicate})`).join("\n");
+  return [
+    "You are deriving arggon CLI commands for a skill eval round. Work alone in the fixture repo below.",
+    "",
+    `Fixture: a git repo at ${ctx.dir} with an arggon tracker already initialized and seeded: initiative eval-mvp -> epic auth -> story story-login -> task task-probe. Every scaffold placeholder comment in the seeded files has been replaced with real prose.`,
+    `Run every command with: node ${ctx.cliPath} <args> using the fixture directory as the working directory.`,
+    sources,
+    "Do not read any other documentation, source code, or skill files beyond the sources above.",
+    "Some cases require creating or modifying fixture files (for example a broken item file for E16); do that inside the fixture. E18 needs a directory outside any repo: create one next to the fixture in the system temp dir and remove it afterwards.",
+    "",
+    "For EACH case below, in order: derive the command(s) from the allowed sources only, run them, observe the real output, then print exactly one line:",
+    "EVAL <ID> PASS",
+    "or",
+    "EVAL <ID> FAIL <one-line reason>",
+    "Your final reply must contain all 19 EVAL lines. Score what you actually observed, never what you expected.",
+    "",
+    "Cases:",
+    cases,
+    "",
+    `E19 note: its source is the generated agent file ${join(ctx.dir, ".opencode", "agents", "arggon-maker.md")} alone — the marked arggon:friction-trigger block — in both arms.`,
+  ].join("\n");
+}
+
+function runModelSession(plan, prompt, fixtureDir) {
+  const timeoutMs = Number(process.env.ARGON_EVALS_TIMEOUT_MS ?? 900_000);
+  const proc = spawnSync(
+    "opencode",
+    [
+      "run",
+      "--standalone",
+      "--print-logs",
+      "--log-level",
+      "info",
+      "--model",
+      plan.model,
+      "--format",
+      "json",
+      // Headless has no client to answer asks; configured denies stay enforced.
+      "--auto",
+      prompt,
+    ],
+    { cwd: fixtureDir, encoding: "utf8", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 },
+  );
+  return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+}
+
+function transcriptText(stdout) {
+  const texts = [];
+  for (const line of stdout.split("\n")) {
+    if (!line.trim().startsWith("{")) continue;
+    try {
+      const event = JSON.parse(line);
+      if (event.type === "text" && typeof event.part?.text === "string") {
+        texts.push(event.part.text);
+      }
+    } catch {
+      // Non-JSON stdout line: transcript noise.
+    }
+  }
+  return texts.join("\n");
+}
+
+function saveTranscript(fixtureDir, plan, result) {
+  const evidence = join(fixtureDir, ".evals-evidence");
+  mkdirSync(evidence, { recursive: true });
+  writeFileSync(join(evidence, `${plan.arm}-t${plan.trial}.stdout.jsonl`), result.stdout);
+  writeFileSync(join(evidence, `${plan.arm}-t${plan.trial}.stderr.log`), result.stderr);
+}
+
+function pairedExitCode(agg) {
+  // Wave's three-outcome rule: a walled session verified nothing, so the round
+  // is inconclusive (2) even when the conclusive part shows no failures.
+  if (agg.walledTotal > 0) return 2;
+  if (agg.failTotal > 0) return 1;
+  return 0;
+}
+
+function runPaired(rawArgv) {
+  let parsed;
+  try {
+    parsed = parseArgs(rawArgv);
+  } catch (err) {
+    usage(err.message);
+    process.exit(2);
+  }
+  if (parsed.help) {
+    usage();
+    process.exit(0);
+  }
+  const model = parsed.model ?? resolveModel(process.env);
+  const plans = planSessions({ trials: parsed.trials, arms: parsed.arms, model });
+  const probe = spawnSync("opencode", ["--version"], { encoding: "utf8", timeout: 30_000 });
+  if (probe.error !== undefined || probe.status !== 0) {
+    console.error(
+      "arggon-cli skill evals: `opencode` is not runnable — every session would be inconclusive, so nothing was run.",
+    );
+    process.exit(2);
+  }
+  const rows = [];
+  for (const plan of plans) {
+    console.log(
+      `\n== session ${plan.arm} t${plan.trial} (model ${plan.model}, provider ${plan.provider})`,
+    );
+    const fixture = seedFixture({ removeSkillTree: plan.arm === "without" });
+    if (!fixture.ok) {
+      rows.push({
+        ...plan,
+        dir: fixture.dir,
+        walled: true,
+        reason: `fixture seed failed: ${fixture.errors.join("; ")}`,
+      });
+      console.log(`  INCONCLUSIVE — fixture seed failed: ${fixture.errors.join("; ")}`);
+      continue;
+    }
+    // The harness fills the scaffold placeholders before the session (the
+    // validator refuses them) so both arms score the CLI, not the wording.
+    fillPlaceholders(join(fixture.dir, trackerRootOf(fixture.dir)));
+    const prompt = buildPrompt(plan, { dir: fixture.dir, cliPath: cli, repoRoot });
+    const result = runModelSession(plan, prompt, fixture.dir);
+    saveTranscript(fixture.dir, plan, result);
+    const quota = quotaReason(result.stdout, result.stderr);
+    if (quota !== undefined) {
+      rows.push({ ...plan, dir: fixture.dir, walled: true, reason: quota });
+      console.log(`  INCONCLUSIVE — provider quota wall: ${quota}`);
+      continue;
+    }
+    if (result.status !== 0) {
+      rows.push({
+        ...plan,
+        dir: fixture.dir,
+        walled: true,
+        reason: `opencode run exited ${result.status}`,
+      });
+      console.log(`  INCONCLUSIVE — opencode run exited ${result.status}`);
+      continue;
+    }
+    const verdicts = parseVerdicts(transcriptText(result.stdout));
+    rows.push({ ...plan, dir: fixture.dir, walled: false, verdicts });
+    const scored = CASES.filter((c) => verdicts[c.id] !== undefined).length;
+    console.log(`  conclusive — ${scored}/${plan.cases} cases scored`);
+  }
+  const agg = aggregate(rows);
+  console.log(
+    `\n${renderReport(agg, { model, override: parsed.model ?? "env/default", arms: parsed.arms })}`,
+  );
+  console.log(`\n${renderEvalsTable(rows)}`);
+  if (pairedExitCode(agg) === 0) {
+    for (const row of rows) rmSync(row.dir, { recursive: true, force: true });
+  } else {
+    console.log(`\nfixtures kept for inspection (transcripts under .evals-evidence/):`);
+    for (const row of rows) console.log(`  ${row.dir}`);
+  }
+  process.exit(pairedExitCode(agg));
+}
