@@ -29,6 +29,13 @@ Without these metrics the re-registration cannot state a hypothesis it can measu
 - [ ] The leakage audit, the graders and the existing `runs.tsv` columns are unchanged, pinned by the existing tests
 - [ ] `npm test -- smoke/paired-ablation-core.test.ts smoke/ablation-run.test.ts` and `npm run lint` exit 0 on the PR head
 
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+Work order (Stage 4) and risk triage at claim.
+Phase 1, starting now: the spec and the plan only (files under `ArggonManager/docs/specs` and `ArggonManager/docs/plans`), written against the kept pilot's real artifacts. They merge as their own pull request before any harness code (acceptance row 1).
+Phase 2, after the four harness bugs of d6 have merged, because they touch the same harness files: the implementation in the spec's order.
+Classification under ADR 0017, to be confirmed on the item with the spec: bounded. Precedent is the harness itself (spec 025, plan 021) and the maker-contract harness's self-verification parser; no new subsystem and no interface another system depends on.
+Risk triage: no risk trigger, T0. Test harness under `smoke/` and spec documents; no model run in this item.
+
 ### 2026-12-21 @arggon-delivery-lead
 verdict: approve (a spec and plan whose every metric has a source of truth, with the scope surface corrected against the code)
 reviewed: dfdaa006873b5df6e82f7738a9bdb5bc721b3867

@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-multi-model-review-spike
 title: "Multi-model review spike: prepare the diff set, the protocol and the decision brief; no diff leaves without a decided comment"
+assignee: arggon-delivery-lead
+branch: feat/task-multi-model-review-spike
 parent: methodology-evidence-loop
 labels: [review, methodology]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T11:55:37.278Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-multi-model-review-spike
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-multi-model-review-spike.md
@@ -27,6 +31,13 @@ Requested work: Multi-model review spike: prepare the diff set, the protocol and
 - [ ] The diff set is prepared: the items with two or more request-changes rounds plus an equal number of first-pass approvals sampled deterministically, with the sampling rule written down
 - [ ] The protocol and a decide: brief are prepared; no diff leaves for a second provider without a recorded decided: comment
 - [ ] If no second family is configured, the item records not run with the evidence
+
+- [ ] The rule is written on this item before the first run: diff set, reviewer prompt, one run at a time, adjudication by an execution on merged `main`, and the decision rule
+- [ ] Each of the 18 items is reviewed on DeepSeek V4 Pro, or its shortfall is explained on this item
+- [ ] Every finding is adjudicated by an execution on merged `main` as confirmed, refuted or not-checkable, with command, expected, observed and exit recorded
+- [ ] The numbers are recorded on this item with n: agreement on the 9 first-pass approvals, confirmed misses in each group, and tokens and cost if the provider reports them
+- [ ] Every confirmed miss is filed as a follow-up `bug` or `task` under `methodology-evidence-loop`
+- [ ] A recommendation is recorded as a `decide:` brief only if it proposes a change
 
 ## Notes
 
@@ -136,3 +147,16 @@ What the owner must do: top up the DeepSeek account behind the existing `DEEPSEE
 ### handoff 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK (session: ses_d67bb7834ffeeS4eWAdTHwklYK) — next: On a topped-up DeepSeek balance (is_available true), run the 17 reviewable reviews one at a time per the rule above; record provider, tokens and cost per run; adjudicate every finding by an execution…
 - branch: main
 - open questions: DeepSeek account balance is zero (is_available false); owner must top up; item 12 of the set is tracker-only and not reviewable
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+decided: A: send all 18 diffs to a second model family for independent review, on `opencode-go/deepseek-v4.1-flash`; no paid provider and no spend (product owner, in session 2026-12-21; the owner's words: "Correr con opencode-go/deepseek-v4.1-fla", the model id cut off in the message; the configured free-tier model of that name is the one meant).
+Reason on record, the owner's own earlier one, unchanged: the repository is public and only the full set calibrates the reviewer. What changes is who reviews: a flash-tier model of the DeepSeek family instead of DeepSeek V4 Pro.
+Scope: this answer supersedes the `decided:` of earlier today for the reviewer model only. Option A's diff set, the blindness, one run at a time and the adjudication by an execution on merged `main` stand; the spend cap no longer applies and the quota rules do. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does; the earlier `decided:` stands as history.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+rule amendment, 2026-12-21, written before the first run (delivery lead). The rule above stands and is not rewritten; this note changes the reviewer model and adds one caveat.
+- Reviewer model: `opencode-go/deepseek-v4.1-flash`, free tier, recorded per run with its date. No paid provider and no spend. Tokens and cost are read from the session store where it reports them.
+- Flash-tier caveat: the reviewer is a flash-tier model. Agreement with zero confirmed misses may be recorded only as "the single-family rate is credible as judged by a flash-tier second family", never as a full calibration. Confirmed misses keep full weight whatever the reviewer tier.
+- Adjudication by an execution on merged `main` is unchanged, and so are the diff set, the blindness and one run at a time.
+- Quota rules: a pre-flight before each batch of three; never more than one full run on a walled model; a walled batch is inconclusive and never a pass.
+- Order: the 17 reviewable items go out shuffled with seed 20261221, computed before the first run: 10, 15, 6, 7, 5, 14, 13, 1, 17, 16, 4, 18, 9, 8, 11, 3, 2. Batches of three: [10, 15, 6], [7, 5, 14], [13, 1, 17], [16, 4, 18], [9, 8, 11], [3, 2]. Item 12 is the explained shortfall (tracker-only diff).
