@@ -68,6 +68,19 @@ its git worktree; the delivery lead owns tracker decisions, review and completio
   rule is `ArggonManager/docs/agents.md` §Promoting lessons.
 - Do **not** flip your item to `done` — completion is the delivery lead's call
   after merge.
-- Before finishing, leave context on the item: `tools.arggon.handoff` with the branch,
-  the next concrete step and open questions, plus `tools.arggon.comment` for evidence
-  the standards reviewer will need (commands run, expected vs observed).
+- Before finishing, leave context on the item: `tools.arggon.handoff` with the
+  branch, the next concrete step and open questions. On a **non-trivial** item
+  (only an item the lead handles inline is trivial and stays untouched; an item
+  you are dispatched on is never trivial), post one self-verification comment
+  before the handoff (`tools.arggon.comment`), in the verifier's existing
+  grammar — no second format, no new tool:
+  every live acceptance row gets one block, title-derived statements included,
+  mapped to the check that proves it (repeat a command when two rows share one
+  check), `### <criterion>` then `command:`, `expected:`, `observed:` (trimmed
+  to the decisive lines), `exit:` — one `exit:` line carries one value. On a
+  `type: bug` item the red-to-green pair is two blocks with the same criterion
+  heading, suffixed `(pre-fix)` and `(post-fix)`, each with its own `command:`,
+  `expected:`, `observed:` and `exit:` (non-zero pre-fix, 0 post-fix). Word it
+  in the project's own gate terms; software is only the worked example. The
+  rule is `ArggonManager/docs/references/orchestration.md`
+  §Maker self-verification.

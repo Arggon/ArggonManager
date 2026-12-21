@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-maker-self-verification-contract
 title: "Maker self-verification contract: a dispatched maker restates the problem first and posts its evidence per criterion before handoff"
+assignee: arggon-delivery-lead
+branch: feat/task-maker-self-verification-contract
 parent: methodology-evidence-loop
 labels: [methodology, agents]
 created: "2026-12-21"
 updated: "2026-12-21"
+claimed_at: "2026-12-21T00:08:10.302Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-maker-self-verification-contract
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-maker-self-verification-contract.md
@@ -23,15 +27,15 @@ Requested work: Maker self-verification contract: a dispatched maker restates th
 
 ## Acceptance
 
-- [ ] The three maker templates (opencode, zcode, claude) tell a dispatched maker to post first one bounded comment restating the problem in its own words and the smallest change that satisfies the acceptance contract, and before handoff a self-verification report in the existing verifier grammar: per live acceptance criterion one block with the criterion heading, command, expected, observed (trimmed to the decisive lines) and exit; items handled inline are untouched
-- [ ] For bug items the report carries a red to green pair: the same check failing on the pre-fix state and passing on the new one, stated in the project gate terms
-- [ ] The rule home is ArggonManager/docs/references/orchestration.md only; agents.md, engineering.md and convention.md are untouched; agents.md stays at or under 20,480 bytes; npm run context:report -- --strict and npm run workflow:check exit 0
-- [ ] One grammar, no second format, no new tool and no new command: the verifier grammar is reused as is, and the reviewer prompt is unchanged unless it must point at the maker report (the PR says which)
-- [ ] ADR 0021 section 6 carries a dated amendment note recording the contract change and the ADR text is not rewritten
-- [ ] A test pins the new lines of each maker template, and the generated agent files are byte-equal after npm run arggon -- init, npm run skills:sync and npm run workflow:sync
-- [ ] Unit and structure gates are green on the PR head: npm test with only the four known local tui failures, npm run lint, npm run lint:structure, npm run test:structure, npm run build, npm run check:plugin
-- [ ] Live run, merge blocker: a real dispatched-maker run, alone, on one bug and one task fixture item shows the restatement comment and the self-verification blocks on the item before any verdict; if no model can carry it this row stays unticked and the PR is not merged, with the blocker named live run pending provider quota
-- [ ] The PR states its methodology impact class, Behavioral with the ADR 0016 reference
+- [x] The three maker templates (opencode, zcode, claude) tell a dispatched maker to post before handoff a self-verification report in the existing verifier grammar: per live acceptance criterion one block with the criterion heading, command, expected, observed (trimmed to the decisive lines) and exit; items handled inline are untouched
+- [x] For bug items the report carries a red to green pair: the same check failing on the pre-fix state and passing on the new one, stated in the project gate terms
+- [x] The rule home is ArggonManager/docs/references/orchestration.md only; agents.md, engineering.md and convention.md are untouched; agents.md stays at or under 20,480 bytes; npm run context:report -- --strict and npm run workflow:check exit 0
+- [x] One grammar, no second format, no new tool and no new command: the verifier grammar is reused as is, and the reviewer prompt is unchanged unless it must point at the maker report (the PR says which)
+- [x] ADR 0021 section 6 carries a dated amendment note recording the contract change and the ADR text is not rewritten
+- [x] A test pins the new lines of each maker template, and the generated agent files are byte-equal after npm run arggon -- init, npm run skills:sync and npm run workflow:sync
+- [x] Unit and structure gates are green on the PR head: npm test with only the four known local tui failures, npm run lint, npm run lint:structure, npm run test:structure, npm run build, npm run check:plugin
+- [x] Live run, merge blocker: a real dispatched-maker run, alone, on one bug and one task fixture item shows the self-verification blocks on the item before any verdict; if no model can carry it this row stays unticked and the PR is not merged, with the blocker named live run pending provider quota
+- [x] The PR states its methodology impact class, Behavioral with the ADR 0016 reference
 
 ## Notes
 
@@ -94,3 +98,19 @@ decide: d5, the first-action restatement in the maker contract
 
 ### 2026-12-21 @arggon-delivery-lead
 Split record, on the product manager's decision at Gate B, relayed by the lead; the decision came in the work order, not as a `decided:` comment on this item. This item merges without the first-action restatement, option B of the d5 brief above. On its branch, row 1 loses its restatement half and row 8 no longer asks for the restatement comment. The restatement half of row 1 and the open decision d5 moved to `task-maker-restatement-first-action`, re-briefed there as drop, retry with a structural mechanism, or keep the prose, default drop, 2027-01-17. The restatement text comes out of the three maker templates and out of the rule paragraph in `ArggonManager/docs/references/orchestration.md`. ADR 0021 section 6 keeps its 2026-12-21 amendment and gains a dated paragraph recording what was tried, measured and deferred. PR #901 is retitled to match. The title and the requested-work line of this item still name the original request and stay as history.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (the split build; row 8 met by live run B, read after a harness fix)
+reviewed: 2c10c60c323c856e9e8ec244fc80025e808bfe9d
+- decision applied: d5 as the product manager decided at Gate B, merge without the first-action restatement. The split record is in the comment above this one.
+- what changed since f12f51c7e: main merged in (a114a68dc, no conflicts, the item file verified as the union of both parents); the restatement bullet out of the three templates and the rule home (17e845663); the live harness verdict requires only the report blocks before any verdict and the pair on the bug (58d8836a0); ADR 0021 section 6 gains a second dated paragraph, pinned (10ebd7cc5); rows 1 and 8 restated (2713acc3b); the trigger sentence names the workflow's definition of trivial (95f3fd222); the harness stops reading at a handoff heading and gains a model-free re-read path (38380321c, 65944e2dd).
+- live runs, each alone, each with a pre-flight in the pinned order first. The pinned default `opencode-go/deepseek-v4.1-flash` served the probe both times (6 s, then 10 s) and carried every session. No wall in any run. The dispatch prompts name logistics only.
+- run A, head 2713acc3b, 101 s, harness exit 1. Bug item: every check ok, five blocks, the pair with exit 1 then 0. Task item: FAIL, no self-verification comment; the maker did the work, pushed, and left the handoff as its only item write. The transcript records no reasoning about it.
+- lead's decision after run A: a wording defect of the lead's. The trigger said "on a non-trivial item (an inline trivial item stays untouched)" and never defined trivial, while agents.md under Orchestration already does: trivial items stay inline, so a dispatched item is never trivial. One sentence changed in the three templates and the rule home (95f3fd222). Check, fixtures and dispatch prompt untouched. One more run, with the stopping rule written before it: a report-check failure on either item means park.
+- run B, head 95f3fd222, 126 s, harness exit 1 at the time. Task item: every check ok, three blocks, the run A defect gone. Bug item: one comment with four complete blocks including the pair, posted before the handoff; the harness FAILed it as an incomplete block. A read-only audit put the cause in the harness: `arggon handoff` appends its heading inside the last dated comment, this maker's `--next` text quoted a criterion, and the parser took the heading for a field-less block. Run A's bug item has the same shape and passed because its handoff wording did not collide.
+- lead's decision after run B: a false negative of the instrument, not a failure of the maker. The precedent on this item is run 1, where a harness bug was fixed in `9ba8a9958` and the kept artifacts re-read. Same here. The parser now ends the report region at a handoff heading, in the kernel's own rendered shape; run B's and run A's item files are pinned as sanitized fixtures; five tests hold the property, including that run A's task item still fails, and with the pre-fix harness exactly three of them fail. Both kept runs were then re-read with no model: run B every check ok, exit 0; run A's task item FAILs exactly as before. No third run. This departs from the stopping rule as written, which named a report-check failure and not its cause; recorded here so that it can be overturned.
+- nothing asserted about a restatement: the harness has no restatement check, and a case-insensitive grep for it over both runs' logs, item files and stored prompts returns nothing.
+- acceptance: rows 1 to 9 ticked on the branch; row 8 after run B's re-read, in `2c10c60c3`.
+- compliance on the record: on the split build 3 of 4 dispatched sessions posted the report, the miss being run A's task item before the trigger fix; across the pinned default's 6 sessions since the pair shape was defined (runs 2a, 3, A and B), 5 of 6. n is small and the session spread is visible; the d3 rule measures it from the merge.
+- lead re-runs at the reviewed head: the harness, pinning and volatile-facts test files pass (43 tests); the re-read of run B's kept artifacts passes, exit 0; the item on the branch carries 9 ticked rows and none unticked.
+- unverified: compliance beyond these sessions; the verdict-order check is vacuous in this fixture, which posts no verdict; the zcode and claude marketplace copies were compared with cmp, not pinned by a test.
