@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-multi-model-review-spike
 title: "Multi-model review spike: prepare the diff set, the protocol and the decision brief; no diff leaves without a decided comment"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [review, methodology]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T11:55:37.278Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-multi-model-review-spike
 ---
 <!--
