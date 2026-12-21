@@ -33,3 +33,11 @@ Requested work: Carrier lint: the methodology carriers state no volatile fact ou
 - [ ] ArggonManager/docs/references/orchestration.md is not edited by this PR, because task-maker-self-verification-contract owns it in this wave; its findings sit in the allowlist citing a filed item
 
 ## Notes
+
+### 2026-12-21 @arggon-delivery-lead
+Work order and risk triage at claim (Stage 3, `s8`).
+The rule, as decided at Gate A. Files in scope: the three carriers, `ArggonManager/docs/references/*.md`, `runbooks/*.md`, `skills/arggon-cli/SKILL.md` and its `references/*.md`, the root `AGENTS.md` and `templates/docs/AGENTS.md`. Flagged outside exempt regions: ISO dates; byte or size figures; digit-based counts with a noun; PR and issue references; commit ids; file line references; dependency version triplets. Exempt: dated amendment and status-note blockquotes with their continuation lines, dated comment headings through the next heading, inline code spans and fenced code blocks, link anchors. Every exemption is justified in the test header or the PR.
+Remediation is the PR #618 decision: delete the restatement and point at the authority, or make a check read the authority. Never correct a number. No big-bang rewrite (exploration-014 C5): the test ships with a committed allowlist of existing findings, each entry citing a filed item id, and fails only on new volatile facts.
+File boundary in this wave: do not edit `ArggonManager/docs/references/orchestration.md`; `task-maker-self-verification-contract` owns it. Its findings go to the allowlist citing a filed item.
+Classification under ADR 0017 is recorded on this item by the lead from the maker's reading.
+Risk triage: no risk trigger, T0. A new test in the suite is not a CI permission, dependency or release change.
