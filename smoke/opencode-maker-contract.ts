@@ -697,7 +697,15 @@ function opencodeVersion(): string | undefined {
 
 /** The kernel reads the item back; the verdicts follow its readers. Exported for the dry run. */
 export function itemVerdicts(fixture: MakerFixture, item: FixtureItem): MakerCheck[] {
-  const absPath = fixture.path(item.path);
+  // The live copy of a claimed item is the worktree's: `start --worktree`
+  // records the claim there and `arggon comment`/`handoff` from the worktree
+  // commit onto the claim branch (bug-live-run-read-root-item-copy: the root
+  // copy stays at its pre-claim state, so reading it reports "no dated
+  // comment" while the worktree copy carries the whole record — the wave
+  // harness reads the branch copy for the same reason). Fall back to the
+  // root copy only when no worktree exists.
+  const absPath =
+    item.worktree !== undefined ? join(item.worktree, item.path) : fixture.path(item.path);
   const loaded = tryLoadItem(absPath);
   const body = loaded?.body ?? (existsSync(absPath) ? readFileSync(absPath, "utf8") : "");
   const type = loaded?.type ?? /^type:\s*(\S+)/m.exec(body)?.[1];
