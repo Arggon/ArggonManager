@@ -111,3 +111,21 @@ reviewed: 931bbc780a1a8f6b147afb860e43ed8125bdbe9f
 
 ### 2026-12-21 @arggon-delivery-lead
 Impact class: Advisory. PR #888 documents a read-only report as a source in `ArggonManager/docs/labs/telemetry-mining.md`. No carrier, template or skill file changed, and no rule or gate changed.
+
+### 2026-12-21 @arggon-delivery-lead
+decide: d2, how verification evidence reaches the item
+
+**The question.** The verifier role cannot write to the tracker at all, so the evidence of what was run (command, expected, observed, exit) reaches an item only when the lead retypes it. Should that stay, should the lead start pasting the verifier's blocks verbatim, or should the verifier gain the right to post evidence itself?
+
+**Why it matters.** A verdict without its evidence cannot be checked later. Of the 129 verdicts since the reviewer and verifier split, `npm run loop:report` counts 15 with an `expected:` line, 11 with `observed:` and 4 with `exit:`; none carries `does NOT prove`. Two of the 15 and 11 only mention the words in prose, because the report counts mentions (`task-loop-report-token-match-line-anchored`). So about one verdict in ten carries usable evidence today.
+
+**The options.**
+1. The lead pastes the verifier's evidence blocks verbatim into the verdict. Documentation and prompt only; no permission change. Consequence: evidence lands without a new right, but it depends on the lead doing it every time.
+2. The verifier gains an evidence-only comment grammar, parsed report-only. Consequence: evidence is first-hand and timely; it amends ADR 0021's rule that the verifier has no tracker write at all, and it changes the verifier contract of every adopter.
+3. Status quo. Consequence: nothing changes and the evidence share stays where it is.
+
+**The recommendation.** Option 1 now, re-measured with `npm run loop:report` after 30 further verdicts; option 2 only if option 1 shows no adoption.
+
+**The strongest argument against.** Option 1 rests on the same compliance the friction trigger never got: an instruction that depends on someone following prose. Two sweeps found zero records from that instruction in 65 days.
+
+**The default.** If no answer arrives by 2027-01-17, option 1 is filed as a follow-up item and started. Option 2 is not started without a `decided:` comment.
