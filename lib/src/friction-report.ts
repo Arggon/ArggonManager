@@ -67,6 +67,14 @@ export type FrictionClassRow = {
   errorCode?: string;
   harness: string;
   majorVersion: string;
+  // Record kind: `capture` (default) or `refusal`. Eval failures are capture
+  // records classified by the class rule (harness === "evals" && errorCode ===
+  // "EVAL_FAILED"), with the case id in `evalCase`.
+  kind?: "capture" | "refusal";
+  /** Refusal class for `refusal` records; absent otherwise. */
+  refusalClass?: string;
+  /** Case id for eval-failure records; absent otherwise. */
+  evalCase?: string;
   // Environment facts of the newest record, carried for `--json` consumers.
   arggonVersion: string;
   os: string;
@@ -182,6 +190,13 @@ export function summarizeFrictionLog(
   const rows: FrictionClassRow[] = [...byFingerprint.values()].map((acc) => {
     const newest = acc.last;
     const reporterIds = [...acc.reporterIds].sort();
+    const kind = (newest.kind === "refusal" ? "refusal" : "capture") as "capture" | "refusal";
+    const isEvalFailure = newest.harness === "evals" && newest.errorCode === "EVAL_FAILED";
+    let evalCase: string | undefined;
+    if (isEvalFailure) {
+      const m = /^eval\s+(\S+)$/.exec(newest.commandShape.trim());
+      if (m) evalCase = m[1];
+    }
     return {
       fingerprint: acc.fingerprint,
       count: acc.count,
@@ -194,6 +209,11 @@ export function summarizeFrictionLog(
       ...(newest.errorCode !== undefined ? { errorCode: newest.errorCode } : {}),
       harness: newest.harness,
       majorVersion: newest.majorVersion,
+      kind,
+      ...(newest.refusalClass !== undefined && kind === "refusal"
+        ? { refusalClass: newest.refusalClass }
+        : {}),
+      ...(evalCase !== undefined ? { evalCase } : {}),
       arggonVersion: newest.arggonVersion,
       os: newest.os,
       arch: newest.arch,
@@ -326,6 +346,7 @@ export function renderFrictionReport(report: FrictionReport): string {
   for (const row of shown) {
     out.push(`── ${row.fingerprint}  count ${row.count}  reporters ${row.reporters} ──`);
     out.push(`   command: ${row.commandShape}`);
+    out.push(`   kind:    ${row.kind}${row.refusalClass ? ` (${row.refusalClass})` : ""}${row.evalCase ? ` evalCase=${row.evalCase}` : ""}`);
     out.push(`   error:   ${row.errorCode ?? "(none)"}`);
     out.push(`   harness: ${row.harness}   major: ${row.majorVersion}`);
     out.push(`   first→last: ${row.firstSeen} → ${row.lastSeen}`);
