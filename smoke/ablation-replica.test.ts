@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadFixtures } from "./ablation-fixtures.js";
 import { describe, expect, it } from "vitest";
 import { buildReplica, disposeReplica } from "./ablation-replica.js";
 import { experimentNoteFaults, postBaseTipFaults, pruneReplicaRefs } from "./ablation-replica.js";
