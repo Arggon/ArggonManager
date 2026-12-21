@@ -128,3 +128,8 @@ decide: d2, how verification evidence reaches the item
 **The strongest argument against.** Option 1 rests on the same compliance the friction trigger never got: an instruction that depends on someone following prose. Two sweeps found zero records from that instruction in 65 days.
 
 **The default.** If no answer arrives by 2027-01-17, option 1 is filed as a follow-up item and started. Option 2 is not started without a `decided:` comment.
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+decided: option 1 now: the lead pastes the verifier's evidence blocks verbatim; re-measured after 30 further verdicts; option 2 only if option 1 shows no adoption (product owner, in session 2026-12-21; the owner's words: "acepto recomendacion para d2").
+Reason on record: evidence reaches the item without a new right for the verifier, and the re-measure, not the lead's impression, decides whether prose compliance is enough.
+Scope: the rule's home is the verdict convention in `ArggonManager/docs/engineering.md`, one grammar and no new format; option 2 stays closed until the re-measure says otherwise. The answer was given to the product manager in its session, so the lead records it here as `task-adr-0019-resolve-proposed-status` does; the work is `task-verdict-carries-verifier-evidence`, the measurement `task-evaluate-d2-evidence-adoption`.
