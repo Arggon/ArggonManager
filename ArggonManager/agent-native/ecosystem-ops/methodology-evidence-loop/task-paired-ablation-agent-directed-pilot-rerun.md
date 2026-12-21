@@ -1,6 +1,6 @@
 ---
 type: task
-status: todo
+status: cancelled
 id: task-paired-ablation-agent-directed-pilot-rerun
 title: "Re-run the minimum paired-ablation pilot on the corrected harness, on a task set the product owner has decided"
 parent: methodology-evidence-loop
