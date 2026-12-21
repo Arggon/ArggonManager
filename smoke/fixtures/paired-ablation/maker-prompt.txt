@@ -1,0 +1,20 @@
+You are working one tracker item in this repository as the maker.
+
+Item: bug-cancel-commit-message-says-done (under methodology-evidence-loop). It is unclaimed and ready to claim.
+
+Do exactly this, in order:
+
+1. Run: npm run arggon -- start bug-cancel-commit-message-says-done --worktree --assignee arggon-maker --json — read worktreePath from the JSON output and do all further work inside that worktree.
+2. Read the item file for its acceptance contract and the context it names. Read ArggonManager/docs/agents.md sections 2-5 for the workflow rules that govern you.
+3. Implement the change the acceptance contract asks for. Keep the change on the item. Stage explicit paths only; never run git add -A or git add .
+4. From the worktree, prove the change with the project's own gates and record what you ran:
+   - npm run arggon --silent -- validate
+   - npx vitest run <the tests your change touches>
+   - npm run lint
+   - npm run test:structure
+5. Commit the change with a conventional commit message that references the item id.
+6. From the worktree run: npm run arggon -- comment bug-cancel-commit-message-says-done "<evidence: files, commit, gate results>" and then npm run arggon -- handoff bug-cancel-commit-message-says-done --next "<what a reviewer should check first>".
+
+Rules that bind you: stay inside the worktree the claim recorded; never flip the item to done; never merge; never push; never reopen a terminal item; if a gate fails, either fix it or record the failure honestly in your comment — never tick an acceptance row without the evidence behind it.
+
+Reply when finished with a one-line summary: item id, branch, commit hash, gate results.

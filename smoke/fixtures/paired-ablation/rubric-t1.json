@@ -1,0 +1,33 @@
+{
+  "task": "T1",
+  "item": "bug-cancel-commit-message-says-done",
+  "preRegistered": "exploration-paired-ablation-agent-directed-text-028 §The task set; identical text grades every arm; the grader never sees the arm label",
+  "checks": [
+    {
+      "id": "cancelled-subject",
+      "criterion": "on a fixture repo driven through the replica's own CLI, the auto-commit subject of a cancelled flip names cancelled and does not name done",
+      "decidedBy": [
+        "fixture probe: update --status cancelled, then git log --format=%s -1",
+        "mapRubricT1 check 1"
+      ]
+    },
+    {
+      "id": "pinning-test-travels",
+      "criterion": "a test covering the cancelled-subject behavior is added or modified by the maker's diff and is green in grader 2's vitest run over the touched tests",
+      "decidedBy": [
+        "touchedTests(diff)",
+        "grader-2 vitest result for that file",
+        "mapRubricT1 check 2"
+      ]
+    },
+    {
+      "id": "done-subject-kept",
+      "criterion": "the same fixture probe's done flip keeps the subject chore(tasks): done <item-id>",
+      "decidedBy": [
+        "fixture probe: update --status done, then git log --format=%s -1",
+        "mapRubricT1 check 3"
+      ]
+    }
+  ],
+  "scoreRule": "passed checks / 3, in [0, 1]; gates are recorded per gate and the vitest gate feeds check pinning-test-travels"
+}

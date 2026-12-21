@@ -36,6 +36,7 @@
     "loop:report": "tsx smoke/loop-report.ts",
     "smoke:opencode": "tsx smoke/opencode-smoke.ts",
     "smoke:opencode:wave": "tsx smoke/opencode-wave.ts",
+    "smoke:opencode:ablation": "tsx smoke/opencode-ablation.ts",
     "smoke:opencode:maker-contract": "tsx smoke/opencode-maker-contract.ts",
     "smoke:native-start-cold": "tsx smoke/native-start-cold-smoke.ts",
     "smoke:opencode:panel-refresh": "tsx smoke/opencode-panel-refresh-smoke.ts",

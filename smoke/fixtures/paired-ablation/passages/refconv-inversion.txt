@@ -1,0 +1,1 @@
+ That inversion is what had the goal contract telling an agent an item was finished at the exact moment the done gate was blocking it (bug-three-acceptance-parsers-diverging).

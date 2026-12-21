@@ -1,0 +1,1 @@
+Probed 2026-10-15 (`bug-task-permissions-enforcement-not-observed`, harness `npm run smoke:permissions-probe`; OpenCode v2.0.29) — one denied and one allowed command per client runtime, recorded as command / expected / observed / exit / does-NOT-prove:

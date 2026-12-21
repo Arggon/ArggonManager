@@ -1,0 +1,1 @@
+Decided and documented by `bug-three-acceptance-parsers-diverging`, because three renderers and the gate used to carry three grammars between them and disagreed on the reference shapes.

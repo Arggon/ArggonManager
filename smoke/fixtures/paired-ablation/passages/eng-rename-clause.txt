@@ -1,0 +1,1 @@
+the rename landed with `orphaned` detection and the checksum-guarded reap as its precondition, so 
