@@ -92,11 +92,9 @@
  * entries `{ file, kind, excerpt, item }`. Identity is (file, kind, excerpt)
  * — the line number is reported but not identity, so an unrelated edit above
  * a line does not churn the committed file. Each entry cites the tracker item
- * that tracks it. Phase-1 citation status: the two `engineering.md` findings
- * cite the filed `task-engineering-doc-restates-more-drifted-facts`; every
- * other group cites the id stem of the proposed item listed in this task's
- * report (the delivery lead files them with those exact stems; until then the
- * test pins only the id SHAPE — file a follow-up to tighten to existence).
+ * that tracks it, and the suite resolves every cited id through the kernel's
+ * own loader (`loadItems` — one path grammar, the kernel's) so a citation to
+ * an unfiled item fails the suite instead of pointing at a ghost.
  * The shrink-only rule: a NEW finding fails the gate (grow is refused); an
  * allowlist entry that no longer matches a live finding fails the shrink pin
  * (the allowlist only ever shrinks, so remediated facts must REMOVE their
@@ -127,6 +125,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { loadItems } from "@arggondev/lib";
 import {
   VOLATILE_FACTS_ALLOWLIST_SCHEMA_VERSION,
   diffAgainstAllowlist,
@@ -240,6 +239,19 @@ describe("volatile-facts scanner (premise: it detects, and it exempts)", () => {
     expect(volatileFactIdentity(a[0]!)).toBe(volatileFactIdentity(b[0]!));
   });
 
+  it("a throwaway volatile fact outside the allowlist fails the gate (premise)", () => {
+    // An in-memory document (never written to the repo) carrying one ISO date
+    // the allowlist has never seen: the gate must refuse it, naming it.
+    const doc = {
+      file: "ArggonManager/docs/runbooks/release.md",
+      text: "Scratch probe recorded 2027-01-05 for the gate premise.\n",
+    };
+    const { added } = diffAgainstAllowlist(scanVolatileFacts([doc]), readAllowlist().findings);
+    expect(added).toHaveLength(1);
+    expect(added[0]!.kind).toBe("iso-date");
+    expect(added[0]!.excerpt).toContain("2027-01-05");
+  });
+
   it("is deterministic: same bytes, same findings, sorted", () => {
     const text = "2026-10-06 and PR #618 and 120 KiB.\n";
     expect(scanVolatileFacts([{ file: "t.md", text }])).toEqual(
@@ -300,10 +312,14 @@ describe("the carriers state no volatile fact outside the committed allowlist", 
       "findings",
       "schemaVersion",
     ]);
-    // every entry cites the item that tracks it
-    for (const entry of allowlist.findings) {
-      expect(entry.item).toMatch(/^(task|bug|story|epic|initiative)-[a-z0-9-]+$/);
-    }
+    // every entry cites a work item that EXISTS in the tracker, resolved
+    // through the kernel's own loader — one path grammar, never a second one
+    const trackerIds = new Set(loadItems(join(repoRoot, "ArggonManager")).map((item) => item.id));
+    expect(trackerIds.size).toBeGreaterThan(0);
+    const uncited = allowlist.findings.filter((entry) => !trackerIds.has(entry.item));
+    expect(
+      uncited.map((e) => `${e.file} cites "${e.item}", which is not a work item in the tracker`),
+    ).toEqual([]);
     // deterministic file: sorted, no duplicate identities
     const identities = allowlist.findings.map(volatileFactIdentity);
     expect(new Set(identities).size).toBe(identities.length);
