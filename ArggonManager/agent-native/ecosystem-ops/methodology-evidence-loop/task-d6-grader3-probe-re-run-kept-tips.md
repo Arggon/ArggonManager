@@ -20,9 +20,9 @@ This is a prerequisite of the re-registered pilot (`task-ablation-re-registratio
 
 ## Acceptance
 
-- [ ] A model-free re-run of the T1 fixture probe against each of the nine kept tips (`/tmp/opencode/s9-pilot-20261221T052327Z/arggon-replica/T1-t*/repo`) records, per run, the revision the probe graded and the subject it read
-- [ ] Check i reads the cancelled subject on every tip that carries the fix, or a `bug` is filed naming the probe defect with the evidence line that shows it
-- [ ] The result is recorded on this item and on `task-ablation-re-registration` before that item's first run
+- [x] A model-free re-run of the T1 fixture probe against each of the nine kept tips (`/tmp/opencode/s9-pilot-20261221T052327Z/arggon-replica/T1-t*/repo`) records, per run, the revision the probe graded and the subject it read
+- [x] Check i reads the cancelled subject on every tip that carries the fix, or a `bug` is filed naming the probe defect with the evidence line that shows it
+- [x] The result is recorded on this item and on `task-ablation-re-registration` before that item's first run
 
 ### 2026-12-21 @arggon-delivery-lead
 result (delivery lead, Stage 4, 2026-12-21). Settled by a model-free execution run by a read-only worker; its evidence blocks follow verbatim, one per step.
