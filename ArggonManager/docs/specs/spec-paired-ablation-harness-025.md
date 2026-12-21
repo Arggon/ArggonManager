@@ -462,6 +462,12 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
   `not-run`}. A tier-two `marker_id_hit` travels in the run log's notes beside the
   TSV; a contaminated run records outcome `contaminated` so it leaves every median.
   `duration_ms` is the wall time recorded around the dispatch, never a constant.
+- Process metrics (spec-ablation-process-metrics-026): the TSV row appends four columns
+  after the existing fourteen — `self_verification` (`complete` | `partial` | `none`, or
+  empty when the metric could not be computed), then `self_verification_blocks`,
+  `scope_violations`, `tool_calls` (integers, or empty when the metric could not be
+  computed); `duration_ms` keeps its position and meaning, and a missing input records
+  the grading fault in the run log with a defined value, never a silent zero.
 - Summary line per block: the wave-summary shape — `passed` only when every check is
   green, `INCONCLUSIVE — provider quota wall` at exit 2, `FAILED` at exit 1.
 
@@ -509,7 +515,7 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 - [ ] **AC 9a — session-history re-audit:** a model-free mode re-reads a kept replica's stamped prompt, transcript session id and hermetic store and runs the corrected session-history audit, printing one line per run with its faults or `clean` and exiting 0 only when no run faults (§ Leakage audit).
 - [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) probes the pinned cross-family candidate and dispatches behind an injected runner; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled`, `not-probed` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
 - [ ] **AC 11 — pre-flight:** the pinned order probes one minimal session per candidate before the first run and before each batch of three; the served model is in the run log before anything else; all-walled ⇒ exit 2 + `inconclusive` + zero runs; a model change stops the block; a mid-run wall is `inconclusive (quota wall)` and exit 2, never a pass, never a product failure; a session past `--timeout-ms` (default 1200000) is `inconclusive (timeout)`, excluded from medians, counted per arm in the summary (§ Pre-flight).
-- [ ] **AC 12 — TSV:** one row per run with exactly the declared columns and enums, written to the `--out` directory, never committed by the harness (§ Run record).
+- [ ] **AC 12 — TSV:** one row per run with exactly the declared columns and enums, written to the `--out` directory, never committed by the harness; the four process-metric columns of `spec-ablation-process-metrics-026` (`self_verification`, `self_verification_blocks`, `scope_violations`, `tool_calls`) append after the existing fourteen in that order (§ Run record).
 - [ ] **AC 13 — pure statistics:** median, range, ddof=1 sample variance (null below 2 conclusive runs), the verbatim pruning verdict, and the 0%-arm void rule are pure functions, unit-tested against fixtures with no live model; every reported number travels with n (§ Statistics).
 - [ ] **AC 14 — credential hygiene:** seeding uses the `opencode` integration for maker homes and `zai-coding-plan` for reviewer homes only; no credential value is ever printed, logged, copied into the repo or committed; the run log records provider ids and counts only (§ Credential seeding).
 - [ ] **AC 15 — gates green on the PR head:** `npm test` (only the four known `cli/src/tui.test.ts` failures), `npm run lint`, `npm run lint:structure`, `npm run test:structure`, `npm run build`; the PR states its methodology impact class with the ADR 0016 reference.
