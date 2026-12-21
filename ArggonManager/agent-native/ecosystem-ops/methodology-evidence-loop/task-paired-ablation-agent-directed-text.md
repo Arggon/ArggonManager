@@ -30,3 +30,8 @@ Requested work: Paired ablation of agent-directed text: pre-registered design an
 - [ ] Nothing is cut in this item; any cut is a follow-up PR through the normal loop
 
 ## Notes
+
+### 2026-12-21 @arggon-delivery-lead
+Work order and risk triage at claim (Stage 3, `s9`).
+Write, do not run, until a pre-flight passes. The exploration record under `ArggonManager/docs/explorations` pre-registers: the task set; three arms (status quo, carriers without the history narrative, root minimum); deterministic graders; the reviewer of another model family with its fallback; the transcript audit for leakage; the budget cap of at most 2 tasks by 3 arms by 5 trials, 30 maker runs plus their reviews; the model of each run recorded. Its Decision section holds the pruning rule.
+Risk triage: no risk trigger, T0.
