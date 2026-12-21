@@ -39,15 +39,9 @@ Layer: **reference**. Read for client permissions, binding diagnostics, multi-ag
 ### Maker self-verification (dispatched makers)
 
 `task-maker-self-verification-contract` (Behavioral per ADR 0016; the dated
-amendment is ADR 0021 §6): a dispatched
-maker on a non-trivial item opens with **one bounded comment** restating the
-problem in its own words and the smallest change that satisfies the acceptance
-contract; an item handled inline (trivial) is untouched. Post it before any
-other action on the item. Two short parts, for example: `Problem, in my words:
-greet.mjs prints "helo", so the check fails.` and `Smallest change that
-satisfies the acceptance contract: correct the string in greet.mjs; no other
-file.` Before handoff it
-posts **one** self-verification comment reusing the verifier's grammar above —
+amendment is ADR 0021 §6): a dispatched maker on a non-trivial item (an item
+handled inline, trivial, is untouched) posts **one** self-verification comment
+before handoff, reusing the verifier's grammar above —
 one grammar, no second format, no new tool, no new command: every live
 acceptance row gets one block, title-derived statements included, mapped to
 the check that proves it (repeat a command when two rows share one check),

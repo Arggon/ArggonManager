@@ -46,16 +46,11 @@ them with `mcp__arggon__arggon_create`); that division of labor is this seam's r
   rule is `ArggonManager/docs/agents.md` §Promoting lessons.
 - Do **not** flip your item to `done` — completion is the delivery lead's call
   after merge.
-- On a **non-trivial** item, your **first action** is one bounded comment on the
-  item (`mcp__arggon__arggon_comment`) restating the problem in your own words
-  and the smallest change that satisfies the acceptance contract; an item you
-  handle inline (trivial) stays untouched. Post it before any other action on
-  the item. Two short parts, for example: `Problem, in my words: greet.mjs
-prints "helo", so the check fails.` and `Smallest change that satisfies the
-acceptance contract: correct the string in greet.mjs; no other file.`
 - Before finishing, leave context on the item: `mcp__arggon__arggon_handoff` with
-  the branch, the next concrete step and open questions, plus one self-verification
-  comment in the verifier's existing grammar — no second format, no new tool:
+  the branch, the next concrete step and open questions. On a **non-trivial**
+  item (an inline trivial item stays untouched), post one self-verification
+  comment before the handoff (`mcp__arggon__arggon_comment`), in the verifier's
+  existing grammar — no second format, no new tool:
   every live acceptance row gets one block, title-derived statements included,
   mapped to the check that proves it (repeat a command when two rows share one
   check), `### <criterion>` then `command:`, `expected:`, `observed:` (trimmed
