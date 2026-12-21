@@ -34,3 +34,10 @@ Requested work: Maker self-verification contract: a dispatched maker restates th
 - [ ] The PR states its methodology impact class, Behavioral with the ADR 0016 reference
 
 ## Notes
+
+### 2026-12-21 @arggon-delivery-lead
+Work order and risk triage at claim (Stage 2, `s7`).
+Goal and contract: the live acceptance rows below. The rule's home is `ArggonManager/docs/references/orchestration.md` only; `agents.md`, `engineering.md` and `convention.md` are not touched, so this item stays file-disjoint from `task-carrier-lint-no-volatile-facts`. The three maker templates under `templates/docs/{opencode,zcode,claude}/agents/`, a dated amendment note on ADR 0021 section 6, a pinning test, and the `arggon init`, `skills:sync` and `workflow:sync` refresh belong to this item.
+Row 8, the live run, is a merge blocker. It is never replaced by unit evidence. If the pre-flight finds no model that can carry it, the row stays unticked, the verdict names the blocker "live run pending provider quota", the PR is not merged and the item is parked.
+Measurement: the re-registered d3 rule on the story, over the first 30 items whose first verdict is dated after this item merges.
+Risk triage: no risk trigger, T0. Templates and one reference change; no permission, schema, CI or dependency change.
