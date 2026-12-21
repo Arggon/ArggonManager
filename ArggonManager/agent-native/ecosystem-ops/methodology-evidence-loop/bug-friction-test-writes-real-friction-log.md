@@ -29,7 +29,7 @@ Reported problem: cli/src/friction.test.ts writes real records into the real fri
 
 - [x] Every spawn in cli/src/friction.test.ts that can record friction sets ARGGON_STATE_DIR to a per-test temporary directory, and no test path falls back to the platform state base
 - [x] Two consecutive npm test runs leave ~/.local/state/arggon/friction.jsonl byte-identical, shown by a before and after checksum in the PR
-- [ ] The test file docstring matches the code, and a comment on this item records how many records earlier runs left behind and how a human clears them
+- [x] The test file docstring matches the code, and a comment on this item records how many records earlier runs left behind and how a human clears them
 
 ## Notes
 
