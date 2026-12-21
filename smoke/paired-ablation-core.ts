@@ -105,13 +105,15 @@ export function mapRubricT1(outputs: RubricOutputsT1): { score: number; checks: 
     },
     {
       id: "done-subject-kept",
+      // The auto-commit may append a cascade note; the rule is the message
+      // still names the done verb and the item id.
       pass:
         outputs.doneSubject !== undefined &&
-        outputs.doneSubject === `chore(tasks): done ${outputs.doneItemId}`,
+        outputs.doneSubject.startsWith(`chore(tasks): done ${outputs.doneItemId}`),
       detail:
         outputs.doneSubject === undefined
           ? "no fixture done-flip subject was captured"
-          : `subject "${outputs.doneSubject}" vs expected "chore(tasks): done ${outputs.doneItemId}"`,
+          : `subject "${outputs.doneSubject}" vs expected prefix "chore(tasks): done ${outputs.doneItemId}"`,
     },
   ];
   const passed = checks.filter((check) => check.pass).length;

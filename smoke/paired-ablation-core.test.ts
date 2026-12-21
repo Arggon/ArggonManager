@@ -159,6 +159,17 @@ describe("AC 8 — grader 3 maps T1's three rubric checks to grader outputs", ()
     ).toBe(false);
   });
 
+  it("a done subject with a cascade suffix still passes check 3", () => {
+    const { checks } = mapRubricT1({
+      cancelledSubject: "chore(tasks): cancelled bug-x",
+      pinningTestInDiff: true,
+      pinningTestGreen: true,
+      doneSubject: "chore(tasks): done bug-x (cascade: story, epic)",
+      doneItemId: "bug-x",
+    });
+    expect(checks[2].pass).toBe(true);
+  });
+
   it("a done subject that drifted fails check 3", () => {
     const { checks } = mapRubricT1({
       cancelledSubject: "chore(tasks): cancelled bug-x",
