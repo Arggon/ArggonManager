@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-ablation-pinning-test-detector-too-narrow
 title: "Paired-ablation harness: the pinning-test detector misses the assertion shape every pilot maker used, so a compliant run fails rubric check two"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-21"
-claimed_at: "2026-12-21T15:00:57.528Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-pinning-test-detector-too-narrow
 ---
 ## Context
