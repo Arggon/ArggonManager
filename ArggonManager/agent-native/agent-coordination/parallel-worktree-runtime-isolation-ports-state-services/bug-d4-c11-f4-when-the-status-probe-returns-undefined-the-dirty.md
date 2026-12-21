@@ -28,3 +28,14 @@ does NOT prove: that a real probe failed in practice; only that the code path st
 
 - [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
 - [ ] The pull request names this item and the d4 finding `c11-f4` in its body
+
+### 2026-12-21 @arggon-delivery-lead
+second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
+
+### c11-f4 confirmed again
+claim: When the status probe returns undefined the dirty gate is skipped, yet the release still unlinks .arggon.env and the node_modules link before removal.
+command: `TMPDIR=/tmp/opencode/arggon-stage4/recheck/adj ./node_modules/.bin/tsx /tmp/opencode/arggon-stage4/recheck/adj/probe-cleanup-classify.mts && sed -n '703,720p' cli/src/cleanup.ts` (probe: `classifyReleaseEntry` with `request.status` returning `undefined` vs an answering dirty probe)
+expected: if the claim is true, the unanswered probe leaves the entry releasable; an answering dirty probe refuses; and the CLI unlinks the env/link before `removeWorktree`.
+observed: `release(probe unanswered): {"releasable":true,"reason":null,"action":"remove the worktree, delete its branch and clear the worktree_path record"}` — `release(probe dirty): {"releasable":false,"reason":"refusing to release the worktree of 'task-alpha': it has 1 uncommitted or untracked file...","blockingPaths":["src/x.ts"]}` — CLI quoted: `unlinkNodeModulesLink(gitRoot, entry.path)` at 709-710, `unlinkWorktreeEnv(entry.path)` at 714, `gitRunner.removeWorktree(...)` at 720, whose throw reaches the outer catch at 768 with the env/link already gone.
+exit: 0
+does NOT prove: that a probe failed in a real run (double failure: unanswered probe AND failed removal); the probe degradation is documented as intended (`lib/src/cleanup.ts:1068-1071`: "degrades to 'no evidence' for both — never to a refusal"), while the strip-before-possibly-failed-removal consequence is not addressed anywhere in the record.
