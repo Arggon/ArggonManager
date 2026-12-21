@@ -52,3 +52,14 @@ Design checkpoint (delivery lead, Stage 4). The spec, the plan and the ADR 0024 
 - The first head was refused twice over: it reached the eval producer through two new public flags, and it pointed the eval records at the run's isolated state dir, where they would vanish. The second head uses the capture that exists today (`--harness evals`, `--error EVAL_FAILED`, `--command "eval <case-id>"`), writes to the user's real log through the ambient environment, and names one new record kind, `refusal`.
 - Classification under ADR 0017, confirmed by the spec: bounded, with precedent in the friction capture itself.
 - Position recorded for the volume review: every failure that reaches the kernel's `fail()` is recorded, typed rule refusals by class and the rest as `uncategorized`, so the report shows what refuses; the split by class is part of the volume review.
+
+### 2026-12-21 @arggon-delivery-lead
+volume review (delivery lead, Stage 4; acceptance row 9). The numbers are the maker's, measured with `smoke/friction-volume-review.ts` (in this pull request, model-free, rerunnable) under a temporary `ARGGON_STATE_DIR`; the lead did not rerun the script.
+
+- Records per 100 refusals: 100 with the dedup off, 1 with it on. All 100 were the same refusal (`transition-todo-to-done`) raised in one process. The dedup rule: one record per (session, fingerprint); a session is the native session, the MCP connection, or one CLI process; N identical refusals in one session give one record, N distinct ones give N.
+- Records per eval run: 5 refusal records and 0 eval-failure records. The five are kernel refusals the eval suite's own cases provoke, because the suite tests refusals; every case passed, so there was no eval FAIL to record. An eval FAIL appends exactly one record per failed case (`harness: evals`, `errorCode: EVAL_FAILED`, `commandShape: eval <case>`), pinned by test.
+- The line bound: 5,000 lines. At the bound the oldest record is dropped on write and `friction.dropped` counts it (+1 when the bound was reached in the measurement).
+- A fact from this item's own making: before the suite isolation landed, 11 refusal records from the maker's test runs reached the real log (`transition-todo-to-done` and `uncategorized`; command shapes `update`, `create`, `list`). A test suite is the heaviest refusal source on a maintainer's machine; without the structural isolation that ships here the producer would fill the log with it. With it, a full suite run leaves the real log byte-identical (measured twice).
+- What a maintainer sees: a hundred refused commands in one process leave at most one record per distinct refusal; a full test suite leaves none; an eval run leaves about five.
+
+impact class: Behavioral (ADR 0016). `skills/arggon-cli/references/friction.md` states the two machine producers, and both copies are synced in this pull request. Classification under ADR 0017: bounded, with the precedent named at claim.
