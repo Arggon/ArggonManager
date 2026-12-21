@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "conventionVersion": 5,
+  "count": 33,
+  "findings": [
+    {
+      "file": "ArggonManager/docs/agents.md",
+      "kind": "size-figure",
+      "excerpt": "in the first row**, at most **120 KiB (122,880 bytes)** combined; this start-her",
+      "item": "task-agents-md-restates-core-budget-bytes"
+    },
+    {
+      "file": "ArggonManager/docs/convention.md",
+      "kind": "pr-ref",
+      "excerpt": "- Set via (cleared with ); fills it automatically (#50).",
+      "item": "task-convention-md-restates-pr-and-issue-numbers"
+    },
+    {
+      "file": "ArggonManager/docs/convention.md",
+      "kind": "pr-ref",
+      "excerpt": "- Single non-blank token (no whitespace); naming patterns land in #49.",
+      "item": "task-convention-md-restates-pr-and-issue-numbers"
+    },
+    {
+      "file": "ArggonManager/docs/convention.md",
+      "kind": "pr-ref",
+      "excerpt": "**Decision (issue #870, ):** body remains optional, and the shipped **task/bug**",
+      "item": "task-convention-md-restates-pr-and-issue-numbers"
+    },
+    {
+      "file": "ArggonManager/docs/convention.md",
+      "kind": "pr-ref",
+      "excerpt": "ons (task-issue-roundtrip, PR #228). It is a mapping of option names to values; ",
+      "item": "task-convention-md-restates-pr-and-issue-numbers"
+    },
+    {
+      "file": "ArggonManager/docs/convention.md",
+      "kind": "pr-ref",
+      "excerpt": "scaffold one unchecked title-derived criterion, never a bare box (issue #870, ).",
+      "item": "task-convention-md-restates-pr-and-issue-numbers"
+    },
+    {
+      "file": "ArggonManager/docs/engineering.md",
+      "kind": "pr-ref",
+      "excerpt": "- Claim/concurrency model (beyond #16 notes)",
+      "item": "task-engineering-doc-restates-more-drifted-facts"
+    },
+    {
+      "file": "ArggonManager/docs/engineering.md",
+      "kind": "pr-ref",
+      "excerpt": "edent on record: ADR 0021 (PR #624, ), ADR 0024 (accept commit ), ADR 0026 (PR #",
+      "item": "task-engineering-doc-restates-more-drifted-facts"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "iso-date",
+      "excerpt": " after the file was repaired, 2026-10-02) **could not be reproduced** on the cur",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "iso-date",
+      "excerpt": "ive wave at the merge step on 2026-10-11), so an adopting repo absorbs this thro",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "iso-date",
+      "excerpt": "orrelation value ( , accessed 2026-09-17). reads it absent-safely and uses it as",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "iso-date",
+      "excerpt": "Probed 2026-10-15 ( , harness ; OpenCode v2.0.29) — one denied and one allowed c",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "pr-ref",
+      "excerpt": " the incident this closes (PR #713) landed a maker's comment + handoff on the pr",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "pr-ref",
+      "excerpt": "ly grammar left to ask.** (PR #611) unified the six acceptance-box grammars that",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "size-figure",
+      "excerpt": "lled, so an adopter copy over 8 KiB can lose its placeholders while the structur",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "version-triplet",
+      "excerpt": "10-15 ( , harness ; OpenCode v2.0.29) — one denied and one allowed command per c",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "version-triplet",
+      "excerpt": "endor's V2 guidance (runtime v2.0.26) says verbatim: _\"The schema served from <h",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "version-triplet",
+      "excerpt": "uires: , then (both probed on 2.1.289). The plugin ships the MCP registration, s",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/agent-runtime.md",
+      "kind": "version-triplet",
+      "excerpt": "zero agents (probed on claude 2.1.289), so omitting it is what loads the shipped",
+      "item": "task-agent-runtime-md-restates-pins-and-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/convention.md",
+      "kind": "pr-ref",
+      "excerpt": "and the only one before issue #870 added — the answer flips from \"criteria remai",
+      "item": "task-references-convention-md-restates-issue-number"
+    },
+    {
+      "file": "ArggonManager/docs/references/engineering.md",
+      "kind": "iso-date",
+      "excerpt": "eck** (ADR 0026, amendment of 2026-10-15): an item assigned to the product owner",
+      "item": "task-references-engineering-md-restates-dates-and-prs"
+    },
+    {
+      "file": "ArggonManager/docs/references/engineering.md",
+      "kind": "iso-date",
+      "excerpt": "w and try the merge again.\"_ (2026-10-12: and ). The refusal is the protection w",
+      "item": "task-references-engineering-md-restates-dates-and-prs"
+    },
+    {
+      "file": "ArggonManager/docs/references/engineering.md",
+      "kind": "pr-ref",
+      "excerpt": "bug-live-reload-sse-race / PR #521): . A malformed value fails loud naming the v",
+      "item": "task-references-engineering-md-restates-dates-and-prs"
+    },
+    {
+      "file": "ArggonManager/docs/references/engineering.md",
+      "kind": "pr-ref",
+      "excerpt": "ide, i.e. it recreates the PR #586 false positive the lane exists to name — and ",
+      "item": "task-references-engineering-md-restates-dates-and-prs"
+    },
+    {
+      "file": "ArggonManager/docs/references/orchestration.md",
+      "kind": "iso-date",
+      "excerpt": "deliberate choice** in this repo (decision recorded 2026-10-15,",
+      "item": "task-orchestration-md-restates-probe-dates"
+    },
+    {
+      "file": "ArggonManager/docs/references/orchestration.md",
+      "kind": "iso-date",
+      "excerpt": "fied against the real runtime 2026-10-05), but it only helps a session that actu",
+      "item": "task-orchestration-md-restates-probe-dates"
+    },
+    {
+      "file": "ArggonManager/docs/runbooks/release.md",
+      "kind": "iso-date",
+      "excerpt": "( , 2026-10-13): a softer signal for this",
+      "item": "task-release-runbook-restates-observations"
+    },
+    {
+      "file": "ArggonManager/docs/runbooks/release.md",
+      "kind": "iso-date",
+      "excerpt": "case would repeat the shape of the 2026-10-02 → 2026-10-07 outage — a warning",
+      "item": "task-release-runbook-restates-observations"
+    },
+    {
+      "file": "ArggonManager/docs/runbooks/release.md",
+      "kind": "iso-date",
+      "excerpt": "with no change can auto-propose a root-only bump — observed 2026-10-13 on",
+      "item": "task-release-runbook-restates-observations"
+    },
+    {
+      "file": "ArggonManager/docs/runbooks/release.md",
+      "kind": "pr-ref",
+      "excerpt": "proposal lockstep and the next run exits 0 — observed on #786, 0.9.1/0.9.0 →",
+      "item": "task-release-runbook-restates-observations"
+    },
+    {
+      "file": "ArggonManager/docs/runbooks/release.md",
+      "kind": "pr-ref",
+      "excerpt": "release PR #764: root , lib , with the root's kernel pin rewritten",
+      "item": "task-release-runbook-restates-observations"
+    },
+    {
+      "file": "ArggonManager/docs/runbooks/release.md",
+      "kind": "version-triplet",
+      "excerpt": "0.10.0/0.10.0). The check **stays a hard failure** by decision",
+      "item": "task-release-runbook-restates-observations"
+    },
+    {
+      "file": "ArggonManager/docs/runbooks/release.md",
+      "kind": "version-triplet",
+      "excerpt": "proposal lockstep and the next run exits 0 — observed on #786, 0.9.1/0.9.0 →",
+      "item": "task-release-runbook-restates-observations"
+    }
+  ]
+}
