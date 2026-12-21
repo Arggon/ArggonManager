@@ -37,7 +37,7 @@ Requested work: Multi-model review spike: prepare the diff set, the protocol and
 - [x] Every finding is adjudicated by an execution on merged `main` as confirmed, refuted or not-checkable, with command, expected, observed and exit recorded
 - [x] The numbers are recorded on this item with n: agreement on the 9 first-pass approvals, confirmed misses in each group, and tokens and cost if the provider reports them
 - [x] Every confirmed miss is filed as a follow-up `bug` or `task` under `methodology-evidence-loop`
-- [ ] A recommendation is recorded as a `decide:` brief only if it proposes a change
+- [x] A recommendation is recorded as a `decide:` brief only if it proposes a change
 
 ## Notes
 
