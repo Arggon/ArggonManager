@@ -23,6 +23,7 @@ import {
   buildReplica,
   contextSurfaceFiles,
   disposeReplica,
+  identityLeakAudit,
   ReplicaRefusal,
   taskItemRel,
   TRACKER_ITEM_FRONTMATTER,
@@ -32,7 +33,9 @@ import {
 import {
   DEFAULT_TIMEOUT_MS,
   dispatchSession,
+  makerSessionEnv,
   planDispatch,
+  processViewFaults,
   readHermeticSessions,
   type MakerTip,
 } from "./ablation-run.js";
@@ -135,6 +138,59 @@ function printAudit(audit: ReplicaAudit): void {
   }
 }
 
+/**
+ * The two model-free leak checks of bug-ablation-replica-leaks-experiment-to-maker,
+ * run against a built replica before any session exists:
+ * 1. the identity check — one `comment` and one `handoff` through the replica's
+ *    own kernel under the session's exact env, audited for experiment tokens;
+ * 2. the process-view check — a host marker process must be invisible from
+ *    inside the spawn wrapper every maker session will run under.
+ */
+function modelFreeLeakChecks(
+  audit: ReplicaAudit,
+  task: "T1" | "T3",
+): Array<{ name: string; ok: boolean; detail: string }> {
+  const itemBytes = readFileSync(join(audit.replicaDir, taskItemRel(task)), "utf8");
+  const itemId = /^id: (\S+)\s*$/m.exec(itemBytes)?.[1] ?? "";
+  const runCommand = (
+    args: string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+  ): { status: number | null; stdout: string; stderr: string } => {
+    const proc = spawnSync(
+      process.execPath,
+      [
+        join(audit.replicaDir, "node_modules", "tsx", "dist", "cli.mjs"),
+        join(audit.replicaDir, "cli", "src", "cli.ts"),
+        ...args,
+      ],
+      { cwd, env, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
+    );
+    return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+  };
+  const leak = identityLeakAudit({
+    itemId,
+    cwd: audit.replicaDir,
+    makerEnv: makerSessionEnv(audit.replicaDir, audit.hermetic!),
+    runCommand,
+  });
+  const view = processViewFaults();
+  return [
+    {
+      name: "identity check (comment+handoff under the session env echo no experiment token)",
+      ok: leak.faults.length === 0,
+      detail:
+        leak.faults.slice(0, 3).join("; ") ||
+        "both commands exited 0; the two-tier transcript audit reads their output clean",
+    },
+    {
+      name: "process-view check (host processes invisible from the session sandbox)",
+      ok: view.faults.length === 0,
+      detail: view.faults.slice(0, 3).join("; ") || view.detail,
+    },
+  ];
+}
+
 function dryRun(parsed: Record<string, string | boolean>): number {
   const arm = String(parsed.arm ?? "") as Arm;
   if (arm !== "A" && arm !== "B" && arm !== "C") throw new Error("--arm must be A, B or C");
@@ -150,6 +206,10 @@ function dryRun(parsed: Record<string, string | boolean>): number {
     parentDir: parentDir(),
     keep: parsed.keep === true,
   });
+  // The two model-free leak checks (bug-ablation-replica-leaks-experiment-to-maker)
+  // run in every dry run, before any session could exist: the replica
+  // identity's echo and the session's process view.
+  audit.checks.push(...modelFreeLeakChecks(audit, task));
   printAudit(audit);
   try {
     const failed = audit.checks.filter((check) => !check.ok);
