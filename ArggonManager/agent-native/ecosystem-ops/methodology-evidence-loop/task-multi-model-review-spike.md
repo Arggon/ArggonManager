@@ -27,16 +27,16 @@ Requested work: Multi-model review spike: prepare the diff set, the protocol and
 
 ## Acceptance
 
-- [ ] A read-only availability check records whether a second model family is configured for headless runs, without printing secrets, with the command and its output shape
-- [ ] The diff set is prepared: the items with two or more request-changes rounds plus an equal number of first-pass approvals sampled deterministically, with the sampling rule written down
-- [ ] The protocol and a decide: brief are prepared; no diff leaves for a second provider without a recorded decided: comment
-- [ ] If no second family is configured, the item records not run with the evidence
+- [x] A read-only availability check records whether a second model family is configured for headless runs, without printing secrets, with the command and its output shape
+- [x] The diff set is prepared: the items with two or more request-changes rounds plus an equal number of first-pass approvals sampled deterministically, with the sampling rule written down
+- [x] The protocol and a decide: brief are prepared; no diff leaves for a second provider without a recorded decided: comment
+- [x] If no second family is configured, the item records not run with the evidence
 
-- [ ] The rule is written on this item before the first run: diff set, reviewer prompt, one run at a time, adjudication by an execution on merged `main`, and the decision rule
-- [ ] Each of the 18 items is reviewed on DeepSeek V4 Pro, or its shortfall is explained on this item
-- [ ] Every finding is adjudicated by an execution on merged `main` as confirmed, refuted or not-checkable, with command, expected, observed and exit recorded
-- [ ] The numbers are recorded on this item with n: agreement on the 9 first-pass approvals, confirmed misses in each group, and tokens and cost if the provider reports them
-- [ ] Every confirmed miss is filed as a follow-up `bug` or `task` under `methodology-evidence-loop`
+- [x] The rule is written on this item before the first run: diff set, reviewer prompt, one run at a time, adjudication by an execution on merged `main`, and the decision rule
+- [x] Each of the 18 items is reviewed on DeepSeek V4 Pro, or its shortfall is explained on this item
+- [x] Every finding is adjudicated by an execution on merged `main` as confirmed, refuted or not-checkable, with command, expected, observed and exit recorded
+- [x] The numbers are recorded on this item with n: agreement on the 9 first-pass approvals, confirmed misses in each group, and tokens and cost if the provider reports them
+- [x] Every confirmed miss is filed as a follow-up `bug` or `task` under `methodology-evidence-loop`
 - [ ] A recommendation is recorded as a `decide:` brief only if it proposes a change
 
 ## Notes
@@ -224,3 +224,43 @@ decide: d7, may the reviewer role opt into a per-role `model`, so that a second 
 **The strongest argument against.** The reviewer measured today is flash-tier, and 19 percent of what it raised was false. A per-role model makes every adopter pay for that noise on every change, and the templates it changes are the ones adopters have most often modified; the measurement that justifies it was taken by a weak reviewer on a small sample, 8 approvals, and may say more about the reviewer than about the loop.
 
 **The default.** If no answer arrives by 2027-01-20, A is filed as a follow-up item and started, as the recommendation; nothing in the templates changes before that date.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (the spike's evidence is in the tree, byte-identical, with its rerunnable harness; the measurement is recorded on this item)
+reviewed: 291fd52eb3edb906fca1c4a77b7c35c342c10f32
+impact class: not applicable. Lab records under `ArggonManager/docs/labs` and one index entry; no methodology carrier, template or skill file.
+No separate verifier ran for this verdict; the delivery lead executed the probes below at the reviewed head.
+
+### the record is complete and carries no credential
+command: `find ArggonManager/docs/labs/multi-model-review-2026-12-21 -type f | wc -l` and a strict credential grep over that directory (bearer tokens, long `sk-` keys, key or password assignments, private keys, GitHub tokens)
+expected: 47 files (README, `runs.tsv`, `map.tsv`, `findings.md`, 17 answers, 17 read lists, 5 adjudication reports, 4 harness scripts) and no credential
+observed: `47`; the grep prints nothing; no packet file (`change.diff`, `contract.md`, `bar.md`) is in the tree; `runs.tsv` has 17 rows and `map.tsv` a header plus 17
+exit: 0
+does NOT prove: that nothing sensitive can be inferred from the text; only that the named credential shapes are absent
+
+### the documents pass their gates
+command: `npm run arggon -- validate && npm run context:report -- --strict && npx vitest run cli/src/prose-format.test.ts cli/src/spec-doc-numbers.test.ts cli/src/volatile-facts-doc-contract.test.ts`
+expected: all exit 0
+observed: `{"ok":true}`, `verdict: all bounds pass`, `Test Files 3 passed (3)`, `Tests 34 passed (34)`
+exit: 0
+does NOT prove: the full suite; CI's `cli` job owns that
+
+- read: the README against the measurement record on this item, number by number; the file list; the lab index entry. The maker checked every copy with `cmp`; the counts above are the lead's.
+- the reviewer model on this item's rows: the rows name DeepSeek V4 Pro; the owner's later `decided:` moved the reviewer to `opencode-go/deepseek-v4.1-flash`, and all 17 runs are recorded under that model with the flash-tier caveat. The row about no second family being configured did not occur: a second family was configured and ran.
+- acceptance: rows 1 to 9 met; the tick commit is exactly nine flips.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (unchanged after two elisions; the record now passes the seam-id gate that stopped CI)
+reviewed: 26a6cfa7a443c409ab55b6480d36e1d2830a1263
+impact class: not applicable, as before.
+This supersedes the verdict at `0aaac8317`, which read the record before CI ran; everything it says stands. No separate verifier ran; the delivery lead executed the probe below at the reviewed head.
+
+### the gate that failed now passes, and the elisions are exactly two
+command: `npx vitest run cli/src/agent-id-doc-contract.test.ts` and `grep -rnE "arggon-worker|arggon-coordinator" ArggonManager/docs/labs/multi-model-review-2026-12-21 | wc -l`
+expected: the test passes; the count is 0; `redactions.md` lists the two elisions
+observed: `Tests 5 passed (5)`; count `0`; `redactions.md` present with two rows, both in `adjudication/report-04-07.md`
+exit: 0
+does NOT prove: the full suite; CI's `cli` job owns that, and it is the gate that found this
+
+- the one copy that is no longer byte-identical is that report, by two placeholders; no finding, claim, command or exit code changed.
+- acceptance: rows 1 to 9 met; nine flips.

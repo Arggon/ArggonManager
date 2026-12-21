@@ -1,0 +1,11 @@
+read:bar.md
+read:contract.md
+read:change.diff
+read:contract.md
+read:change.diff
+read:change.diff
+read:change.diff
+read:change.diff
+read:change.diff
+read:change.diff
+read:change.diff

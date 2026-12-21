@@ -1,0 +1,4 @@
+read:/tmp/opencode/arggon-stage4/d4/case-02/bar.md
+read:/tmp/opencode/arggon-stage4/d4/case-02/contract.md
+read:/tmp/opencode/arggon-stage4/d4/case-02/change.diff
+read:/tmp/opencode/arggon-stage4/d4/case-02/change.diff

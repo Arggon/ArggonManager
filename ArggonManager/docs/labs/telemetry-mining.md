@@ -123,6 +123,13 @@ examples and limits: `task-done-gate-refusal-rate-substrate`; the question behin
 the measurement:
 [exploration-021](../explorations/exploration-harness-research-transfer-021.md).
 
+6. **Multi-model review spike (d4)** — `ArggonManager/docs/labs/multi-model-review-2026-12-21/`
+   (lab record): 17 blind reviews of merged diffs by `opencode-go/deepseek-v4.1-flash`,
+   adjudicated by execution on merged `main` (56 confirmed, 13 refuted, 0
+   not-checkable; 17 defects, 7 risks, 19 test gaps, 12 doc statements, 1 scope).
+   Source of follow-up items under `methodology-evidence-loop` and its child
+   stories; see its `README.md` for the rerun steps.
+
 ## Friction signatures
 
 What to look for, in order of signal strength:
