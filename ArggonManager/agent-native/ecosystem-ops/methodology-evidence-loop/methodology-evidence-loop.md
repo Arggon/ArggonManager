@@ -111,3 +111,39 @@ Final rule. Window: the first 30 items whose first verdict is dated after `s7` (
 - write the d3 brief recommending revert: first-pass request-changes 5 or more of 30, or multi-round 2 or more of 30.
 
 This is a regression tripwire, not proof. An improvement may be claimed only when the 95 percent Wilson interval of the window rate lies below 7.8 percent, and the interval is reported with n; never the bare rate.
+
+### 2026-12-21 @arggon-delivery-lead
+Pre-flight, 2026-12-21 00:10 UTC, main smoke in a clean clone, in the order the product manager set.
+- Pinned default `opencode-go/deepseek-v4.1-flash`: exit 1 at setup, `could not seed the hermetic HOME: the host has no credential for opencode-go`. A credential-seeding failure, not a quota wall.
+- `opencode-go/beam-contributor`: exit 1, the same line.
+- Free tier `opencode/deepseek-v4.1-flash-free`: served. It passed 34 checks with no failure and then 59 more in a second attempt before the lead stopped both. Both attempts ran the full suite by mistake: the worker passed a partial-run selector as a flag the harness does not know, and the harness ignored it. That is the lead's brief and the lead's stop, recorded as such.
+- No refill date or duration was stated by the provider in any of these logs. The only wall text ever measured is the 429 `FreeLimitGoActiveError` of the Gate A runs at 23:47 UTC, with `retryAfterMs` between 3.6 and 4.5 million (about 60 to 75 minutes).
+- Standing rule until further notice: the free tier is the only model that has carried model-driven work today; it is used for one run at a time, alone, and a run that meets the wall is recorded inconclusive.
+
+### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate B stop reached once the evals paired round of task-evals-without-skill-arm reports: write the Gate B report. Open decisions d1, d2, d4, d5; s7 parked on d5; s9 and s10 prepared, not run
+- branch: main
+- open questions: d5 (maker contract restatement, hold 2027-01-17); d4 (second-family review, hold 2027-01-17); d2 (evidence flow, option 1 by default 2027-01-17); d1 (friction producer, hold 2027-01-03); provider wal…
+
+### 2026-12-21 @arggon-delivery-lead
+Stage 2 and the file-disjoint part of Stage 3, closed at the Gate B stop, 2026-12-21. `main` at `9a593886f`; `arggon validate` green at every commit.
+- Wave 1 closures: five impact-class confirmations on the items; the d3 rule re-registered with a dated note (window baseline 7.8 percent and 1.0 percent since the reviewer and verifier split; final thresholds; Wilson interval before any improvement is claimed); the d2 brief on `task-loop-health-report`.
+- `s8` `task-carrier-lint-no-volatile-facts`: PR #902 merged `a178582da`, bot flip #904. The carrier lint is on `main` with a 33-entry allowlist that cites filed items; seven new items track the untracked findings. It passed on real past drift at three commits.
+- `s9` `task-paired-ablation-agent-directed-text`: PR #899 merged `9a22b5d76`, bot flip #903. Exploration record 028 pre-registers the design and the pruning rule; its run status says not run. The harness owes a spec and a plan before any code.
+- `s11` `task-evals-without-skill-arm`: PR #900 merged `3b1183c43`, bot flip #905. The paired round ran on the pinned default, six conclusive sessions: with skill 57 of 57, without skill 57 of 57, difference +0 percentage points. The follow-up `task-skill-evals-no-lift-shrink-or-sharpen` is filed; `SKILL.md` is untouched.
+- `s10` `task-multi-model-review-spike`: prepared and parked on decision d4 (availability measured, 18-item diff set, protocol, brief). Its claim is released; the item is `todo` with the record and a handoff.
+- `s7` `task-maker-self-verification-contract`: PR #901 is open at `f12f51c7e`, approved as a build, and parked on decision d5. Four live runs, 3 models, 8 dispatched sessions: the self-verification report grammar is followed by the pinned default once the wording defines it; the first-action restatement was posted in 1 of 8 sessions. Row 8, the merge blocker, is unticked. Its worktree and claim are kept for the decision.
+- Pre-flight (2026-12-21 00:10 UTC): the pinned default and `opencode-go/beam-contributor` fail at setup in the main smoke's hermetic home (no `opencode-go` credential to seed); the free tier is served and walls under sustained use. Outside the hermetic smoke, on the non-hermetic harnesses, the pinned default served four maker-contract runs and one full eval round today.
+- Open decisions for the product owner: d1 (friction producer, hold 2027-01-03), d2 (evidence flow, option 1 by default 2027-01-17), d4 (second-family review, hold 2027-01-17), d5 (maker restatement, hold 2027-01-17).
+- Follow-ups filed under this story since Gate A: seven `task-*-restates-*` items for the allowlist, `task-skill-evals-no-lift-shrink-or-sharpen`. Twenty-one leaves are open under the story.
+- Not done: `arggon cleanup --prune` (all-or-nothing); the six Wave 1 worktrees and those of `s8`, `s9`, `s10` and `s11` were released per item; three worktrees of other sessions were not touched.
+
+### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate B reached and reported; wait for the product manager. On each decided: comment: d5 applies A, B or C on PR #901; d4 runs the 18-review protocol; d2 starts option 1; d1 decides the friction produ…
+- branch: main
+- open questions: d1 d2 d4 d5 open with hold defaults; s7 parked (restatement compliance 1 of 8 sessions); s9 and s10 prepared, not run; eval round P1 shows zero skill lift
+
+### 2026-12-21 @arggon-delivery-lead
+Correction to the close-out note above, written minutes later: the story has 20 open leaves, not 21 (6 done, 1 cancelled, 20 todo). Of the 20, `task-maker-self-verification-contract` is parked with its open PR #901 on decision d5, and `task-multi-model-review-spike` is parked on decision d4 with its claim released.
+
+### handoff 2026-12-21 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate B reached and reported; wait for the product manager. On each decided: comment: d5 applies A, B or C on PR #901 (branch feat/task-maker-self-verification-contract, worktree kept); d4 runs the 18…
+- branch: main
+- open questions: d1 hold 2027-01-03; d2 option 1 by default 2027-01-17; d4 hold 2027-01-17; d5 hold 2027-01-17; s7 parked, restatement compliance 1 of 8 sessions; s9 and s10 prepared, not run; eval round P1 shows zer…

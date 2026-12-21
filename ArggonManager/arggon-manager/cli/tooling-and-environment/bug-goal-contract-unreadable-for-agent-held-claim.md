@@ -8,8 +8,7 @@ branch: fix/bug-goal-contract-unreadable-for-agent-held-claim
 parent: tooling-and-environment
 labels: [goal-mode, native-seam, orchestration]
 created: "2026-10-11"
-updated: "2026-12-20"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-goal-contract-unreadable-for-agent-held-claim
+updated: "2026-12-21"
 ---
 <!--
   Placement (v0): ArggonManager/arggon-manager/cli/tooling-and-environment/bug-goal-contract-unreadable-for-agent-held-claim.md
