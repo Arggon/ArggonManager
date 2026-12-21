@@ -22,5 +22,5 @@ The first re-check re-adjudicates the 17 d4 findings classed as defects (9 in fi
 
 - [ ] The 17 findings classed as defects in the first d4 adjudication are each settled a second time, one at a time, by an execution on merged `main`, by a worker on its agent definition's model, and recorded beside the first as `confirmed again`, `refuted` or `not-checkable`, with the evidence
 - [ ] Every follow-up item the second adjudication refutes is cancelled with the reason in a comment; the others are left as they are
-- [ ] PR #918 is re-verified at its head by a worker on its agent definition's model: the item's gates, the acceptance probes and a reading of the diff against the review bar, recorded as a dated comment on `task-friction-machine-producer` with its evidence blocks, or followed by a fix round and a verdict bound to the new head
+- [x] PR #918 is re-verified at its head by a worker on its agent definition's model: the item's gates, the acceptance probes and a reading of the diff against the review bar, recorded as a dated comment on `task-friction-machine-producer` with its evidence blocks, or followed by a fix round and a verdict bound to the new head
 - [ ] The before-and-after counts are recorded on this item, and the second reports are filed beside the first in the d4 lab record
