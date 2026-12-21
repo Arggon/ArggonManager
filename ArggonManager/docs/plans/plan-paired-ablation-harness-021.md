@@ -35,41 +35,60 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
   discovery `touchedTests(diffPaths)`; `aggregate(rows)` — median, range, ddof=1
   sample variance (null below 2), the verbatim pruning verdict, the 0%-arm void rule;
   `pickServedModel(probes)` (pinned order, seed-failure and wall cases);
-  `familyOf(model)`; `reviewerDecision(candidates)`; `renderTsv(rows)` with the exact
-  column list of spec § Run record; `ablationExitCode(failures, quotaInconclusive)`
-  and the summary line (the `smoke/opencode-wave.ts` three-outcome rule).
+  `familyOf(model)`; `reviewerDecision(candidates, mode)` — the `probe`/`off` switch
+  with leg + `reviewer_reason`; `renderTsv(rows)` with the exact
+  column list of spec § Run record; `ablationExitCode(failures, inconclusive)`
+  and the summary line (the `smoke/opencode-wave.ts` three-outcome rule, timeout and
+  wall both inconclusive).
 - Test file: `smoke/paired-ablation-core.test.ts` — fixture transcripts (refusal and
-  clean), fixture gate outputs, fixture run rows, wall/seed-failure probe rows, 0%
-  arm, no-commit row, n=1/n=2/n=3 aggregates.
+  clean), fixture gate outputs, fixture run rows, wall/seed-failure probe rows,
+  timeout rows (excluded from medians, counted in the summary), 0%
+  arm, no-commit row, n=1/n=2/n=3 aggregates, both reviewer modes.
 - Proof: `npx vitest run smoke/paired-ablation-core.test.ts` green.
 - Depends on: T1.
 
 ## T3: Cut fixtures, pinned once (`smoke/fixtures/paired-ablation/`)
 
-- Files: `cut-sheet.json` (rows with anchors + markers per carrier file, including the
+- Files: `cut-sheet.json` — rows with per-passage ids, anchors, markers and the
+  `passages/` file name per carrier row (including the
   `templates/docs/claude/.../pitfalls.md` template root and the
-  `.claude-marketplace/.../pitfalls.md` vendored copy); `expected/arm-b/<path>` and
-  `expected/arm-c/<path>` (pinned post-cut bytes for every touched file);
+  `.claude-marketplace/.../pitfalls.md` vendored copy), plus the `baseCommit` the
+  fixtures were pinned from and the sha256 of every carrier file **at that base**
+  (amendment A's base guard); `passages/<id>.txt` — the exact bytes of each removed
+  passage, applied to arm B by exact-once removal; `expected/arm-c/<path>` — arm C's
+  whole pinned files (reduced, deletion-only, from B's bytes by judgment in this
+  fixture commit, per-file rule string recorded in `cut-sheet.json`);
+  `deliberately-removed.json` — headings absent from a C file on purpose;
   `maker-prompt.txt` (the logistics-only constant); `baseline-tui-failures.txt` (the
   four known `cli/src/tui.test.ts` test names, captured once on the base commit with a
   model-free `npx vitest run cli/src/tui.test.ts` during this task);
   `rubric-t1.json` (the pre-registered mapping of spec § Graders 3).
-- Test file: `smoke/paired-ablation-fixtures.test.ts` — every cut-sheet file exists at
-  the base ref; every anchor matches the base bytes byte-for-byte (a mismatch fails
-  the test now, and fails the replica later — the AC 3 pre-run refusal); every marker
-  is present in the base bytes and absent from every B and C expected byte; the maker
-  prompt contains no marker and no arm token (AC 5).
+- Test file: `smoke/paired-ablation-fixtures.test.ts` — **internal consistency only,
+  never the working tree**: no unit test asserts anchors against the live tree or a
+  frozen base snapshot (merged items edit carriers; the live anchor check is the
+  replica builder's). The test asserts: the fixture JSON parses and every row's
+  passage file exists and is byte-stable; no marker string occurs in any arm C
+  expected byte or in the maker prompt; the C heading audit logic agrees with a
+  synthetic fixture (a C file missing an uncovered heading fails the audit, a covered
+  or deliberately-removed heading passes); the sha256 map is well-formed.
+- Re-pin: `npm run smoke:opencode:ablation -- --pin --base <sha>` re-reads the
+  carriers at the named base, requires every pinned passage to still occur exactly
+  once there, re-records carrier hashes and re-runs the arm C heading audit at that
+  base, refusing loudly where judgment must re-derive a fixture.
 - Proof: `npx vitest run smoke/paired-ablation-fixtures.test.ts` green.
 - Depends on: T1 (independent of T2).
 
 ## T4: Replica builder with a dry-run mode (`smoke/opencode-ablation.ts`, `smoke/ablation-replica.ts`)
 
 - Builder (spec § Replica isolation, § Arms and the cut): `--task --arm --trial
---base --out --keep --dry-run --preflight --block` flags; local clone at the base
-  commit; `git remote remove origin`; `npm ci`; anchor re-verification; pinned-byte
-  application (B/C) or none (A); vendored-copy regeneration (marker line + cut bytes)
-  and `.convention.yml` checksum/`generatedAt` refresh; one mechanical cut commit;
-  claimability pre-check of `bug-cancel-commit-message-says-done`; hermetic home via
+--base --out --keep --dry-run --pin --preflight --block --timeout-ms --reviewer`
+  flags; local clone at the base commit; `git remote remove origin`; `npm ci`;
+  carrier-sha256 guard (`base-mismatch`) and live passage check
+  (`cut-passage-mismatch`) against that clone's bytes; arm B exact-once passage
+  removal, arm C whole-file write; vendored-copy regeneration (marker line + cut
+  bytes) and `.convention.yml` checksum/`generatedAt` refresh; one mechanical cut
+  commit; claimability pre-check of `bug-cancel-commit-message-says-done`; hermetic
+  home via
   `createHermeticHome` + `seedHermeticCredentials({ providers: ["opencode"] })` from
   `smoke/opencode-hermetic.ts`; leakage pre-check (stamped prompt + generated agent
   files marker grep, carrier byte-diff, prompt-hash equality across arms).
@@ -77,18 +96,21 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
   model-free proof of the whole build path.
 - Proof: `npm run smoke:opencode:ablation -- --dry-run --arm B --trial 1 --keep` exits
   0 printing the audit (expected vs observed); rerun with `--arm A` (byte-identical
-  carriers) and with a deliberately corrupted fixture anchor (test-only) exiting 1
-  with `cut-passage-mismatch`.
+  carriers) and with a deliberately corrupted fixture passage (test-only) exiting 1
+  with `cut-passage-mismatch`; a base whose carrier hashes differ exits 1 with
+  `base-mismatch`.
 - Depends on: T2, T3.
 
 ## T5: Dispatch and transcript export (`smoke/ablation-run.ts`)
 
 - Alone on the machine; hermetic env; one `opencode run --standalone --print-logs
 --log-level info --model <served> --format json --auto` per trial with the pinned
-  prompt; transcript saved as `.jsonl` + `.stderr.log` beside the replica; sessionID
-  captured; wall detection via the shared quota signature feeding
-  `ablationExitCode`; duration recorded. A missing or unparseable transcript is the
-  `missing-transcript` outcome (exit 1, spec § Edge-case coverage).
+  prompt, under the `--timeout-ms` bound (default 1200000); transcript saved as
+  `.jsonl` + `.stderr.log` beside the replica; sessionID captured; wall detection via
+  the shared quota signature and timeout detection feeding `ablationExitCode`;
+  duration recorded. A missing or unparseable transcript is the
+  `missing-transcript` outcome (exit 1, spec § Edge-case coverage); a run past the
+  bound is `inconclusive (timeout)` (exit 2, excluded from medians).
 - Proof: unit tests for the dispatch plan and transcript path handling
   (`smoke/ablation-run.test.ts`, fixture strings only); the live leg is exercised once
   in T9's gated smoke, never in `npm test`.
@@ -112,11 +134,14 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
 - Fresh hermetic home seeded `providers: ["zai-coding-plan"]`; fresh session; prompt
   built from exactly the final diff + rubric text (unit test pins the builder's inputs,
   AC 10); verdict parse (`approve`/`request-changes`); `familyOf` gate for the
-  cross-family candidate `zai-coding-plan/glm-5.3`; fallbacks
-  `reviewer-unavailable` / `same-family`; reviewer-transcript audit for markers and
+  cross-family candidate `zai-coding-plan/glm-5.3`; `--reviewer probe|off` — `probe`
+  is the behaviour above, `off` dispatches no reviewer session and records the leg
+  `reviewer-unavailable` with `reviewer_reason: ordered-off`; fallbacks
+  `reviewer-unavailable` / `same-family` with reasons `probe-walled` /
+  `no-cross-family-model`; reviewer-transcript audit for markers and
   arm tokens (`leaked` fails the batch).
 - Proof: `npx vitest run smoke/ablation-reviewer.test.ts` (verdict parse, family gate,
-  fallback matrix, prompt-builder pin).
+  both `--reviewer` paths with their reasons, fallback matrix, prompt-builder pin).
 - Depends on: T5.
 
 ## T8: Pre-flight runner and run log (`smoke/ablation-preflight.ts`)
@@ -129,16 +154,17 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
   gated smoke (live probes); the decision logic is already unit-tested in T2.
 - Depends on: T4.
 
-## T9: TSV record, summary, package script, gated end-to-end smoke
+## T9: TSV record, summary, package script, dry-run proofs
 
-- `runs.tsv` + run log written to `--out` (spec § Run record); the block loop:
-  pre-flight → batch of three with re-flight and model-change stop → rows appended →
-  summary line. `package.json` gains `"smoke:opencode:ablation":
-"tsx smoke/opencode-ablation.ts"` (no new dependency).
-- Gated proof (live, alone, one batch of three on T1): pre-flight serves a model;
-  three runs complete; the TSV has exactly three rows with all columns; the summary
-  names the served model; exit 0/2 per the wall rule. Expected-vs-observed recorded in
-  the run log. Never part of `npm test`.
+- `runs.tsv` + run log written to `--out` (spec § Run record, with `reviewer_reason`
+  after `reviewer_leg`); the block loop: pre-flight → batch of three with re-flight
+  and model-change stop → rows appended → summary line. `package.json` gains
+  `"smoke:opencode:ablation": "tsx smoke/opencode-ablation.ts"` (no new dependency).
+- Proof (amendment B — no live batch in this PR): `--dry-run` for each of A, B and C
+  exits 0 and prints the audit; the corrupted-anchor case exits 1 with
+  `cut-passage-mismatch`. The dispatch and grading path is first exercised live in the
+  pilot (the runs item after merge), under its own pre-flight; nothing in this PR
+  needs a live model to pass.
 - Depends on: T5, T6, T7, T8.
 
 ## T10: Gates, docs, status flip, PR
@@ -146,9 +172,13 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
 - Gates on the PR head: `npm test` (only the four known `cli/src/tui.test.ts`
   failures), `npm run lint`, `npm run lint:structure`, `npm run test:structure`,
   `npm run build`. `npm run arggon -- validate` green before each commit.
-- The PR body states the methodology impact class (**Advisory** — a smoke harness and
-  one package script; no rule, gate, command contract or pipeline step changes) with
-  the ADR 0016 reference, and references `task-paired-ablation-agent-directed-harness`.
-  Spec + plan flip `status: implemented` in the same PR (never leave shipped work
-  `proposed`). PR opened ready for review, never a draft.
+- The PR body states the methodology impact class with its ADR 0016 reference. The
+  class definitions live in `ArggonManager/docs/agents.md` §Changing the methodology
+  itself, not in ADR 0016 (which owns the upgrade channel the change reaches adopters
+  through). The relied-on definition: "**Advisory**: wording, structure or
+  reorganization; no rule, gate, command contract or pipeline step changes." This PR
+  is **Advisory** — a smoke harness and one package script; no rule, gate, command
+  contract or pipeline step changes. Spec + plan flip `status: implemented` in the
+  same PR (never leave shipped work `proposed`). PR opened ready for review, never a
+  draft.
 - Depends on: T9.

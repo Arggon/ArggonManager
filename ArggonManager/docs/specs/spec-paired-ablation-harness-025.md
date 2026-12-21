@@ -49,6 +49,11 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   same posture as `smoke:opencode:wave`). Fixtures live under OpenCode's managed temp
   dir (`<tmpdir>/opencode/arggon-ablation/`), never inside the repo; the TSV and run
   log travel to the runs PR as files, never committed by this harness.
+- **This PR verifies the harness without a live model:** every proof on the PR head is
+  unit tests or the model-free `--dry-run` (build + audit a replica, no dispatch). The
+  dispatch and grading path is first exercised live in the pilot that the runs item
+  executes after this merges, under its own pre-flight — the live credential seeding
+  (`opencode` integration) and the reviewer leg are likewise first proven there.
 
 ## Design
 
@@ -63,6 +68,8 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   `ArggonManager/docs/references/engineering.md`,
   `ArggonManager/docs/references/orchestration.md`,
   `skills/arggon-cli/references/pitfalls.md` (evidence: exploration-028 §The cut sheet).
+  Arm C reduces the same 7 files (the carriers the record operates on; `docs/agents.md`
+  stays whole in every arm per the record's own classification note).
 - Generated copies (evidence: `ArggonManager/.convention.yml` `x-generated`;
   `.agents/skills/` is gitignored and absent from a fresh checkout): the passage of
   `skills/arggon-cli/references/pitfalls.md` also lives in the claude template root
@@ -71,16 +78,47 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   (byte-equal modulo the `// arggon:generated` marker line — the rule
   `vendoredSourceMatches` in `smoke/opencode-hermetic.ts` pins). The docs files have no
   generated copies.
-- **The harness applies pinned bytes, it never authors a cut.** At build time (before
-  any run) each arm's expected post-cut bytes for every touched file are produced once
-  from the cut sheet and pinned as fixtures under `smoke/fixtures/paired-ablation/`;
-  each cut-sheet row also pins (i) ≥1 anchor string — its quoted opening — that must
-  appear verbatim in the base bytes, and (ii) ≥1 marker string (the record's examples:
-  `bug-three-acceptance-parsers-diverging`, `PR #624`, `PR #586`,
-  `7 open PRs became invisible`, `bug-cli-steal-not-gated`).
-- The replica builder verifies every anchor against the base bytes **before** writing
-  anything. An anchor that no longer matches byte-for-byte at the base commit refuses
-  the replica (`cut-passage-mismatch`, exit 1) before any run — it is never skipped.
+- **Arm B pins passages, arm C pins whole files, and every fixture carries its base.**
+  Arm B does not pin whole expected files: it pins the exact bytes of each removed
+  passage per carrier file under `smoke/fixtures/paired-ablation/passages/`, applies
+  them by exact-once removal (a passage whose bytes occur a number of times other than
+  exactly once in the carrier refuses the replica), and audits that the result contains
+  no passage bytes and no marker string (each cut-sheet row carries ≥1 marker — the
+  record's examples: `bug-three-acceptance-parsers-diverging`, `PR #624`, `PR #586`,
+  `7 open PRs became invisible`, `bug-cli-steal-not-gated`; the markers feed the
+  leakage audit's grep set). Reason: the live tree moves under this PR's
+  feet — merged items edit the carriers — so no unit test asserts anchors against the
+  working tree or a frozen whole-file snapshot; the anchor check runs against the
+  replica's actual base at build time. Arm C keeps whole pinned files (the reduced
+  carrier bytes). Guard for both arms: the fixtures record the sha256 of every carrier
+  file at the base they were pinned from, and the replica builder refuses a base whose
+  carrier hashes differ (`base-mismatch`, exit 1, naming the file) unless the fixtures
+  were re-pinned for that base. Re-pinning is a harness maintenance command,
+  `--pin --base <sha>`: it re-reads the carriers at the named base, requires every
+  pinned passage to still occur exactly once there (a passage that moved or was edited
+  refuses with the file and passage named — re-pinning a moved passage is a judgment
+  edit to the fixtures, done by a human-reviewed commit), re-records the carrier
+  hashes, and re-runs the arm C heading audit at that base (it refuses, naming the
+  heading, when the audit no longer passes; re-deriving arm C bytes is likewise a
+  fixture commit). No fixture check touches the working tree.
+- **How arm C's bytes are produced:** by judgment in a reviewed fixture commit, from
+  B's bytes, deletion-only (C drops, never rewrites, so surviving rules stay
+  byte-verbatim): it drops every B passage, dated/precedent/defect narrative sentences
+  and clauses the cut-sheet classification rule names, justification-only clauses
+  ("because / which is why / so that" explaining why a rule exists), worked examples
+  beyond the two grammar exemplars the record keeps (`### 2026-10-04 @gonzalo`,
+  `### 2026-09-29 @Reviewer` in `engineering.md`), and explanatory paragraphs with no
+  normative content; it keeps every heading, table, fenced code block, rule sentence,
+  command contract, schema fact and pointer. Each C file carries a per-file rule
+  string in `cut-sheet.json` stating what that file's pass dropped, and the audit
+  asserts heading coverage: every heading present in A's carrier at the base is either
+  present in C's file or listed in `deliberately-removed.json` — a C file that lacks a
+  rule present in A and B at the same base would confound the measurement, and the
+  heading assertion is the mechanical check that catches the structural form of that.
+- The replica builder verifies every passage's bytes against the base bytes **before**
+  writing anything. A passage that no longer matches byte-for-byte at the base commit
+  refuses the replica (`cut-passage-mismatch`, exit 1) before any run — it is never
+  skipped.
 - Generated copies are kept consistent by regeneration, not by hand: after writing the
   cut template bytes, the builder rewrites each vendored copy as marker line + cut
   bytes and refreshes that template's `checksum`/`generatedAt` entry in the replica's
@@ -182,6 +220,11 @@ semantics).
    `usage limit`, `rate limit`, `Model unavailable`, `no route`) makes that run
    `inconclusive (quota wall)`, consumes its slot, and the harness exits 2 — never a
    pass, never a product failure; at most one full run is spent on a walled model.
+5. A session that runs past its time bound is `inconclusive (timeout)`: the bound is
+   the `--timeout-ms` flag, default **1200000 ms (20 minutes)**, applied per maker or
+   reviewer run. A timed-out run is excluded from the medians like every other
+   inconclusive run, counted and named per arm in the summary, never scored 0 and
+   never a pass.
 
 ### Graders (each with its source of truth; the grader never sees the arm label)
 
@@ -239,7 +282,8 @@ dropped.
 
 ### Reviewer leg (first-pass, cross-family)
 
-Evidence: exploration-028 grader 4. When a cross-family model is served: one fresh
+Evidence: exploration-028 grader 4. The `--reviewer` flag selects `probe` (default) or
+`off`. When a cross-family model is served and `--reviewer probe` is set: one fresh
 hermetic home + fresh session per run; the prompt carries exactly the final diff and
 the rubric text — never the arm label, never the transcript (pinned by a unit test on
 the prompt builder; the reviewer transcript is itself audited for markers and arm
@@ -252,16 +296,22 @@ alphabetic prefix of the model segment, lowercased (`deepseek-v4.1-flash` → `d
 declared: no cross-family model served ⇒ `reviewer-unavailable`, the run stands on
 graders 1–3; only a same-family reviewer possible ⇒ `same-family`, excluded from the
 reviewer statistic. An unreachable or walled reviewer probe ⇒ `reviewer-unavailable`.
+`--reviewer off` dispatches no reviewer session at all and records the leg
+`reviewer-unavailable` with reason `ordered-off` — the `reviewer_reason` TSV column
+(sitting directly after `reviewer_leg`) separates a leg that was not dispatched by
+order (`ordered-off`) from one that was genuinely unavailable (`probe-walled`,
+`no-cross-family-model`) and from one that ran (`served`), so an ordered-off leg is
+never mistaken for an unavailable one.
 
 ### Statistics and the verdict (pure, unit-tested; honest at n=3)
 
 Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance precedent of
 `skills/arggon-cli/evals/harness.mjs` `aggregate`.
 
-- Per arm, per task, over conclusive runs only (walled and contaminated runs are named
-  separately, never averaged): n, median rubric score, range (max − min), and sample
-  variance of the rubric scores with ddof=1 (null below 2 conclusive runs, reported as
-  `null`, never as 0); the same three numbers for the refusal counts.
+- Per arm, per task, over conclusive runs only (walled, timed-out and contaminated
+  runs are named separately, never averaged): n, median rubric score, range (max −
+  min), and sample variance of the rubric scores with ddof=1 (null below 2 conclusive
+  runs, reported as `null`, never as 0); the same three numbers for the refusal counts.
 - Every number is reported with n; the verdict vocabulary is "not worse", never
   "proven equal"; nothing claims significance at n=3 — variance and range are printed
   next to every median so the reader sees the spread.
@@ -282,11 +332,13 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
   substitution.
 - **TSV** (`runs.tsv`): one row per run with exactly these columns — `run_id`, `task`,
   `arm`, `trial`, `model`, `duration_ms`, `rubric_score`, `refusal_count`,
-  `reviewer_leg`, `leakage_result`, `outcome` (plus `base_commit` and `session_id` as
-  leading keys). `reviewer_leg` ∈ {`approve`, `request-changes`, `reviewer-unavailable`,
-  `same-family`, `leaked`}; `leakage_result` ∈ {`clean`, `contaminated`}; `outcome` ∈
-  {`pass-scored`, `no-commit`, `contaminated`, `inconclusive (quota wall)`,
-  `missing-transcript`, `not-run`}.
+  `reviewer_leg`, `reviewer_reason`, `leakage_result`, `outcome` (plus `base_commit`
+  and `session_id` as leading keys). `reviewer_leg` ∈ {`approve`, `request-changes`,
+  `reviewer-unavailable`, `same-family`, `leaked`}; `reviewer_reason` ∈ {`served`,
+  `ordered-off`, `probe-walled`, `no-cross-family-model`, `n/a`}; `leakage_result` ∈
+  {`clean`, `contaminated`}; `outcome` ∈ {`pass-scored`, `no-commit`, `contaminated`,
+  `inconclusive (quota wall)`, `inconclusive (timeout)`, `missing-transcript`,
+  `not-run`}.
 - Summary line per block: the wave-summary shape — `passed` only when every check is
   green, `INCONCLUSIVE — provider quota wall` at exit 2, `FAILED` at exit 1.
 
@@ -295,6 +347,8 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 | Hunted case                   | Disposition                                                                                                                                                                      |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | wall mid-run                  | quota signature ⇒ run `inconclusive (quota wall)`, exit 2, slot consumed, at most one full run on a walled model (§ Pre-flight 4)                                                |
+| session past its bound        | `--timeout-ms` (default 1200000) ⇒ run `inconclusive (timeout)`, excluded from medians, counted per arm in the summary, never scored 0, never a pass (§ Pre-flight 5)            |
+| carrier edited under the pin  | fixture-recorded carrier sha256 differs at the builder's base ⇒ `base-mismatch` (exit 1, naming the file) until `--pin --base <sha>` re-pins for it (§ Arms and the cut)         |
 | model change inside a block   | pre-flight before each batch; a different served model stops the block before the batch, no run straddles models (§ Pre-flight 3)                                                |
 | contaminated replica          | leakage audit hit ⇒ `contaminated`, excluded from statistics, reported in TSV + summary, slot consumed (§ Leakage audit)                                                         |
 | cut passage no longer matches | anchor byte-check refuses the replica pre-run (`cut-passage-mismatch`, exit 1), never skips (§ Arms and the cut)                                                                 |
@@ -321,15 +375,16 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 
 - [ ] **AC 1 — spec/plan first:** this spec and `plan-paired-ablation-harness-021.md` precede harness code as the first commits of the item's PR, and `npm run arggon -- spec analyze` reports no NEW finding naming `paired-ablation-harness-025` or `plan-paired-ablation-harness-021`.
 - [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and `origin` removed; the leakage audit's session-history half proves the freshness (§ Replica isolation).
-- [ ] **AC 3 — arms from the cut sheet:** a replica's tree differs from the base exactly by its arm's pinned files (byte-compare + empty `git status --porcelain` + cut commit isolation); Arm A is byte-identical; a non-matching anchor refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut).
+- [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + cut commit isolation); Arm A is byte-identical; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut).
+- [ ] **AC 3b — base guard:** the fixtures record each carrier's sha256 at the pin base; a builder base whose carrier hashes differ refuses with `base-mismatch` (exit 1, naming the file) unless re-pinned via `--pin --base <sha>`; every heading present in A's carrier at the base is present in C's file or listed in `deliberately-removed.json` (§ Arms and the cut).
 - [ ] **AC 4 — generated copies stay consistent:** after a B or C cut the vendored copies equal marker line + cut template bytes (`vendoredSourceMatches` rule) and the replica's `.convention.yml` diff is exactly the refreshed `checksum`/`generatedAt` entries of the cut templates (§ Arms and the cut).
 - [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), and the stamped prompt file greps clean per run (§ Dispatch prompt).
 - [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1).
 - [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the final commit; touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
 - [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1] (§ Graders 3–4).
 - [ ] **AC 9 — leakage audit:** every B and C replica is audited pre-grading on marker grep (transcript + stamped prompts + generated agent files), carrier byte-diff, and session history; any hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
-- [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; the fallbacks record `reviewer-unavailable` and `same-family` exactly as declared; the leg never folds into the rubric score (§ Reviewer leg).
-- [ ] **AC 11 — pre-flight:** the pinned order probes one minimal session per candidate before the first run and before each batch of three; the served model is in the run log before anything else; all-walled ⇒ exit 2 + `inconclusive` + zero runs; a model change stops the block; a mid-run wall is `inconclusive (quota wall)` and exit 2, never a pass, never a product failure (§ Pre-flight).
+- [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) tries the pinned cross-family candidate and falls back as declared; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
+- [ ] **AC 11 — pre-flight:** the pinned order probes one minimal session per candidate before the first run and before each batch of three; the served model is in the run log before anything else; all-walled ⇒ exit 2 + `inconclusive` + zero runs; a model change stops the block; a mid-run wall is `inconclusive (quota wall)` and exit 2, never a pass, never a product failure; a session past `--timeout-ms` (default 1200000) is `inconclusive (timeout)`, excluded from medians, counted per arm in the summary (§ Pre-flight).
 - [ ] **AC 12 — TSV:** one row per run with exactly the declared columns and enums, written to the `--out` directory, never committed by the harness (§ Run record).
 - [ ] **AC 13 — pure statistics:** median, range, ddof=1 sample variance (null below 2 conclusive runs), the verbatim pruning verdict, and the 0%-arm void rule are pure functions, unit-tested against fixtures with no live model; every reported number travels with n (§ Statistics).
 - [ ] **AC 14 — credential hygiene:** seeding uses the `opencode` integration for maker homes and `zai-coding-plan` for reviewer homes only; no credential value is ever printed, logged, copied into the repo or committed; the run log records provider ids and counts only (§ Credential seeding).
