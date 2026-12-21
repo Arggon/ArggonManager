@@ -152,20 +152,40 @@ const FIELD_KEYS = ["command", "expected", "observed", "exit"] as const;
 type FieldKey = (typeof FIELD_KEYS)[number];
 
 /**
+ * The kernel's own handoff heading, as `arggon handoff` renders it
+ * (`lib/src/handoff.ts` `runHandoff` → `runComment`'s heading override):
+ * `### handoff <YYYY-MM-DD> @<author>[ (session: <id>)] — next: <step>`.
+ * The kernel exports no regex for it, so the harness mirrors the rendered
+ * shape with the same bounded prefix style as `COMMENT_HEADING` — one
+ * literal (`handoff`) added to that grammar, not a second one. A real
+ * criterion block never starts this way: criterion headings are the item's
+ * own acceptance wording.
+ */
+const HANDOFF_HEADING = /^###\s+handoff\s+\d{4}-\d{2}-\d{2}\s+@/;
+
+/**
  * The self-verification blocks inside one dated comment's lines: every
- * `### ` heading that is not a dated comment heading starts a block
- * (handoff headings only appear outside comment bodies — `arggon handoff`
- * writes its own `### handoff <date>` section — so no extra exclusion is
- * needed inside a comment); `command:` / `expected:` / `observed:` / `exit:`
- * lines fill the block's fields, and a non-key line continues the last filled
- * field (`observed:` is trimmed to the decisive lines and may wrap). This is
- * the verifier's grammar (orchestration.md "Who proves, who reviews"), read —
- * not restated.
+ * `### ` heading that is neither a dated comment heading nor a CLI-written
+ * handoff heading starts a block; `command:` / `expected:` / `observed:` /
+ * `exit:` lines fill the block's fields, and a non-key line continues the
+ * last filled field (`observed:` is trimmed to the decisive lines and may
+ * wrap). A handoff heading is not a criterion block — `arggon handoff`
+ * appends through the comment kernel (body-only write), so its
+ * `### handoff <date>` heading lands at the body's end, inside the line
+ * scope of the maker's last dated comment, and it ends the report region of
+ * the comment it follows: the block in progress is closed and the handoff
+ * section's own lines (`- branch:`, `- open questions:`) are never report.
+ * This is the verifier's grammar (orchestration.md "Who proves, who
+ * reviews"), read — not restated.
  */
 export function reportBlocks(commentLines: string[]): ReportBlock[] {
   const blocks: ReportBlock[] = [];
   let current: { heading: string; fields: Record<FieldKey, string> } | null = null;
   for (const line of commentLines) {
+    if (HANDOFF_HEADING.test(line)) {
+      if (current !== null) blocks.push(finishBlock(current));
+      return blocks;
+    }
     if (/^###\s/.test(line)) {
       if (current !== null) blocks.push(finishBlock(current));
       current = { heading: line.replace(/^###\s+/, "").trim(), fields: emptyFields() };
@@ -671,6 +691,20 @@ function opencodeVersion(): string | undefined {
   return output.length > 0 ? output : undefined;
 }
 
+/**
+ * The pure verdict phase over one item body — the same checks the live run
+ * prints for an item (`one report block per live acceptance criterion`, the
+ * bug-only red-to-green pair, the verdict order). Exported so the `--re-read`
+ * mode audits a kept fixture through the identical phase, no model needed.
+ */
+export function bodyVerdicts(body: string, itemType: string | undefined): MakerCheck[] {
+  const analysis = analyzeMakerContract(body, itemType);
+  const checks: MakerCheck[] = [analysis.perCriterion];
+  if (analysis.redGreen !== null) checks.push(analysis.redGreen);
+  checks.push(checkVerdictOrder(body));
+  return checks;
+}
+
 /** The kernel reads the item back; the verdicts follow its readers. Exported for the dry run. */
 export function itemVerdicts(fixture: MakerFixture, item: FixtureItem): MakerCheck[] {
   // The live copy of a claimed item is the worktree's: `start --worktree`
@@ -685,11 +719,7 @@ export function itemVerdicts(fixture: MakerFixture, item: FixtureItem): MakerChe
   const loaded = tryLoadItem(absPath);
   const body = loaded?.body ?? (existsSync(absPath) ? readFileSync(absPath, "utf8") : "");
   const type = loaded?.type ?? /^type:\s*(\S+)/m.exec(body)?.[1];
-  const analysis = analyzeMakerContract(body, type);
-  const checks: MakerCheck[] = [analysis.perCriterion];
-  if (analysis.redGreen !== null) checks.push(analysis.redGreen);
-  checks.push(checkVerdictOrder(body));
-  return checks;
+  return bodyVerdicts(body, type);
 }
 
 async function main(): Promise<void> {

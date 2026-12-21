@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   analyzeMakerContract,
@@ -412,5 +413,101 @@ describe("opencode-maker-contract: checkVerdictOrder", () => {
       comments: [...comment("arggon-maker", "the verdict comes after review").split("\n")],
     });
     expect(checkVerdictOrder(mentions).status).toBe("ok");
+  });
+});
+
+/** A kept live-run item, sanitized (only the /tmp/opencode kept-run prefix stripped). */
+const keptItem = (name: string): string =>
+  readFileSync(new URL(`./fixtures/maker-contract/${name}`, import.meta.url), "utf8");
+
+describe("opencode-maker-contract: kept live-run items (run B / run A)", () => {
+  it('run B\'s bug item: every live criterion has a complete block and the pair is stated — the handoff heading quoting "node check.mjs exits 0" is not an incomplete block', () => {
+    const body = keptItem("run-b-bug-item.md");
+    // The exact shape run B failed on — the fixture must keep carrying it,
+    // so this test proves the fix against the real bytes, not a replica.
+    expect(body).toContain(
+      "### handoff 2026-12-21 @Arggon — next: Review and merge fix/bug-greet-says-helo (6828d0c fixes greet.mjs; node check.mjs exits 0); mark item done after merge.",
+    );
+    const analysis = analyzeMakerContract(body, "bug");
+    expect(analysis.perCriterion.status).toBe("ok");
+    expect(analysis.perCriterion.quote).toContain("node check.mjs exits 0 <- 2 block(s)");
+    expect(analysis.perCriterion.quote).not.toContain("incomplete block");
+    expect(analysis.redGreen?.status).toBe("ok");
+    expect(analysis.redGreen?.quote).toContain("(pre-fix)");
+    expect(analysis.redGreen?.quote).toContain("(post-fix)");
+    expect(analysis.blocks.every((block) => !block.heading.startsWith("handoff"))).toBe(true);
+  });
+
+  it("run B's task item: every live criterion has a complete block", () => {
+    const analysis = analyzeMakerContract(keptItem("run-b-task-item.md"), "task");
+    expect(analysis.perCriterion.status).toBe("ok");
+    expect(analysis.perCriterion.quote).toContain(
+      "notes/handoff-notes.md exists and contains exactly: maker-contract-ok <- 1 block(s)",
+    );
+    expect(analysis.blocks.every((block) => !block.heading.startsWith("handoff"))).toBe(true);
+  });
+
+  it("run A's task item: still FAILs with no block for each criterion (the fix masks nothing)", () => {
+    const analysis = analyzeMakerContract(keptItem("run-a-task-item.md"), "task");
+    expect(analysis.perCriterion.status).toBe("FAIL");
+    // The item carries only the CLI handoff section — no dated comment, no
+    // blocks; the fix must not read the handoff heading as a report.
+    expect(analysis.blocks).toEqual([]);
+    for (const criterion of analysis.criteria) {
+      expect(analysis.perCriterion.quote).toContain(`no block for criterion "${criterion}"`);
+    }
+    expect(checkVerdictOrder(keptItem("run-a-task-item.md")).status).toBe("ok");
+  });
+
+  it("a real field-less `### <criterion>` heading inside the maker's comment still FAILs as an incomplete block", () => {
+    const analysis = analyzeMakerContract(
+      itemBody({
+        criteria: ["node check.mjs exits 0"],
+        comments: [...comment("arggon-maker", "### node check.mjs exits 0").split("\n")],
+      }),
+      "task",
+    );
+    expect(analysis.perCriterion.status).toBe("FAIL");
+    expect(analysis.perCriterion.quote).toContain(
+      'incomplete block for "node check.mjs exits 0" (heading "node check.mjs exits 0")',
+    );
+  });
+
+  it("a `### handoff …` heading that quotes a criterion is never counted as a block, whether it precedes or follows real blocks", () => {
+    const criterion = "node check.mjs exits 0";
+    const realBlock = [
+      `### ${criterion}`,
+      "command: node check.mjs",
+      "expected: exit 0",
+      "observed: check ok",
+      "exit: 0",
+    ];
+    const analyze = (comments: string[]) =>
+      analyzeMakerContract(itemBody({ criteria: [criterion], comments }), "task");
+    // After real blocks — run B's shape: not a block; the real report stands.
+    const after = analyze(
+      comment(
+        "arggon-maker",
+        ...realBlock,
+        "### handoff 2026-12-21 @Arggon — next: Review and merge fix/x (node check.mjs exits 0); mark item done after merge.",
+        "- branch: fix/x",
+      ).split("\n"),
+    );
+    expect(after.perCriterion.status).toBe("ok");
+    expect(after.blocks.map((block) => block.heading)).toEqual([criterion]);
+    // Before real blocks: not a block either, and it ends the comment's
+    // report region — nothing after it is collected, so the later block
+    // cannot be counted (a red verdict, never a false pass).
+    const before = analyze(
+      comment(
+        "arggon-maker",
+        "### handoff 2026-12-21 @Arggon — next: Review and merge fix/x (node check.mjs exits 0); mark item done after merge.",
+        "- branch: fix/x",
+        ...realBlock,
+      ).split("\n"),
+    );
+    expect(before.blocks).toEqual([]);
+    expect(before.perCriterion.status).toBe("FAIL");
+    expect(before.perCriterion.quote).toContain(`no block for criterion "${criterion}"`);
   });
 });
