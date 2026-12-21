@@ -32,3 +32,9 @@ Requested work: loop:report counts a verdict as carrying an evidence block when 
 - [x] The measured value on this tracker is recorded before and after the change, with the two verdict blocks on task-loop-health-report named as the before-case
 
 ## Notes
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+Work order (Stage 4, wave 2) and risk triage at claim.
+Goal: the evidence-token match in `smoke/loop-report.ts` is anchored to a line that starts with the token, so prose that mentions a token does not count. Red test first: a verdict whose only `expected:` is inside a sentence is not counted, and one with an `expected:` line is. The measured value is recorded before and after; the two verdict blocks on `task-loop-health-report` are the before-case.
+It merges first of the two `smoke/loop-report.ts` items; `bug-loop-report-verdict-block-ends-at-evidence-heading` follows on the same file.
+Risk triage: no risk trigger, T0. A read-only report script, its test and one definition line in the lab doc; no schema, CLI, MCP or native surface change.
