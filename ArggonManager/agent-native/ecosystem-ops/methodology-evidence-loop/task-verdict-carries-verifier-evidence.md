@@ -29,3 +29,8 @@ Impact class: Behavioral (ADR 0016). The rule's home is the verdict convention i
 - [ ] The adoption rule is recorded on this item before the merge with the merge sha: adopted means at least 24 of the first 30 verdicts dated after the merge carry line-anchored `command:`, `expected:`, `observed:` and `exit:` fields, measured with `npm run loop:report -- --since <merge-date>`; otherwise option 2 is re-briefed
 - [ ] The item's own verdict demonstrates the format: it carries the verifier's evidence blocks verbatim below `verdict:` and `reviewed:`, or states in one line that no verifier ran
 - [ ] Unit and structure gates, `npm run context:report -- --strict`, `npm run workflow:check`, the lint and `npm run arggon -- validate` exit 0 on the PR head
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+Work order (Stage 4, wave 2) and risk triage at claim.
+Order: `task-loop-report-token-match-line-anchored` and `bug-loop-report-verdict-block-ends-at-evidence-heading` merge first (both touch `smoke/loop-report.ts`, and the adoption measure must be able to see evidence written under `###` headings inside a verdict); this item is made in parallel because its files are disjoint and merges after both. The adoption rule is recorded here before the merge.
+Risk triage: no risk trigger, T0. Documentation, a template, a generated agent file, an ADR note and tests; impact class Behavioral (ADR 0016).
