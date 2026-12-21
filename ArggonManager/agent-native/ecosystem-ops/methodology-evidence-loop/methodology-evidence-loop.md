@@ -99,3 +99,15 @@ Gate A core-journey run, on a clean clone of `main` at `1afb09445`, 2026-12-20. 
 ### handoff 2026-12-20 @arggon-delivery-lead (session: ses_d6aff9b8cffeIEim19n6kx4lE9) — next: Gate A reached and reported; wait for the product manager's go-ahead; on go-ahead create task-maker-self-verification-contract under this story (Behavioral, ADR 0016), confirm the d3 numbers with npm…
 - branch: main
 - open questions: d1 brief open (hold default 2027-01-03); no model on this account carries a full smoke run today (pinned default out of weekly quota, free tier walls); 10 follow-ups open; cleanup --prune is all-or-n…
+
+### 2026-12-21 @arggon-delivery-lead
+Re-registration of the d3 rule, on the product manager's Gate A decision of 2026-12-20. It supersedes the rule registered earlier on this story; that one stays above as history. Registered before any `s7` data exists.
+
+Why re-register. The earlier rule quoted the all-time first-pass request-changes rate (15.1 percent). The baseline that matters is the window since the reviewer and verifier split of 2026-10-10: 8 of 102 first-pass request-changes (7.8 percent) and 1 of 102 with two or more rounds (1.0 percent), measured with `npm run loop:report -- --since 2026-10-10`. An all-time baseline would bias the rule toward keep.
+
+Final rule. Window: the first 30 items whose first verdict is dated after `s7` (`task-maker-self-verification-contract`) merges. Measured with `npm run loop:report -- --since <s7 merge date>`.
+- keep: first-pass request-changes at most 2 of 30 and multi-round items at most 1 of 30.
+- extend to 60 items: first-pass request-changes 3 or 4 of 30; then keep if at most 5 of 60 and at most 2 of 60 multi-round, otherwise write the d3 brief.
+- write the d3 brief recommending revert: first-pass request-changes 5 or more of 30, or multi-round 2 or more of 30.
+
+This is a regression tripwire, not proof. An improvement may be claimed only when the 95 percent Wilson interval of the window rate lies below 7.8 percent, and the interval is reported with n; never the bare rate.
