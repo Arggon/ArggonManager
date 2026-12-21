@@ -24,3 +24,8 @@ The first live exercise of the harness of `task-paired-ablation-agent-directed-h
 - [x] A unit test pins the check against a fixture store built from the schema of a kept pilot store, with no credential value in it, and fails on two sessions, a mismatched id and a prompt that differs
 - [x] The spec's session-history section names the store's tables and columns as they are
 - [x] A harness run over a kept pilot replica passes the corrected audit
+
+### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
+Work order (Stage 4, wave 2) and risk triage at claim.
+First of the four harness bugs of d6. The other three follow one at a time, because all four touch `smoke/paired-ablation-core.ts` (`bug-ablation-replica-carries-the-experiment-name`, `bug-ablation-replica-has-no-origin-remote`, `bug-ablation-pinning-test-detector-too-narrow`).
+Risk triage: no risk trigger, T0. Test harness under `smoke/` and its spec wording; no model run in this item.
