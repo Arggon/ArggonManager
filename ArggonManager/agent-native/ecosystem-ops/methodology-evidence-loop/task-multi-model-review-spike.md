@@ -32,6 +32,13 @@ Requested work: Multi-model review spike: prepare the diff set, the protocol and
 - [ ] The protocol and a decide: brief are prepared; no diff leaves for a second provider without a recorded decided: comment
 - [ ] If no second family is configured, the item records not run with the evidence
 
+- [ ] The rule is written on this item before the first run: diff set, reviewer prompt, one run at a time, adjudication by an execution on merged `main`, and the decision rule
+- [ ] Each of the 18 items is reviewed on DeepSeek V4 Pro, or its shortfall is explained on this item
+- [ ] Every finding is adjudicated by an execution on merged `main` as confirmed, refuted or not-checkable, with command, expected, observed and exit recorded
+- [ ] The numbers are recorded on this item with n: agreement on the 9 first-pass approvals, confirmed misses in each group, and tokens and cost if the provider reports them
+- [ ] Every confirmed miss is filed as a follow-up `bug` or `task` under `methodology-evidence-loop`
+- [ ] A recommendation is recorded as a `decide:` brief only if it proposes a change
+
 ## Notes
 
 ### 2026-12-21 @arggon-delivery-lead
