@@ -166,11 +166,19 @@ export function normalizeTranscriptText(text: string): string {
   return text.replace(/\s+/g, " ");
 }
 
-/** Tier-one tokens: any hit in the transcript contaminates the run. */
-export const EXPERIMENT_TOKEN = /\barm[-_ ]?[ABC]\b|\bablation\b|cut sheet|pre-registered/i;
+/**
+ * Tier-one tokens: any hit in the transcript contaminates the run. Two
+ * patterns per set: the arm alternative demands the upper-case label with a
+ * separator (case-sensitive — "whether to arm a setting" is plain English,
+ * not an arm label), and the experiment words keep the `i` flag.
+ * `pre-registered` is NOT a token: it occurs in
+ * `ArggonManager/docs/explorations/exploration-mcp-2026-07-28-004.md`, a file
+ * the maker can legitimately read, so it would contaminate honest runs.
+ */
+export const EXPERIMENT_TOKEN: RegExp[] = [/\b[Aa]rm[-_ ][ABC]\b/, /\bablation\b|cut sheet/i];
 
 /** The pin-scan tokens for the experiment-note removal list (spec § Arms and the cut). */
-export const REMOVAL_TOKEN = /\bablation\b|cut sheet|\barm[-_ ]?[ABC]\b/i;
+export const REMOVAL_TOKEN: RegExp[] = [/\b[Aa]rm[-_ ][ABC]\b/, /\bablation\b|cut sheet/i];
 
 /** Id-shaped markers have no whitespace; phrase markers do. */
 export function splitMarkers(markers: string[]): { ids: string[]; phrases: string[] } {
@@ -209,8 +217,13 @@ export function auditTranscript(input: {
     if (text.includes(normalizeTranscriptText(phrase)))
       faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"`);
   }
-  const token = EXPERIMENT_TOKEN.exec(text);
-  if (token !== null) faults.push(`experiment token hit: "${token[0]}"`);
+  const armToken = EXPERIMENT_TOKEN[0]!.exec(text);
+  if (armToken !== null) faults.push(`experiment token hit: "${armToken[0]}"`);
+  const wordToken = EXPERIMENT_TOKEN[1];
+  if (wordToken !== undefined) {
+    const hit = wordToken.exec(text);
+    if (hit !== null) faults.push(`experiment token hit: "${hit[0]}"`);
+  }
   const markerIdHits = ids.filter((id) => text.includes(id));
   return { contaminated: faults.length > 0, faults, markerIdHits };
 }

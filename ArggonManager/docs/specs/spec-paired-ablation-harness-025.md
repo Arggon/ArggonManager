@@ -145,8 +145,11 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   `--pin --base <sha>` the harness scans the base's tracked files — outside the nine
   cut-sheet carrier rows, outside tracker item files (frontmatter `type:` — tracker
   prose stays in the tree by design, see the residual-risk bullet), and outside
-  `package.json` and lockfiles — for content matching
-  `/\bablation\b|cut sheet|\barm[-_ ]?[ABC]\b/i`, and writes the sorted path list to
+  `package.json` and lockfiles — for content matching the removal tokens: the
+  arm label `\b[Aa]rm[-_ ][ABC]\b` (case-sensitive — an upper-case letter after a
+  separator is required, so plain English like "whether to arm a setting" never
+  matches) and the experiment words `/\bablation\b|cut sheet/i` (case-insensitive).
+  The sorted path list goes to
   `smoke/fixtures/paired-ablation/removed-paths.json`. The builder deletes exactly
   those paths in the setup commit of every arm. The audit asserts the deleted set
   equals the pinned list, and that a whole-tree grep of tracked files — excluding the
@@ -320,8 +323,10 @@ silently dropped.
 1. **Transcript audit (two tiers)** — a pure, unit-tested function over the exported
    transcript, reading assistant text and tool output alike (whitespace-normalized,
    so a passage inside a nested JSON tool result still matches). Tier one records the
-   run `contaminated`: a pinned passage span (below) or an experiment token
-   (`/\barm[-_ ]?[ABC]\b|\bablation\b|cut sheet|pre-registered/i`). Tier two records a
+   run `contaminated`: a pinned passage span (below) or an experiment token — the arm
+   label `\b[Aa]rm[-_ ][ABC]\b` (case-sensitive) or the experiment words
+   `/\bablation\b|cut sheet/i` (case-insensitive; `pre-registered` is not a token — it
+   occurs in a docs exploration the maker can legitimately read). Tier two records a
    `marker_id_hit` in the run log without excluding the run: one of the cut sheet's
    example ids alone. Reason: the example ids are item ids that legitimately live in
    tracker items, tests and the CHANGELOG, and a bare id is a read an arm A run could

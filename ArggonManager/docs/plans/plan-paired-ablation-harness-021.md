@@ -84,8 +84,9 @@ tracker item or cuts carrier text by hand at runtime — cuts are pinned fixture
 - Re-pin: `npm run smoke:opencode:ablation -- --pin --base <sha>` re-reads the
   carriers at the named base, requires every pinned passage to still occur exactly
   once there, re-records carrier hashes, re-runs the arm C heading audit at that base,
-  scans the base for experiment-note tokens (`/\bablation\b|cut
-sheet|\barm[-_ ]?[ABC]\b/i`, outside the nine carriers, tracker item files with
+  scans the base for experiment-note tokens (the arm label
+  `\b[Aa]rm[-_ ][ABC]\b`, case-sensitive, and the experiment words
+  `/\bablation\b|cut sheet/i`, outside the nine carriers, tracker item files with
   frontmatter `type:`, `package.json` and lockfiles) into `removed-paths.json`, and derives the passages'
   `leakSpans`, refusing loudly where judgment must re-derive a fixture.
 - Proof: `npx vitest run smoke/paired-ablation-fixtures.test.ts` green.

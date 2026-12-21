@@ -214,7 +214,10 @@ function pin(parsed: Record<string, string | boolean>): number {
     .filter((line) => line !== "");
   const removedPaths = listed
     .map((path) => ({ path, content: show(path) }))
-    .filter(({ path, content }) => !excluded(path, content) && REMOVAL_TOKEN.test(content))
+    .filter(
+      ({ path, content }) =>
+        !excluded(path, content) && REMOVAL_TOKEN.some((token) => token.test(content)),
+    )
     .map(({ path }) => path)
     .sort();
   const leakSpansById = new Map(

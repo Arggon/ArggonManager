@@ -189,7 +189,9 @@ export function experimentNoteFaults(
     if (!existsSync(absolute) || !statSync(absolute).isFile()) continue;
     const text = readFileSync(absolute, "utf8");
     if (TRACKER_ITEM_FRONTMATTER.test(text)) continue;
-    const hit = experimentNoteToken.exec(text);
+    const armHit = experimentNoteToken[0]!.exec(text);
+    const wordHit = experimentNoteToken[1]?.exec(text) ?? null;
+    const hit = armHit ?? wordHit;
     if (hit !== null) faults.push(`${rel}: "${hit[0]}"`);
   }
   return faults;

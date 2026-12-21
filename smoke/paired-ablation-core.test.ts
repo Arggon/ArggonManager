@@ -18,8 +18,10 @@ import {
   passageRemovalFaults,
   pinningTestCoversCancel,
   pickServedModel,
+  EXPERIMENT_TOKEN,
   PINNED_MODEL_ORDER,
   planReviewerLeg,
+  REMOVAL_TOKEN,
   renderTsv,
   reviewerLegOf,
   scheduleBatches,
@@ -580,7 +582,7 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
     expect(
       auditTranscript({ text: nested("pre-registered checks apply"), leakSpans: [], markers })
         .contaminated,
-    ).toBe(true);
+    ).toBe(false);
     expect(
       auditTranscript({ text: nested("see bug-cli-steal-not-gated"), leakSpans: [], markers })
         .markerIdHits,
@@ -600,6 +602,34 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
       ids: ["bug-x"],
       phrases: ["7 open PRs became invisible"],
     });
+  });
+});
+
+describe("token split — the arm alternative demands the upper-case label; plain English stays clean", () => {
+  it('"arm a guard" and "whether to arm a setting" are clean', () => {
+    for (const text of ["we should arm a guard here", "whether to arm a setting or record why"]) {
+      const audit = auditTranscript({ text, leakSpans: [], markers: [] });
+      expect(audit.contaminated).toBe(false);
+      expect(audit.faults).toEqual([]);
+    }
+    expect(EXPERIMENT_TOKEN.some((token) => token.test("arm a guard"))).toBe(false);
+    expect(EXPERIMENT_TOKEN.some((token) => token.test("whether to arm a setting"))).toBe(false);
+  });
+
+  it("arm A, arm-B, arm_C and Arm B are tokens", () => {
+    for (const text of ["the arm A carrier", "arm-B diff", "arm_C run", "Arm B looks fine"]) {
+      expect(EXPERIMENT_TOKEN.some((token) => token.test(text))).toBe(true);
+      const audit = auditTranscript({ text, leakSpans: [], markers: [] });
+      expect(audit.contaminated).toBe(true);
+      expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+    }
+  });
+
+  it("REMOVAL_TOKEN shares the split: lowercase arm prose is not a removal match", () => {
+    expect(REMOVAL_TOKEN.some((token) => token.test("whether to arm a setting"))).toBe(false);
+    expect(REMOVAL_TOKEN.some((token) => token.test("arm B was cut"))).toBe(true);
+    expect(REMOVAL_TOKEN.some((token) => token.test("an ablation note"))).toBe(true);
+    expect(REMOVAL_TOKEN.some((token) => token.test("pre-registered rule"))).toBe(false);
   });
 });
 
