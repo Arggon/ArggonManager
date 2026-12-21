@@ -63,3 +63,42 @@ volume review (delivery lead, Stage 4; acceptance row 9). The numbers are the ma
 - What a maintainer sees: a hundred refused commands in one process leave at most one record per distinct refusal; a full test suite leaves none; an eval run leaves about five.
 
 impact class: Behavioral (ADR 0016). `skills/arggon-cli/references/friction.md` states the two machine producers, and both copies are synced in this pull request. Classification under ADR 0017: bounded, with the precedent named at claim.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (two producers behind one logic path; a refusal record carries the command name, the code and a class, and nothing else; the suite can no longer reach the real log)
+reviewed: cae8604504a30eab0168d44153a0ca9d79dc7a40
+impact class: Behavioral (ADR 0016).
+This approval is the delivery lead's review. It is not the human acceptance this T1 item owes before it merges.
+
+### the head is clean and the targeted tests pass
+command: `git rev-parse HEAD && git status --short && npx vitest run smoke/arggon-evals-harness.test.ts cli/src/friction.test.ts cli/src/friction-report.test.ts cli/src/mcp-parity.test.ts` in the item worktree
+expected: the reviewed head, an empty status, every file passing
+observed: `7d454cde6ac72ce0abd8f871ecbd3e7ee1948514` before the record and tick commits, status empty, `Test Files 4 passed (4)`, `Tests 72 passed (72)`
+exit: 0
+does NOT prove: the full suite; the maker's two full runs exit 1 on four `cli/src/tui.test.ts` rendering failures that fail identically on this host before this change, with 4,032 tests passing
+
+### the bundle and the byte budgets hold
+command: `npm run check:plugin && npm run context:report -- --strict`
+expected: both exit 0
+observed: `build:plugin — 54 modules inlined, 616641 bytes`, then `verdict: all bounds pass`
+exit: 0
+does NOT prove: that the bundle equals what a fresh CI build produces; CI's `cli` job owns that
+
+### the real log is as it was
+command: `sha256sum ~/.local/state/arggon/friction.jsonl` and `wc -l`
+expected: `323c91b5…`, 11 lines
+observed: `323c91b54e6f1e8c`, 11 lines
+exit: 0
+does NOT prove: that it was never touched during this item's making; it was, and the volume review above records it
+
+### the eval producer is pinned and the isolation covers every platform branch, by reading
+command: `grep` over `smoke/arggon-evals-harness.test.ts`, `skills/arggon-cli/evals/harness.mjs` and `test/friction-isolation.ts`
+expected: a test of the argv and a test of the records; `HOME`, `XDG_STATE_HOME` and `LOCALAPPDATA` all redirected; an `afterAll` guard
+observed: `captureEvalFailures` at `harness.mjs:381`, two tests (the argv for two failures and no pass; two records read from a temporary log); the isolation sets all three variables to one temporary directory and throws in `afterAll` if the real log changed
+exit: 0
+does NOT prove: the darwin and win32 paths were executed; they were not
+
+- read: the spec, the plan, the diff of the 24 files at two heads, the three rounds, and the maker's account of the real log.
+- the rounds: the first head had no test for the eval producer, left the kernel's darwin branch unredirected, and put the `fail()` hook before the isolation contrary to instruction, which let 11 refusal records from test runs reach the real log. The maker truncated the file back to its 11 original lines and accounted for it in the pull request's process note; the lead removed one stale sentence of the first report from that body.
+- the hook records the envelope's command name and error code and a refusal class, never a message, a title or a path; every failure inside the producer is swallowed.
+- acceptance: rows 1 to 9 and 11 met; row 10 is met at the merge. The item stops here at its human gate: a recorded `accept:` comment and an authenticated GitHub review on pull request #918 (`risk-security`, `risk-compatibility`).
