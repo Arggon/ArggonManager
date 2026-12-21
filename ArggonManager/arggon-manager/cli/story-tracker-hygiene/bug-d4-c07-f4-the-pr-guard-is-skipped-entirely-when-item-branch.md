@@ -28,3 +28,14 @@ does NOT prove: that a done flip without a branch is always wrong; only that the
 
 - [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
 - [ ] The pull request names this item and the d4 finding `c07-f4` in its body
+
+### 2026-12-21 @arggon-delivery-lead
+second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
+
+### c07-f4 confirmed again
+claim: the PR guard is skipped entirely when item.branch is unset, codifying an unchecked done flip.
+command: `sed -n '629,632p' lib/src/update.ts && TMPDIR=/tmp/opencode/arggon-stage4/recheck/adj ./node_modules/.bin/vitest run cli/src/update.test.ts -t "done flip merge-ownership guard"`
+expected: if the claim is true, the guard condition contains `item.branch` as a required term, and the repo's own test shows the flip succeeding with gh never called when no branch is recorded.
+observed: `630:   flippingToDone && gatedLeaf && item.branch && opts.execGh !== undefined` — vitest: `Tests 5 passed`, including "allows the flip when the item has no branch and does not call gh" (asserts `expect(execGh).not.toHaveBeenCalled()`).
+exit: 0
+does NOT prove: that a branchless done flip is always wrong; the record scopes the guard to branched items by design (`update.ts:51`: "and its `branch` is set"). Classified on the behavior: no branch → no PR check. Real callers: any claimed leaf without a worktree branch flipped to done.
