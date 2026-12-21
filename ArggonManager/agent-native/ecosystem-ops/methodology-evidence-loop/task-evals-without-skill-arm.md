@@ -1,0 +1,33 @@
+---
+type: task
+status: todo
+id: task-evals-without-skill-arm
+title: "Evals with a without-skill arm: derive the 19 commands with and without the skill over N trials and report the difference"
+parent: methodology-evidence-loop
+labels: [evals, skill]
+created: "2026-12-21"
+updated: "2026-12-21"
+---
+<!--
+  Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-evals-without-skill-arm.md
+  Leaves live only under a story. id is the filename stem: task-evals-without-skill-arm.
+  CLI `arggon create task evals-without-skill-arm` adds the task- prefix (do not pass it twice).
+  parent MUST be the story id. Omit assignee when unassigned. Omit blocked_reason unless status is blocked.
+-->
+
+# Evals with a without-skill arm: derive the 19 commands with and without the skill over N trials and report the difference
+
+## Context
+
+Requested work: Evals with a without-skill arm: derive the 19 commands with and without the skill over N trials and report the difference.
+
+## Acceptance
+
+- [ ] skills/arggon-cli/evals/run.mjs derives the commands in two arms, with the skill and without it (commands from --help and the README only, skill tree removed), one fresh session per arm per trial, all 19 cases
+- [ ] --trials N with N of at least 3 repeats each arm and reports per-case pass counts per arm, the difference in percentage points, n and variance
+- [ ] The harness change is unit-tested without model calls
+- [ ] The paired runs (six sessions at N of 3) were executed after a passed pre-flight and the round appended to skills/arggon-cli/EVALS.md with the model recorded, or the PR is held with the blocker named paired runs pending provider quota
+- [ ] If the difference is zero or negative, a follow-up item to shrink SKILL.md is filed and SKILL.md is not shrunk in this PR; the eval is fixed before the skill is tuned
+- [ ] The PR states its methodology impact class for the files under skills/arggon-cli
+
+## Notes
