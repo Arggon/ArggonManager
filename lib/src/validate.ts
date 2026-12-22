@@ -326,13 +326,22 @@ export function runValidate(opts: ValidateOptions): ValidateResult {
       // layout decides whether this file was ever supposed to be an item; the
       // `path` field is what names it in the report.
       //
-      // `no-type` is NOT an error: a block without `type` is a plain document,
-      // and that stays the caller's business.
+      // Outside an item position, `no-type` is NOT an error: a block without
+      // `type` is a plain document. Inside a reserved position it is the same
+      // corruption class as a deleted block — the item lost its required type
+      // (bug-d4-c05-o-a-reserved-position-file-whose-frontmatter-block-e).
       if (loaded.reason === "no-frontmatter" && isItemFilePosition(file)) {
         push(
           errors,
           rel,
           "missing required YAML frontmatter: a work item file must start with a `---` block carrying at least `type`, `id` and `status`",
+          "MISSING_FRONTMATTER",
+        );
+      } else if (loaded.reason === "no-type" && isItemFilePosition(file)) {
+        push(
+          errors,
+          rel,
+          "missing required frontmatter field `type`: a work item file at a reserved position must carry `type`, `id` and `status` in its `---` block",
           "MISSING_FRONTMATTER",
         );
       }
