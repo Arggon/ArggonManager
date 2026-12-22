@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-d4-c11-f4-when-the-status-probe-returns-undefined-the-dirty
 title: "When the status probe returns undefined the dirty gate is skipped, yet the release still unlinks .arggon.env and the node_modules link before removal (d4 review finding c11-f4)"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: parallel-worktree-runtime-isolation-ports-state-services
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-22"
-claimed_at: "2026-12-22T20:37:45.291Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c11-f4-when-the-status-probe-returns-undefined-the-dirty
 ---
 ## Context
