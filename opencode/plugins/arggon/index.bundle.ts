@@ -168,6 +168,7 @@ __arggonEdges.set("lib/src/trend.ts\u0000./paths.js", "lib/src/paths.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./atomic.js", "lib/src/atomic.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./convention.js", "lib/src/convention.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./dates.js", "lib/src/dates.ts")
+__arggonEdges.set("lib/src/update.ts\u0000./detect-repo.js", "lib/src/detect-repo.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./frontmatter.js", "lib/src/frontmatter.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./get-open-prs.js", "lib/src/get-open-prs.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./ids.js", "lib/src/ids.ts")
@@ -7599,21 +7600,32 @@ const tracker_commit_js_1 = require("./tracker-commit.js");
 const issue_roundtrip_js_1 = require("./issue-roundtrip.js");
 const convention_js_1 = require("./convention.js");
 const sanitize_js_1 = require("./sanitize.js");
+const detect_repo_js_1 = require("./detect-repo.js");
 const get_open_prs_js_1 = require("./get-open-prs.js");
 const GATE_ALLOWS = { gated: false };
 function prOpenForBranch(branch, cwd, execGh) {
+    const detected = (0, detect_repo_js_1.detectRepo)(cwd);
+    if (!detected)
+        return { state: "none" };
+    if (execGh === undefined) {
+        return {
+            state: "unknown",
+            reason: `no gh executor was provided to query open pull requests for ${detected.owner}/${detected.repo}`,
+        };
+    }
     try {
-        const prs = (0, get_open_prs_js_1.getOpenPRs)(null, cwd, execGh);
+        const prs = (0, get_open_prs_js_1.getOpenPRs)(`${detected.owner}/${detected.repo}`, cwd, execGh);
         const match = prs.find((pr) => pr.headRefName === branch);
         if (!match)
-            return null;
+            return { state: "none" };
         return {
-            open: true,
+            state: "open",
             reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${branch}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
         };
     }
-    catch {
-        return null;
+    catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        return { state: "unknown", reason: detail };
     }
 }
 function parseCsvList(raw) {
@@ -7854,11 +7866,14 @@ function runUpdate(opts) {
         else if (gated) {
             throw new Error(`cannot mark '${id}' done: the acceptance checklist in the item's live '## Acceptance' section still has unchecked boxes. Tick every box there, or pass --waive "<reason>" to record a dated waiver`);
         }
-        const prGuard = flippingToDone && gatedLeaf && item.branch && opts.execGh !== undefined
-            ? prOpenForBranch(item.branch, opts.cwd, opts.execGh)
-            : null;
-        if (prGuard?.open) {
-            throw new Error(`cannot mark '${id}' done: ${prGuard.reason} Merge the PR (or close it), then flip done; never leave a reviewed PR unmerged without a named blocker on its item.`);
+        if (flippingToDone && gatedLeaf && item.branch) {
+            const prGuard = prOpenForBranch(item.branch, opts.cwd, opts.execGh);
+            if (prGuard.state === "unknown") {
+                throw new Error(`cannot mark '${id}' done: cannot determine GitHub PR state for branch '${item.branch}' (${prGuard.reason}). Ensure the repo has a GitHub origin and \`gh\` is installed and authenticated (\`gh auth status\`), then retry; the merge-ownership guard fails closed so a done flip cannot bypass an open PR.`);
+            }
+            if (prGuard.state === "open") {
+                throw new Error(`cannot mark '${id}' done: ${prGuard.reason} Merge the PR (or close it), then flip done; never leave a reviewed PR unmerged without a named blocker on its item.`);
+            }
         }
         const currentAssignee = item.assignee ?? null;
         let newAssignee;
@@ -12000,6 +12015,7 @@ const TOOL_SPECS = [
             cascade: input.no_cascade !== true,
             full: input.full === true,
             agent: true,
+            execGh: node_child_process_1.execFileSync,
         }),
         mutates: true,
         itemScoped: true,

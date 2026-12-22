@@ -12,6 +12,7 @@ updated: "2026-12-22"
 claimed_at: "2026-12-22T20:10:32.323Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or
 ---
+
 ## Context
 
 Found by the independent second-family review of merged diffs (decision d4, `task-multi-model-review-spike`): case 07, item `bug-auto-merge-armed-not-merged`, group E, landing `4319aaf56`. The reviewer was `opencode-go/deepseek-v4.1-flash`, a flash-tier model; the caveat is recorded on the spike item. Adjudicated by an execution on merged `main` as **confirmed**, severity **defect**.
@@ -35,13 +36,15 @@ does NOT prove: that the acceptance-checklist gate also fails; it only shows the
 
 ## Acceptance
 
-- [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
-- [ ] The pull request names this item and the d4 finding `c07-o` in its body
+- [x] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
+- [x] The pull request names this item and the d4 finding `c07-o` in its body
 
 ### 2026-12-21 @arggon-delivery-lead
+
 second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
 
 ### c07-o confirmed again
+
 claim: update.ts allows a done flip whenever gh errors or execGh is omitted, recreating the unlinked flip/merge hole.
 command: `TMPDIR=/tmp/opencode/arggon-stage4/recheck/adj ./node_modules/.bin/tsx /tmp/opencode/arggon-stage4/recheck/adj/probe-prguard.mts && TMPDIR=/tmp/opencode/arggon-stage4/recheck/adj ./node_modules/.bin/vitest run cli/src/update.test.ts -t "done flip merge-ownership guard"` (probe calls the repo's `prOpenForBranch` against a git fixture with a GitHub origin: gh simulated with exit 3 / no-match JSON / open-PR JSON)
 expected: if the claim is true, a gh failure returns null (the guard passes) and the flip succeeds; a gh that answers with an open PR is the control that blocks.
