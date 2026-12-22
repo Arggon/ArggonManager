@@ -2388,6 +2388,19 @@ export function readSmokeBaselineSnapshot(file: string): SmokeBaselineSnapshot {
   }
 }
 
+/** Write a snapshot to `file`; throws with the path in the message on failure. */
+export function writeSmokeBaselineSnapshot(file: string, snapshot: SmokeBaselineSnapshot): string {
+  const abs = resolve(repoRoot, file);
+  try {
+    writeFileSync(abs, serializeSmokeBaseline(snapshot), { encoding: "utf8" });
+  } catch (err) {
+    throw new Error(
+      `cannot write baseline ${abs}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  return abs;
+}
+
 export type SmokeBaselineComparison = {
   baseline: SmokeBaselineSnapshot;
   /** The model this run served with. */
@@ -2620,8 +2633,13 @@ function saveBaselineSnapshot(file: string): void {
     process.exit(1);
   }
   const snapshot = snapshotFromRun(MODEL, commit);
-  const abs = resolve(repoRoot, file);
-  writeFileSync(abs, serializeSmokeBaseline(snapshot), { encoding: "utf8" });
+  let abs: string;
+  try {
+    abs = writeSmokeBaselineSnapshot(file, snapshot);
+  } catch (err) {
+    console.error(`smoke:opencode FAILED — ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
   console.log(
     `baseline written to ${abs} (${snapshot.count} failing check(s), model ${snapshot.model}, commit ${snapshot.main})`,
   );
