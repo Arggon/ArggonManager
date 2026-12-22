@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c05-o-a-reserved-position-file-whose-frontmatter-block-e
 title: a reserved-position file whose frontmatter block exists but has lost type validates ok. (d4 review finding c05-o)
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c05-o-a-reserved-position-file-whose-frontmatter-block-e
 parent: story-spec-pipeline
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T19:42:55.850Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c05-o-a-reserved-position-file-whose-frontmatter-block-e
 ---
 ## Context
 
