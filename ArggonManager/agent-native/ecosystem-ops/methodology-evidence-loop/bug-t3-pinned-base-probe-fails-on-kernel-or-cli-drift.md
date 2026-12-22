@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-t3-pinned-base-probe-fails-on-kernel-or-cli-drift
 title: T3 pinned-base probe fails on kernel or CLI drift
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry, ci]
 created: "2026-12-22"
 updated: "2026-12-22"
-claimed_at: "2026-12-22T20:28:27.492Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-t3-pinned-base-probe-fails-on-kernel-or-cli-drift
 ---
 ## Context
