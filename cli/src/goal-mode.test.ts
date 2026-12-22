@@ -604,6 +604,24 @@ describe("runGoal (rendered contract from a real item)", () => {
     expect(result.contract.endsWith("not from the template file.\n")).toBe(true);
   });
 
+  it("keeps the contract at the cap when the filled template reaches the budget", () => {
+    // bug-d4-c13-f1: the budget used to subtract 2 bytes while assembly adds 3
+    // ("\n\n" before the boundary block and "\n" after it), letting the clipped
+    // template push the contract one byte past MAX_GOAL_CONTRACT_BYTES.
+    const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Arggon" });
+    runUpdate({ cwd: dir, id, branch: "b".repeat(4_000), now: NOW });
+    // Survives the 8 KiB template clip unclipped; the long BRANCH slot then
+    // pushes the filled template past the budget so it clips to exactly it.
+    writeFileSync(
+      join(dir, ...GOAL_TEMPLATE_REL.split("/")),
+      `${"#".repeat(MAX_GOAL_TEMPLATE_BYTES - 16)}\n{{BRANCH}}\n`,
+      "utf8",
+    );
+    const result = runGoal({ cwd: dir, id });
+    expect(result.contract.endsWith("not from the template file.\n")).toBe(true);
+    expect(Buffer.byteLength(result.contract, "utf8")).toBe(MAX_GOAL_CONTRACT_BYTES);
+  });
+
   it("a non-owner read returns the contract (a read is not a write)", () => {
     const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Someone-else" });
     const result = runGoal({ cwd: dir, id });
