@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str
 title: "fillSlots injects untrusted checklist text via String.replaceAll string replacements, reinterpreting $&/$'/later placeholders (d4 review finding c13-o)"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: story-zcode-adapter
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-22"
-claimed_at: "2026-12-22T22:17:00.884Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str
 ---
 ## Context
