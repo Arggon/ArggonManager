@@ -2345,11 +2345,13 @@ function isBaselineSnapshot(value: unknown): value is SmokeBaselineSnapshot {
   if (value === null || typeof value !== "object") return false;
   const snap = value as Partial<SmokeBaselineSnapshot>;
   return (
+    snap.schemaVersion === SMOKE_BASELINE_SCHEMA_VERSION &&
     typeof snap.model === "string" &&
     typeof snap.main === "string" &&
     typeof snap.count === "number" &&
     Array.isArray(snap.failing) &&
-    snap.failing.every((key) => typeof key === "string")
+    snap.failing.every((key) => typeof key === "string") &&
+    snap.count === snap.failing.length
   );
 }
 

@@ -13639,20 +13639,8 @@ async function nativeRelease(kernel, run) {
             actions.push({ id, action: "pruned stale git worktree record" });
         }
         if (classified.branch !== null && git.branchExists(gitRoot, classified.branch)) {
-            try {
-                git.deleteBranchForce(gitRoot, classified.branch);
-                actions.push({ id, action: `deleted branch ${classified.branch}` });
-            }
-            catch (error) {
-                const message = boundedNativeText(detail(error), MAX_NATIVE_DETAIL_CHARS);
-                failures.push(`${id}: ${message}`);
-                actions.push({
-                    id,
-                    action: "failed",
-                    error: message,
-                    leftoverBranch: classified.branch,
-                });
-            }
+            git.deleteBranchForce(gitRoot, classified.branch);
+            actions.push({ id, action: `deleted branch ${classified.branch}` });
         }
         if (stale || recordHome) {
             const cleared = kernel.updateOperation({
