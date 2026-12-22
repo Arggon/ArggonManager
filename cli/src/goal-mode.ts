@@ -449,13 +449,14 @@ type GoalItem = {
   worktreePath?: string | null;
 };
 
-/** Fill the template slots; unknown `{{...}}` placeholders are left untouched. */
+/**
+ * Fill the template slots in one pass with literal values; unknown `{{...}}`
+ * placeholders are left untouched and inserted text is never re-expanded.
+ */
 function fillSlots(template: string, slots: Record<string, string>): string {
-  let out = template;
-  for (const [name, value] of Object.entries(slots)) {
-    out = out.replaceAll(`{{${name}}}`, value);
-  }
-  return out;
+  return template.replace(/\{\{([^{}]+)\}\}/g, (match, name: string) =>
+    Object.hasOwn(slots, name) ? slots[name]! : match,
+  );
 }
 
 /** Frame around the clipped template and the boundary block. */

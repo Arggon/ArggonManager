@@ -92,7 +92,8 @@
  *
  * Baseline: the committed `smoke/opencode-smoke-baseline.json` is consumed by
  * default (mirrors `spec analyze --baseline`), `--baseline <file>` overrides
- * the path and `--no-baseline` restores raw behavior. With a baseline only NEW
+ * the path and `--no-baseline` restores raw behavior; combining the two is
+ * rejected as an argument error. With a baseline only NEW
  * breakage exits 1; standing failures read but pass, with their count in the
  * summary so a red suite never reads green. A partial `OPENCODE_SMOKE_ONLY`
  * run compares a subset, so pass `--no-baseline` there.
@@ -2476,6 +2477,9 @@ export function parseSmokeBaselineArgs(argv: readonly string[]): SmokeBaselineAr
       args.saveBaseline = arg.slice("--save-baseline=".length);
     else if (arg === "--no-baseline") args.noBaseline = true;
   }
+  if (args.noBaseline && args.baseline !== undefined) {
+    throw new Error("--no-baseline cannot be combined with --baseline <file>");
+  }
   return args;
 }
 
@@ -2574,7 +2578,13 @@ function main(): void {
     hermetic = undefined;
   }
 
-  const baselineArgs = parseSmokeBaselineArgs(process.argv.slice(2));
+  let baselineArgs: SmokeBaselineArgs;
+  try {
+    baselineArgs = parseSmokeBaselineArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(`smoke:opencode FAILED — ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
   if (baselineArgs.saveBaseline !== undefined) saveBaselineSnapshot(baselineArgs.saveBaseline);
   const baseline = resolveBaseline(
     baselineArgs.noBaseline ? undefined : (baselineArgs.baseline ?? DEFAULT_BASELINE_PATH),
@@ -2610,7 +2620,11 @@ function resolveBaseline(
 ): SmokeBaselineSnapshot | undefined {
   if (file === undefined || !existsSync(file)) {
     if (explicit !== undefined) {
-      console.error(`smoke:opencode FAILED — baseline not found: ${file}`);
+      const reason =
+        file === undefined
+          ? `--no-baseline cannot be combined with --baseline ${explicit}`
+          : `baseline not found: ${file}`;
+      console.error(`smoke:opencode FAILED — ${reason}`);
       process.exit(1);
     }
     return undefined;
