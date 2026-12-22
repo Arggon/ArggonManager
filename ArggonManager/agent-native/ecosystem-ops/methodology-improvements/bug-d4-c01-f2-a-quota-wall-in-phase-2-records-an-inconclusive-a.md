@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c01-f2-a-quota-wall-in-phase-2-records-an-inconclusive-a
 title: "a quota wall in phase 2 records an inconclusive and returns from `assertWavePhase2`, but `main` still runs phases 3 and 4. (d4 review finding c01-f2)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c01-f2-a-quota-wall-in-phase-2-records-an-inconclusive-a
 parent: methodology-improvements
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T21:03:44.198Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c01-f2-a-quota-wall-in-phase-2-records-an-inconclusive-a
 ---
 ## Context
 
