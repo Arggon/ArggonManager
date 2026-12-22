@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an
 title: "`quotaReason` inspects `event.part?.state?.error`, so an ordinary tool error whose text matches `QUOTA_ERROR` is misclassified as a quota wall. (d4 review finding c01-f3)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an
 parent: methodology-improvements
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T22:33:05.834Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an
 ---
 ## Context
 
