@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-d4-c11-f3-on-branch-delete-failure-the-native-release-still
 title: "On branch-delete failure the native release still clears/commits the record with leftoverBranch, while the CLI leaves the record (d4 review finding c11-f3)"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: parallel-worktree-runtime-isolation-ports-state-services
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-22"
-claimed_at: "2026-12-22T20:10:39.881Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c11-f3-on-branch-delete-failure-the-native-release-still
 ---
 ## Context
