@@ -42,3 +42,14 @@ Window start: `task-maker-self-verification-contract` merged in PR #901, squash 
 - [ ] An improvement over the baseline of 8 of 102 (7.8 percent) is claimed only when the 95 percent Wilson interval of the window rate lies below 7.8 percent
 - [ ] If the window closes on the date with fewer than 30 items, the result is recorded with its n and named under-powered, never as a pass
 - [ ] The outcome is a dated comment on `methodology-evidence-loop` and on this item; a threshold met travels as a `decide:` brief
+
+### 2026-12-22 @arggon-delivery-lead
+decided: keep the maker contract. Provenance: product owner approved the Planboard plan rev 32, semanticRev 19, 2026-12-22.
+
+Recommendation quoted verbatim:
+> MANTENER. El reporte de autoverificación se cumple en vivo cuando el maker despachado es arggon-maker (3 de 4 y 5 de 6 sesiones, n chico) y no hay ninguna medición en contra
+
+Risks quoted verbatim:
+> La ventana actual no mide el contrato: los workers de esta corrida no eran arggon-maker y no podían escribir el tracker, así que sus veredictos no cuentan. Reabrir la ventana desde el primer item trabajado por un arggon-maker real (está en la allow-list del lead) y aplicar la regla tripwire sobre esos 30 items
+
+Correction recorded with this decision: "(está en la allow-list del lead)" is wrong for this orchestrator — its agent definition allows only `build`, `explore` and `comment-sicko` as subagents, so a dispatched `arggon-maker` is not possible from here. The window cannot reopen until the owner adds it or the work runs under a lead whose allow-list carries it. Recorded as fact; no workaround.
