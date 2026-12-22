@@ -43,3 +43,46 @@ expected: if the claim is true, the rendered contract re-expands `$&` to the mat
 observed: `c13-o OBJ line: "OBJ: inject {{GOAL_OBJECTIVE}} payload now"`; `contains literal $&: false`; VER section: `"1. inject {{GOAL_VERIFICATION}} payload now\n2. pay"` — the second criterion's text ("load suffix test" and the `$'`) is gone from the contract.
 exit: 0
 does NOT prove: that every template shape mangles identically; only that the repo's own goal pipeline corrupts checklist text containing `$&`/`$'`. Real callers: `arggon goal <id>` on any item whose unchecked criteria contain those sequences (`fillSlots`, `cli/src/goal-mode.ts:453-459`).
+
+### 2026-12-22 @arggon-delivery-lead
+verdict: approve (template slots are filled literally in one pass; untrusted checklist text cannot re-expand placeholders or `$&`/`$'`)
+reviewed: 0c35c62bfe694c04d525c5cf3736576ddad6f34e
+risk triage: none — T0.
+No separate verifier ran for this verdict; the delivery lead executed the probe below at the reviewed head. The other evidence blocks are the maker's report carried verbatim.
+
+### goal-mode suite passes at the reviewed head
+command: `cd /mnt/datos/Projects/ArggonManager-bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str && npx vitest run cli/src/goal-mode.test.ts`
+expected: all goal-mode tests pass
+observed: exit 0 (49 tests)
+exit: 0
+does NOT prove: full repository suite
+
+### Red run before fix
+command: `cd /mnt/datos/Projects/ArggonManager-bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str && npx vitest run cli/src/goal-mode.test.ts -t "fillSlots injects checklist text literally"`
+expected: new regression test fails on old `fillSlots`
+observed: `Tests 1 failed | 48 skipped`; expected `OBJ: inject $& payload now`, received `OBJ: inject {{GOAL_OBJECTIVE}} payload now`
+exit: 1
+does NOT prove: other renderer paths
+
+### Green run after fix
+command: `cd /mnt/datos/Projects/ArggonManager-bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str && npx vitest run cli/src/goal-mode.test.ts`
+expected: all goal-mode tests pass
+observed: `Test Files 1 passed (1)`, `Tests 49 passed (49)`
+exit: 0
+does NOT prove: full repository suite
+
+### Gates
+command: worktree cwd; `npm run arggon -- validate`; `npm run lint`; `npm run lint:structure`; `npm run test:structure`; `npm run build`; `npx prettier --check cli/src/goal-mode.ts cli/src/goal-mode.test.ts`
+expected: every gate exits 0
+observed: validate `ok (0 warning(s), convention v5)`; test:structure `5 passed; 0 failed`; build `52 modules inlined`; prettier all matched; other gates silent
+exit: 0 (all)
+does NOT prove: CI environment
+
+### Full test suite (local TUI PTY failures matching base)
+command: `cd /mnt/datos/Projects/ArggonManager-bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str && npm test`
+expected: pass or only pre-existing TUI failures
+observed: `Test Files 1 failed | 191 passed (192)`, `Tests 4 failed | 4139 passed | 1 skipped (4144)`, all 4 in `cli/src/tui.test.ts`; stashed changes and reran same 4 tests on base content: `Tests 4 failed | 156 skipped (160)`, exit 1
+exit: 1
+does NOT prove: CI result
+
+- read: single-pass `fillSlots` replacer using `Object.hasOwn` and literal function returns (unknown placeholders untouched, inserted values never re-expanded), the new regression test covering `$&`, `$'`, and literal `{{BRANCH}}`, and the item-file tick diff (claim frontmatter plus two exact flips only).
