@@ -20,7 +20,7 @@ The shortcut is inexact because the scratch clone resolves `@arggondev/lib` thro
 
 ## Acceptance
 
-- [ ] The T3 pinned-base probe resolves `@arggondev/lib` from the scratch clone's own kernel source (its own `test/kernel-source-resolve.mjs` / `test/kernel-source-hooks.mjs`, or an equivalent scratch-local resolution), not the working tree's build, so it stays exact regardless of later changes to `lib/src` or `cli/src`
-- [ ] The drift assertion that fails on any non-test change under `lib/src` or `cli/src` is removed or replaced by the exact scratch-local resolution proof, and the probe's red/green assertions are unchanged
-- [ ] Reproduced red before the fix on a checkout with a drifted `lib/src` non-test file and proven green after with the same drift; the existing `smoke/ablation-graders.test.ts` suite, the 4 known local tui pty failures aside, passes on clean `main`
-- [ ] The PR names this item and references the observed failures (PR #936, PR #937)
+- [x] The T3 pinned-base probe resolves `@arggondev/lib` from the scratch clone's own kernel source (its own `test/kernel-source-resolve.mjs` / `test/kernel-source-hooks.mjs`, or an equivalent scratch-local resolution), not the working tree's build, so it stays exact regardless of later changes to `lib/src` or `cli/src`
+- [x] The drift assertion that fails on any non-test change under `lib/src` or `cli/src` is removed or replaced by the exact scratch-local resolution proof, and the probe's red/green assertions are unchanged
+- [x] Reproduced red before the fix on a checkout with a drifted `lib/src` non-test file and proven green after with the same drift; the existing `smoke/ablation-graders.test.ts` suite, the 4 known local tui pty failures aside, passes on clean `main`
+- [x] The PR names this item and references the observed failures (PR #936, PR #937)
