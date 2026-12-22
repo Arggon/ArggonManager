@@ -39,3 +39,46 @@ expected: if the claim is true, the function body has no try/catch around the wr
 observed: the function (2612-2626) does `const abs = resolve(repoRoot, file); writeFileSync(abs, serializeSmokeBaseline(snapshot), { encoding: "utf8" });` with no try/catch; `rg` shows the sole caller is `2563: if (baselineArgs.saveBaseline !== undefined) saveBaselineSnapshot(baselineArgs.saveBaseline);` inside `main()`, itself unguarded.
 exit: 0
 does NOT prove: a failure has occurred; the function is not exported and the only path to it runs the model harness, so nothing else was executable — a write error (read-only target, missing parent dir, ENOSPC) would abort main uncaught, skipping fixture disposal below.
+
+### 2026-12-22 @arggon-delivery-lead
+verdict: approve (baseline save wraps its write failure in an actionable error and exits 1; tests travel with it)
+reviewed: fd5ec80504459b8301d76ad16ed0294149cc8887
+risk triage: none — T0.
+No separate verifier ran for this verdict; the delivery lead executed the probe below at the reviewed head. The other evidence blocks are the maker's report carried verbatim.
+
+### guarded-save tests pass at the reviewed head
+command: `cd /mnt/datos/Projects/ArggonManager-bug-d4-c15-f2-writefilesync-in-savebaselinesnapshot-is-unguarded && npx vitest run smoke/opencode-smoke-d4-c15-f2.test.ts`
+expected: both tests pass
+observed: `Tests  2 passed (2)`
+exit: 0
+does NOT prove: model-driven smoke harness behavior; unit tests only
+
+### Red run — regression test fails before the fix
+command: `npx vitest run smoke/opencode-smoke-d4-c15-f2.test.ts` (cwd `/mnt/datos/Projects/ArggonManager-bug-d4-c15-f2-writefilesync-in-savebaselinesnapshot-is-unguarded`, before `opencode-smoke.ts` edit)
+expected: failures because `writeSmokeBaselineSnapshot` is absent / write is unguarded
+observed: `Test Files 1 failed (1); Tests 2 failed (2); TypeError: writeSmokeBaselineSnapshot is not a function` and `expected '(0 , __vite_ssr_import_4__.writeSmoke…' to contain 'cannot write baseline ...'`
+exit: 1
+does NOT prove: a real `--save-baseline` run failed; no model harness ran
+
+### Green run — guarded write passes
+command: `npx vitest run smoke/opencode-smoke-d4-c15-f2.test.ts` (same cwd, after fix)
+expected: 2 passed
+observed: `Test Files 1 passed (1); Tests 2 passed (2)`; targeted sibling run `npx vitest run smoke/opencode-smoke.test.ts smoke/opencode-smoke-baseline.test.ts smoke/opencode-smoke-d4-c15-f1.test.ts smoke/opencode-smoke-d4-c15-f2.test.ts` → `4 passed (4), 49 passed (49)`
+exit: 0
+does NOT prove: model-driven smoke harness behavior; unit tests only
+
+### Gates — validate, lint, structure, build
+command: `npm run arggon -- validate && npm run lint && npm run lint:structure && npm run test:structure && npm run build` (same cwd; commands run individually)
+expected: each exits 0
+observed: validate `arggon validate: ok (0 warning(s), convention v5)`; lint clean; lint:structure no findings; test:structure `5 passed; 0 failed`; build `52 modules inlined, 609539 bytes`
+exit: 0
+does NOT prove: runtime model harness correctness; build/static gates only
+
+### Full suite — known TUI PTY failures
+command: `npm test` (same cwd)
+expected: pass except known local `cli/src/tui.test.ts` PTY failures
+observed: `Test Files 1 failed | 190 passed (191); Tests 4 failed | 4132 passed | 1 skipped (4137)`; 4 failures all in `cli/src/tui.test.ts` (scroll window, split escape sequence, live refresh repaint, watcher degrade); untouched files
+exit: 1
+does NOT prove: base parity by a fresh base run (not run); diff cannot affect TUI; an earlier full run also showed 4 tui failures (2 failed files then, 1 in the logged second run)
+
+- read: `writeSmokeBaselineSnapshot` (resolves the path, wraps `writeFileSync` failure with `cannot write baseline <abs>: <err>` and rethrows) and `saveBaselineSnapshot` (catches it, prints `smoke:opencode FAILED — ...`, exits 1); the new tests (control write + failure naming the target); the item-file tick diff (claim frontmatter plus two exact flips only after `fd5ec8050`).
