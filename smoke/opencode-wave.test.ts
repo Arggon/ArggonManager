@@ -12,6 +12,7 @@ import {
   subagentSessionId,
   type TranscriptEvent,
   waveExitCode,
+  waveFollowUpPhases,
   waveSummaryLine,
 } from "./opencode-wave.js";
 
@@ -180,6 +181,25 @@ describe("opencode-wave: reviewerEditDenyRule", () => {
     expect(reviewerEditDenyRule(source, "write")).toBe(false);
   });
 
+  it("a scoped edit deny does not cover all files, so it is no deny rule", () => {
+    const scoped = [
+      "---",
+      "description: reviewer",
+      "permissions:",
+      "  - action: edit",
+      "    resource: 'docs/**'",
+      "    effect: deny",
+      "---",
+      "body",
+    ].join("\n");
+    expect(reviewerEditDenyRule(scoped, "edit")).toBe(false);
+  });
+
+  it("a deny rule without a resource does not cover all files", () => {
+    const missing = ["permissions:", "  - action: edit", "    effect: deny"].join("\n");
+    expect(reviewerEditDenyRule(missing, "edit")).toBe(false);
+  });
+
   it("an edit rule allowed, or no permissions block at all, is no deny", () => {
     const allowed = ["permissions:", "  - action: edit", "    effect: allow"].join("\n");
     expect(reviewerEditDenyRule(allowed, "edit")).toBe(false);
@@ -225,5 +245,16 @@ describe("opencode-wave: exit-code rule", () => {
 
   it("the failure summary stays FAILED", () => {
     expect(waveSummaryLine(2, false, 2, 0)).toContain("smoke:opencode:wave FAILED");
+  });
+});
+
+describe("opencode-wave: phases after a phase-2 quota wall (d4 c01-f2)", () => {
+  it("a provider quota wall in phase 2 stops phases 3 and 4", () => {
+    const wall = '{"type":"provider.go-active","message":"FreeLimitGoActiveError"}';
+    expect(waveFollowUpPhases(wall)).toEqual([]);
+  });
+
+  it("a phase-2 run that reached the model keeps phases 3 and 4", () => {
+    expect(waveFollowUpPhases(undefined)).toEqual(["phase-3", "phase-4"]);
   });
 });

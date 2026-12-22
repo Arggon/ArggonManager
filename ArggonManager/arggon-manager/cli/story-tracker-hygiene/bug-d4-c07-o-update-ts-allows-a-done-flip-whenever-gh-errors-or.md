@@ -44,3 +44,47 @@ expected: if the claim is true, a gh failure returns null (the guard passes) and
 observed: `gh fails (exit 3) -> null`; `gh answers, open PR -> {"open":true,"reason":"an open PR (#731, ...) still targets branch 'feat/task-x' ..."}`; vitest: `Tests 5 passed` including "allows the flip when gh fails (graceful degradation)", "allows the flip when execGh is not injected (graceful degradation)" and "refuses the flip when an open PR targets the item's branch".
 exit: 0
 does NOT prove: that the acceptance-checklist gate fails open too — it still applies (the refusal paths are separate, `lib/src/update.ts:586-622`). The record shows the degradation as intended (`update.ts:54-58` and the test header at `cli/src/update.test.ts:279-283`); classified on the behavior: a done flip proceeds while PR state is unknown. Real callers: `arggon update <id> --status done` (and its MCP/native equivalents) on a machine without gh/auth, or with execGh not injected.
+
+### 2026-12-22 @arggon-delivery-lead
+verdict: approve (done-flip PR guard fails closed on unknown GitHub PR state; done surfaces wire execGh, non-GitHub origins stay allowed)
+reviewed: 4853f470c3f4c874cb99b0ac10a1fb727e13ab3b
+risk triage: `risk-security` — T1 human gate. PR #941 is open and approved by the lead; it stops at the human gate awaiting the owner's acceptance and an authenticated GitHub review before merge.
+Note: PR #938 (`bug-d4-c07-f4`, also `risk-security`, parked at the same gate) edits the same guard in `lib/src/update.ts` on current main; both are open and need a rebase when the first one lands.
+No separate verifier ran for this verdict; the delivery lead executed the probe below at the reviewed head. The other evidence blocks are the maker's report carried verbatim.
+
+### the guard tests pass at the reviewed head
+command: `cd /mnt/datos/Projects/ArggonManager-bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or && TMPDIR=/tmp/opencode/arggon-d4-c07-o-lead ./node_modules/.bin/vitest run cli/src/update.test.ts -t "done flip merge-ownership guard"`
+expected: all seven guard tests pass
+observed: `Tests  7 passed | 17 skipped (24)`
+exit: 0
+does NOT prove: a live authenticated `gh` query (gh mocked) or non-GitHub production wiring
+
+### red — new refusal tests fail on pre-fix kernel
+command: `TMPDIR=/tmp/opencode/arggon-d4-c07-o ./node_modules/.bin/vitest run cli/src/update.test.ts -t "done flip merge-ownership guard"` (cwd `/mnt/datos/Projects/ArggonManager-bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or`, tests edited, kernel pre-fix)
+expected: omitted execGh, gh failure, and unparseable gh output tests fail because old code allows the flip
+observed: `Tests  3 failed | 4 passed | 17 skipped (24)`; all three `expected [Function] to throw an error` at `cli/src/update.test.ts:372`, `:436`, `:452`
+exit: 1
+does NOT prove: TUI/board/native wiring or non-GitHub behavior
+
+### green — guard tests at committed head
+command: `TMPDIR=/tmp/opencode/arggon-d4-c07-o ./node_modules/.bin/vitest run cli/src/update.test.ts -t "done flip merge-ownership guard"` (cwd `/mnt/datos/Projects/ArggonManager-bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or`)
+expected: all 7 guard tests pass
+observed: `Test Files  1 passed (1)`; `Tests  7 passed | 17 skipped (24)`
+exit: 0
+does NOT prove: a live authenticated GitHub gh query (gh mocked)
+
+### gate — validate, build, lint, structure, check:plugin
+command: `npm run arggon -- validate && npm run build && npm run lint && npm run lint:structure && npm run test:structure && npm run check:plugin` (cwd worktree)
+expected: all green; bundle matches source
+observed: `arggon validate: ok (0 warning(s), convention v5)`; `build:plugin — 52 modules inlined, 610608 bytes`; eslint clean; ast-grep scan clean; `test result: ok. 5 passed; 0 failed`; `check:plugin` exit 0 after commit (`git diff --exit-code` clean)
+exit: 0
+does NOT prove: runtime behavior or plugin behavior inside OpenCode
+
+### gate — full npm test
+command: `TMPDIR=/tmp/opencode/arggon-d4-c07-o npm test` (cwd worktree)
+expected: green apart from known local TUI pty failures
+observed: `Test Files  2 failed | 187 passed (189)`; `Tests  6 failed | 4123 passed | 1 skipped (4130)`; 4 tui failures match `smoke/fixtures/paired-ablation/baseline-tui-failures.txt`; 3 `cli/src/prose-format.test.ts` 30s timeouts (reran alone: `3 failed | 4 passed` in 161.22s; item tree excluded; no prose docs touched)
+exit: 1
+does NOT prove: prose-format timeouts are pre-existing on base (no base comparison run)
+
+- read: `lib/src/update.ts` (`prOpenForBranch` returns `open`/`none`/`unknown`; `detectRepo` separates non-GitHub origins as known `none`; the guard refuses `unknown` with an actionable `gh auth status` remedy), the `execGh` wiring in `cli/src/board-serve.ts`, `cli/src/tui.ts` and `opencode/plugins/arggon/index.ts` (CLI and MCP already injected it), the regenerated bundle, the tests (omitted execGh, gh error, unparseable output, non-GitHub control), and the item-file tick diff (claim frontmatter plus two exact flips only after the blank-line cleanup in `4853f470c`).
