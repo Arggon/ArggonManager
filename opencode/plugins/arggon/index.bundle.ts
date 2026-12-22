@@ -8429,6 +8429,9 @@ function runValidate(opts) {
             if (loaded.reason === "no-frontmatter" && isItemFilePosition(file)) {
                 push(errors, rel, "missing required YAML frontmatter: a work item file must start with a `---` block carrying at least `type`, `id` and `status`", "MISSING_FRONTMATTER");
             }
+            else if (loaded.reason === "no-type" && isItemFilePosition(file)) {
+                push(errors, rel, "missing required frontmatter field `type`: a work item file at a reserved position must carry `type`, `id` and `status` in its `---` block", "MISSING_FRONTMATTER");
+            }
             continue;
         }
         if (loaded.kind === "fatal") {
