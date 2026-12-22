@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch
 title: "the PR guard is skipped entirely when item.branch is unset, codifying an unchecked done flip. (d4 review finding c07-f4)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch
 parent: story-tracker-hygiene
 labels: [review, d4, risk-security]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T19:43:03.378Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch
 ---
 ## Context
 
