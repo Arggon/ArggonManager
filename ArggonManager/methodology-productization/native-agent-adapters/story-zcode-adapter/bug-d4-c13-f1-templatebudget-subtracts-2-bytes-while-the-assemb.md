@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-d4-c13-f1-templatebudget-subtracts-2-bytes-while-the-assemb
 title: "templateBudget subtracts 2 bytes while the assembled contract adds 3, allowing a 1-byte overflow (d4 review finding c13-f1)"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: story-zcode-adapter
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-22"
-claimed_at: "2026-12-22T20:10:46.920Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c13-f1-templatebudget-subtracts-2-bytes-while-the-assemb
 ---
 ## Context
