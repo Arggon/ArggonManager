@@ -325,27 +325,28 @@ export function validateOperation(opts: { cwd: string }): CommandOutcome<Validat
       errors: result.errors,
       warnings: result.warnings,
     };
-    // Same envelope shape as the CLI: the shared base + the payload, with the
-    // error field when validation failed (envelope ok flips to false and the
-    // CLI exits non-zero; tool surfaces map it to a tool error).
-    const envelope = successEnvelope(
-      "validate",
-      {
-        ...payload,
-        ...(result.errors.length > 0
-          ? {
-              error: {
-                message: `validate failed with ${result.errors.length} error(s)`,
-                code: "VALIDATE_FAILED",
-              },
-            }
-          : {}),
-      },
-      result.conventionVersion,
-    );
-    return result.errors.length === 0
-      ? { ok: true, envelope: envelope as KernelSuccessEnvelope<ValidatePayload>, exitCode: 0 }
-      : { ok: false, envelope: envelope as KernelFailureEnvelope<ValidatePayload>, exitCode: 1 };
+    if (result.errors.length > 0) {
+      return {
+        ok: false,
+        envelope: failEnvelope({
+          command: "validate",
+          message: `validate failed with ${result.errors.length} error(s)`,
+          code: "VALIDATE_FAILED",
+          conventionVersion: result.conventionVersion,
+          payload,
+        }) as KernelFailureEnvelope<ValidatePayload>,
+        exitCode: 1,
+      };
+    }
+    return {
+      ok: true,
+      envelope: successEnvelope(
+        "validate",
+        payload,
+        result.conventionVersion,
+      ) as KernelSuccessEnvelope<ValidatePayload>,
+      exitCode: 0,
+    };
   } catch (err) {
     return fail("validate", opts.cwd, "VALIDATE_FAILED", err);
   }

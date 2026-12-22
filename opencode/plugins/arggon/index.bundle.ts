@@ -4997,6 +4997,17 @@ function compactWorkItem(item) {
 function emitJson(obj) {
     process.stdout.write(`${JSON.stringify(obj)}\n`);
 }
+const ENVELOPE_IDENTITY_KEYS = new Set(["ok", "schemaVersion", "conventionVersion", "command"]);
+function payloadWithoutEnvelopeIdentity(payload) {
+    if (!payload)
+        return {};
+    const out = {};
+    for (const [key, value] of Object.entries(payload)) {
+        if (!ENVELOPE_IDENTITY_KEYS.has(key))
+            out[key] = value;
+    }
+    return out;
+}
 function failEnvelope(opts) {
     const error = { message: opts.message };
     if (opts.code !== undefined) {
@@ -5007,7 +5018,7 @@ function failEnvelope(opts) {
         schemaVersion: exports.JSON_SCHEMA_VERSION,
         conventionVersion: opts.conventionVersion ?? convention_js_1.CONVENTION_VERSION_DEFAULT,
         command: opts.command,
-        ...(opts.payload ?? {}),
+        ...payloadWithoutEnvelopeIdentity(opts.payload),
         error,
     };
 }
@@ -5021,7 +5032,7 @@ function successEnvelope(command, payload = {}, conventionVersion = convention_j
         schemaVersion: exports.JSON_SCHEMA_VERSION,
         conventionVersion,
         command,
-        ...payload,
+        ...payloadWithoutEnvelopeIdentity(payload),
     };
 }
 function successJson(command, payload = {}, conventionVersion = convention_js_1.CONVENTION_VERSION_DEFAULT) {
@@ -5577,20 +5588,24 @@ function validateOperation(opts) {
             errors: result.errors,
             warnings: result.warnings,
         };
-        const envelope = (0, json_js_1.successEnvelope)("validate", {
-            ...payload,
-            ...(result.errors.length > 0
-                ? {
-                    error: {
-                        message: `validate failed with ${result.errors.length} error(s)`,
-                        code: "VALIDATE_FAILED",
-                    },
-                }
-                : {}),
-        }, result.conventionVersion);
-        return result.errors.length === 0
-            ? { ok: true, envelope: envelope, exitCode: 0 }
-            : { ok: false, envelope: envelope, exitCode: 1 };
+        if (result.errors.length > 0) {
+            return {
+                ok: false,
+                envelope: (0, json_js_1.failEnvelope)({
+                    command: "validate",
+                    message: `validate failed with ${result.errors.length} error(s)`,
+                    code: "VALIDATE_FAILED",
+                    conventionVersion: result.conventionVersion,
+                    payload,
+                }),
+                exitCode: 1,
+            };
+        }
+        return {
+            ok: true,
+            envelope: (0, json_js_1.successEnvelope)("validate", payload, result.conventionVersion),
+            exitCode: 0,
+        };
     }
     catch (err) {
         return fail("validate", opts.cwd, "VALIDATE_FAILED", err);
