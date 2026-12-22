@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c15-f4-no-baseline-with-baseline-file-prints-baseline-no
 title: "`--no-baseline` with --baseline <file> prints \"baseline not found: undefined\" (d4 review finding c15-f4)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c15-f4-no-baseline-with-baseline-file-prints-baseline-no
 parent: tooling-and-environment
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T22:02:19.394Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c15-f4-no-baseline-with-baseline-file-prints-baseline-no
 ---
 ## Context
 
@@ -26,8 +30,8 @@ does NOT prove: that the flags are commonly combined
 
 ## Acceptance
 
-- [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
-- [ ] The pull request names this item and the d4 finding `c15-f4` in its body
+- [x] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
+- [x] The pull request names this item and the d4 finding `c15-f4` in its body
 
 ### 2026-12-21 @arggon-delivery-lead
 second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
