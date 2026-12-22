@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled
 title: "`classifyReleaseEntry` never rejects done/cancelled items, so `cleanup --release` can force-delete an unmerged branch of a done item (d4 review finding c11-f2)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled
 parent: parallel-worktree-runtime-isolation-ports-state-services
 labels: [review, d4, risk-destructive]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T19:43:10.453Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled
 ---
 ## Context
 
