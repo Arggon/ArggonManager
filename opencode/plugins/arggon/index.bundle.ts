@@ -1049,6 +1049,12 @@ function classifyReleaseEntry(item, root, gitRunner, request) {
         entry.reason = "no worktree recorded on the item (nothing to release)";
         return entry;
     }
+    if (exports.CLEANUP_TERMINAL_STATUSES.has(item.status)) {
+        entry.reason =
+            `item is ${item.status} — terminal items are not released; their remedy is ` +
+                "`--prune` (arggon cleanup --prune), whose merge gate protects unmerged work";
+        return entry;
+    }
     if ((0, status_js_1.isClaimed)(item.type, item.status, item.assignee)) {
         entry.reason =
             `item is still claimed by ${item.assignee} — drop the claim first ` +

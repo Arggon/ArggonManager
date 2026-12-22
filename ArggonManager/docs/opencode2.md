@@ -226,12 +226,13 @@ record`; the record pins the branch, so it goes before `deleted branch`),
 
   `cleanup({ release: "<id>" })` is the other arm of the same domain — the
   inverse of `start` for a claim that was dropped
-  (bug-unclaim-leaves-worktree-record-without-reaper). Three refusals, in the
-  shared kernel rule `classifyReleaseEntry`: the item is still claimed
-  (**unconditional**), another identity's stamp shows a live writer, or the
-  worktree has uncommitted/untracked content (refused before anything is
-  reaped, so a failed release keeps the stamp and env file; the stamp is reaped
-  only after an observed removal). A recorded path that is no longer a live
+  (bug-unclaim-leaves-worktree-record-without-reaper). Four refusals, in the
+  shared kernel rule `classifyReleaseEntry`: the item is terminal
+  (`done`/`cancelled`, whose remedy is `--prune`, merge-gated), the item is
+  still claimed (**unconditional**), another identity's stamp shows a live
+  writer, or the worktree has uncommitted/untracked content (refused before
+  anything is reaped, so a failed release keeps the stamp and env file; the
+  stamp is reaped only after an observed removal). A recorded path that is no longer a live
   worktree — missing on disk, or a leftover directory whose gitdir link is gone
   — is a stale record for the release too
   (bug-cleanup-release-stale-record-wedge): the domain removal is skipped

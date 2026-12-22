@@ -652,8 +652,9 @@ export function classifyCleanupEntry(
  * work whose branch is integrated into the base (terminal status + merge), while
  * a release reaps an ABANDONED claim (any status, branch merged or not). The
  * two never compete for one item in one run — the CLI refuses `--release`
- * together with `--prune`. A terminal item is therefore NOT this path: its
- * remedy is `--prune`, whose merge gate protects unmerged work.
+ * together with `--prune`. A terminal item is therefore NOT this path: it is
+ * refused here, and its remedy is `--prune`, whose merge gate protects
+ * unmerged work (bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled).
  */
 export type ReleaseRequest = {
   /**
@@ -949,8 +950,9 @@ function staleRecordBranch(
 
 /**
  * Classify ONE item for release. The order is the contract: recorded path →
- * still claimed → filesystem state (existence, liveness) → branch → ONE
- * porcelain probe feeding the live-writer gate and the removal-blocking gate.
+ * terminal status → still claimed → filesystem state (existence, liveness) →
+ * branch → ONE porcelain probe feeding the live-writer gate and the
+ * removal-blocking gate.
  * Every refusal carries a `reason`; every releasable entry carries the `action`
  * the surface performs.
  *
@@ -1002,6 +1004,16 @@ export function classifyReleaseEntry(
   };
   if (path === "") {
     entry.reason = "no worktree recorded on the item (nothing to release)";
+    return entry;
+  }
+  if (CLEANUP_TERMINAL_STATUSES.has(item.status)) {
+    // Terminal work is prune's, never release's: prune is merge-gated, while
+    // a release force-deletes the branch. Releasing a done/cancelled item
+    // would discard an unmerged branch the merge gate exists to protect
+    // (bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled).
+    entry.reason =
+      `item is ${item.status} — terminal items are not released; their remedy is ` +
+      "`--prune` (arggon cleanup --prune), whose merge gate protects unmerged work";
     return entry;
   }
   if (isClaimed(item.type, item.status, item.assignee)) {
