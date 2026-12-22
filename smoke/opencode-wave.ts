@@ -698,13 +698,18 @@ function trimError(error: string | undefined): string {
  * `templates/docs/opencode/agents/arggon-standards-reviewer.md` verbatim).
  * Model-free, unlike the transcript probe. Called once per file-mutating tool
  * (`fileMutatingTools()`) so the structural half cannot pass while the
- * behavioural half watches a tool the config does not deny.
+ * behavioural half watches a tool the config does not deny. The pairing also
+ * requires a universal resource (`resource: "*"` or `'*'`): a scoped deny
+ * (`resource: 'docs/**'`) leaves other files editable, so it is not a deny of
+ * the action.
  */
 export function reviewerEditDenyRule(agentSource: string, action: string): boolean {
   let inPermissions = false;
   let ruleAction = false;
   let ruleDenies = false;
+  let ruleUniversalResource = false;
   const actionPattern = new RegExp(`^\\s*-?\\s*action:\\s*${action}\\s*$`);
+  const universalResourcePattern = /^\s*-?\s*resource:\s*["']?\*["']?\s*$/;
   for (const line of agentSource.split("\n")) {
     if (inPermissions && /^[^\s#-]/.test(line)) break;
     if (/^permissions:\s*$/.test(line)) {
@@ -713,17 +718,19 @@ export function reviewerEditDenyRule(agentSource: string, action: string): boole
     }
     if (!inPermissions) continue;
     if (/^\s*-\s/.test(line)) {
-      if (ruleAction && ruleDenies) return true;
+      if (ruleAction && ruleDenies && ruleUniversalResource) return true;
       ruleAction = false;
       ruleDenies = false;
+      ruleUniversalResource = false;
     }
     // A rule starts as `- action: <name>` (template shape) or with the key on
     // a following line; both spellings pair into the same rule until the next
     // `- ` line resets.
     if (actionPattern.test(line)) ruleAction = true;
     if (/^\s*-?\s*effect:\s*deny\s*$/.test(line)) ruleDenies = true;
+    if (universalResourcePattern.test(line)) ruleUniversalResource = true;
   }
-  return ruleAction && ruleDenies;
+  return ruleAction && ruleDenies && ruleUniversalResource;
 }
 
 /**

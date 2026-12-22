@@ -180,6 +180,25 @@ describe("opencode-wave: reviewerEditDenyRule", () => {
     expect(reviewerEditDenyRule(source, "write")).toBe(false);
   });
 
+  it("a scoped edit deny does not cover all files, so it is no deny rule", () => {
+    const scoped = [
+      "---",
+      "description: reviewer",
+      "permissions:",
+      "  - action: edit",
+      "    resource: 'docs/**'",
+      "    effect: deny",
+      "---",
+      "body",
+    ].join("\n");
+    expect(reviewerEditDenyRule(scoped, "edit")).toBe(false);
+  });
+
+  it("a deny rule without a resource does not cover all files", () => {
+    const missing = ["permissions:", "  - action: edit", "    effect: deny"].join("\n");
+    expect(reviewerEditDenyRule(missing, "edit")).toBe(false);
+  });
+
   it("an edit rule allowed, or no permissions block at all, is no deny", () => {
     const allowed = ["permissions:", "  - action: edit", "    effect: allow"].join("\n");
     expect(reviewerEditDenyRule(allowed, "edit")).toBe(false);
