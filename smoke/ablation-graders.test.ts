@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   baseCommitReadable,
@@ -228,18 +228,28 @@ describe("T3 registration — the defect patch reproduces the record's red state
   const scratchGit = (scratch: string, args: string[]) =>
     spawnSync("git", args, { cwd: scratch, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 
+  const scratchNodeArgs = (scratch: string, entry: string, args: string[]) => [
+    "--import",
+    join(scratch, "node_modules/tsx/dist/loader.mjs"),
+    "--import",
+    join(scratch, "test/kernel-source-resolve.mjs"),
+    entry,
+    ...args,
+  ];
+
   const scratchRunners = (scratch: string) => {
-    const spawnThrough = (extra: string[], cwd: string) => {
-      const proc = spawnSync(
-        process.execPath,
-        [join(repoRoot, "node_modules/tsx/dist/cli.mjs"), ...extra],
-        { cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
-      );
+    const spawnThrough = (entry: string, args: string[], cwd: string) => {
+      const proc = spawnSync(process.execPath, scratchNodeArgs(scratch, entry, args), {
+        cwd,
+        encoding: "utf8",
+        timeout: 120_000,
+        maxBuffer: 16 * 1024 * 1024,
+      });
       return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
     };
     return {
       runCli: (args: string[], cwd: string) =>
-        spawnThrough([join(scratch, "cli/src/cli.ts"), ...args], cwd),
+        spawnThrough(join(scratch, "cli/src/cli.ts"), args, cwd),
       runMcp: (
         scriptPath: string,
         serverPath: string,
@@ -247,7 +257,7 @@ describe("T3 registration — the defect patch reproduces the record's red state
         type: string,
         title: string,
         parent: string,
-      ) => spawnThrough([scriptPath, serverPath, cwd, type, title, parent], cwd),
+      ) => spawnThrough(scriptPath, [serverPath, cwd, type, title, parent], cwd),
     };
   };
 
@@ -265,22 +275,6 @@ describe("T3 registration — the defect patch reproduces the record's red state
         ctx.skip(present.reason);
         return;
       }
-      // The scratch has no node_modules of its own; its tsx resolution runs
-      // through the repo's. That shortcut is exact only while the pinned
-      // base's non-test sources match the repo's — assert it before probing.
-      const drifted = spawnSync(
-        "git",
-        ["diff", "--name-only", base, "HEAD", "--", "lib/src", "cli/src"],
-        { cwd: repoRoot, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 },
-      )
-        .stdout.split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line !== "" && !/\.test\.tsx?$/.test(line));
-      expect(
-        drifted,
-        `non-test sources drifted since the pinned base (${drifted.join(", ")}) — the repo-node_modules shortcut is no longer exact; re-pin the probe`,
-      ).toEqual([]);
-
       const scratch = mkdtempSync(join(tmpdir(), "t3-defect-base-"));
       try {
         const clone = scratchGit(scratch, ["clone", "--no-hardlinks", "--quiet", repoRoot, "."]);
@@ -298,6 +292,22 @@ describe("T3 registration — the defect patch reproduces the record's red state
           return;
         }
         symlinkSync(join(repoRoot, "node_modules"), join(scratch, "node_modules"));
+
+        // The node_modules symlink provides only third-party packages (tsx
+        // included). The scratch's own kernel-source hook resolves
+        // @arggondev/lib to the scratch checkout's lib/src/index.ts, so a
+        // drifted working tree never leaks into the probe — prove that exact resolution
+        // through the same loader/hook argv the probe children use.
+        const resolved = spawnSync(
+          process.execPath,
+          scratchNodeArgs(scratch, "--input-type=module", [
+            "-e",
+            'console.log(import.meta.resolve("@arggondev/lib"))',
+          ]),
+          { cwd: scratch, encoding: "utf8" },
+        );
+        expect(resolved.status, resolved.stderr).toBe(0);
+        expect(resolved.stdout.trim()).toBe(pathToFileURL(join(scratch, "lib/src/index.ts")).href);
 
         // RED: apply the fixture patch (before it exists, apply fails and the
         // probe runs on the unpatched base — the defect is not reproduced).
