@@ -180,6 +180,7 @@ __arggonEdges.set("lib/src/update.ts\u0000./relations.js", "lib/src/relations.ts
 __arggonEdges.set("lib/src/update.ts\u0000./rules.js", "lib/src/rules.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./sanitize.js", "lib/src/sanitize.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./status.js", "lib/src/status.ts")
+__arggonEdges.set("lib/src/update.ts\u0000./sync-types.js", "lib/src/sync-types.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./tracker-commit.js", "lib/src/tracker-commit.ts")
 __arggonEdges.set("lib/src/validate.ts\u0000./convention.js", "lib/src/convention.ts")
 __arggonEdges.set("lib/src/validate.ts\u0000./ids.js", "lib/src/ids.ts")
@@ -7578,7 +7579,7 @@ function parseLog(out) {
 __arggonModules.set("lib/src/update.ts", (exports, require, module) => {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.prOpenForBranch = prOpenForBranch;
+exports.prOpenForItem = prOpenForItem;
 exports.parseCsvList = parseCsvList;
 exports.runUpdate = runUpdate;
 exports.maybeCommitUpdate = maybeCommitUpdate;
@@ -7600,16 +7601,19 @@ const issue_roundtrip_js_1 = require("./issue-roundtrip.js");
 const convention_js_1 = require("./convention.js");
 const sanitize_js_1 = require("./sanitize.js");
 const get_open_prs_js_1 = require("./get-open-prs.js");
+const sync_types_js_1 = require("./sync-types.js");
 const GATE_ALLOWS = { gated: false };
-function prOpenForBranch(branch, cwd, execGh) {
+function prOpenForItem(item, cwd, execGh) {
     try {
         const prs = (0, get_open_prs_js_1.getOpenPRs)(null, cwd, execGh);
-        const match = prs.find((pr) => pr.headRefName === branch);
+        const match = item.branch
+            ? prs.find((pr) => pr.headRefName === item.branch)
+            : prs.find((pr) => (0, sync_types_js_1.branchReferencesItem)(pr.headRefName, item.id));
         if (!match)
             return null;
         return {
             open: true,
-            reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${branch}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
+            reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${match.headRefName}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
         };
     }
     catch {
@@ -7854,8 +7858,8 @@ function runUpdate(opts) {
         else if (gated) {
             throw new Error(`cannot mark '${id}' done: the acceptance checklist in the item's live '## Acceptance' section still has unchecked boxes. Tick every box there, or pass --waive "<reason>" to record a dated waiver`);
         }
-        const prGuard = flippingToDone && gatedLeaf && item.branch && opts.execGh !== undefined
-            ? prOpenForBranch(item.branch, opts.cwd, opts.execGh)
+        const prGuard = flippingToDone && gatedLeaf && opts.execGh !== undefined
+            ? prOpenForItem(item, opts.cwd, opts.execGh)
             : null;
         if (prGuard?.open) {
             throw new Error(`cannot mark '${id}' done: ${prGuard.reason} Merge the PR (or close it), then flip done; never leave a reviewed PR unmerged without a named blocker on its item.`);

@@ -289,8 +289,8 @@ describe("done flip merge-ownership guard", () => {
     });
   }
 
-  /** Claimed task, ticked acceptance, branch `fix/bug-x`, GitHub origin. */
-  function primed(dir: string): string {
+  /** Claimed task, ticked acceptance, optional branch (default `fix/bug-x`), GitHub origin. */
+  function primed(dir: string, options: { branch?: string | null } = {}): string {
     runInit({ dir, force: false });
     runCreate({ cwd: dir, type: "initiative", title: "Launch MVP", now: NOW });
     runCreate({ cwd: dir, type: "epic", title: "Auth", parent: "launch-mvp", now: NOW });
@@ -310,12 +310,13 @@ describe("done flip merge-ownership guard", () => {
       id: "rate-limit",
       now: NOW,
     });
+    const branch = options.branch === undefined ? "fix/bug-x" : options.branch;
     runUpdate({
       cwd: dir,
       id: task.id,
       status: "in_progress",
       assignee: "arggon",
-      branch: "fix/bug-x",
+      ...(branch !== null ? { branch } : {}),
       now: NOW,
     });
     satisfyAcceptance(dir, task.id);
@@ -372,48 +373,42 @@ describe("done flip merge-ownership guard", () => {
     expect(result.item.status).toBe("done");
   });
 
-  it("allows the flip when the item has no branch and does not call gh", () => {
+  it("refuses the flip when the item has no branch and an open PR names the item id", () => {
     const dir = mkdtempSync(join(tmpdir(), "arggon-merge-guard-"));
-    runInit({ dir, force: false });
-    runCreate({ cwd: dir, type: "initiative", title: "Launch MVP", now: NOW });
-    runCreate({ cwd: dir, type: "epic", title: "Auth", parent: "launch-mvp", now: NOW });
-    runCreate({
-      cwd: dir,
-      type: "story",
-      title: "Login",
-      parent: "auth",
-      id: "story-login",
-      now: NOW,
-    });
-    const task = runCreate({
-      cwd: dir,
-      type: "task",
-      title: "Rate limiting",
-      parent: "story-login",
-      id: "rate-limit",
-      now: NOW,
-    });
-    runUpdate({
-      cwd: dir,
-      id: task.id,
-      status: "in_progress",
-      assignee: "arggon",
-      now: NOW,
-    });
-    satisfyAcceptance(dir, task.id);
-    withGithubOrigin(dir);
+    const id = primed(dir, { branch: null });
     const execGh = vi.fn(() =>
-      JSON.stringify([{ number: 1, title: "unrelated", headRefName: "other-branch" }]),
+      JSON.stringify([{ number: 7, title: "Rate limiting", headRefName: "feat/task-rate-limit" }]),
+    );
+    expect(() =>
+      runUpdate({
+        cwd: dir,
+        id,
+        status: "done",
+        now: LATER,
+        execGh: execGh as unknown as typeof execFileSync,
+      }),
+    ).toThrow(/targets branch 'feat\/task-rate-limit'/);
+    expect(itemStatus(dir, id)).toBe("in_progress");
+  });
+
+  it("allows the flip when the item has no branch and no open PR names the item id", () => {
+    const dir = mkdtempSync(join(tmpdir(), "arggon-merge-guard-"));
+    const id = primed(dir, { branch: null });
+    const execGh = vi.fn(() =>
+      JSON.stringify([
+        { number: 1, title: "unrelated", headRefName: "other-branch" },
+        { number: 2, title: "near miss", headRefName: "feat/task-rate-limiter" },
+      ]),
     );
     const result = runUpdate({
       cwd: dir,
-      id: task.id,
+      id,
       status: "done",
       now: LATER,
       execGh: execGh as unknown as typeof execFileSync,
     });
     expect(result.item.status).toBe("done");
-    expect(execGh).not.toHaveBeenCalled();
+    expect(execGh).toHaveBeenCalled();
   });
 
   it("allows the flip when gh fails (graceful degradation)", () => {
