@@ -262,3 +262,12 @@ does NOT prove: the full suite; CI's `cli` job owns that, and it is the gate tha
 
 - the one copy that is no longer byte-identical is that report, by two placeholders; no finding, claim, command or exit code changed.
 - acceptance: rows 1 to 9 met; nine flips.
+
+### 2026-12-22 @arggon-delivery-lead
+decided: option A, per-role `model` for the reviewer. Provenance: product owner approved the Planboard plan rev 32, semanticRev 19, 2026-12-22.
+
+Recommendation quoted verbatim:
+> SÍ, opción A. Medido en d4: un revisor de otra familia, incluso de nivel flash, coincidió con 3 de 17 veredictos y sus 56 hallazgos se confirmaron por ejecución (17 defectos de producto, confirmados dos veces). El schema de OpenCode acepta modelo por agente, así que es una capacidad del adaptador y no una regla nueva
+
+Risks quoted verbatim:
+> Cuatro condiciones: (1) opt-in y sin default en la plantilla, este repo lo fija en su propia config; (2) arrancar después de arreglar los 17 defectos; (3) pre-registrar la medida antes de prenderlo: cobertura de al menos 27 de 30 revisiones y cada hallazgo adjudicado por ejecución; (4) el veredicto sigue siendo del lead. En contra: 13 de 69 hallazgos del revisor flash eran falsos positivos, la cuota semanal puede dejar huecos de cobertura, y el prompt de revisión viaja a un segundo proveedor
