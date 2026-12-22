@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an
 title: "`quotaReason` inspects `event.part?.state?.error`, so an ordinary tool error whose text matches `QUOTA_ERROR` is misclassified as a quota wall. (d4 review finding c01-f3)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an
 parent: methodology-improvements
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T22:33:05.834Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an
 ---
 ## Context
 
@@ -26,8 +30,8 @@ does NOT prove: that such a tool error occurs in a real run; only that the class
 
 ## Acceptance
 
-- [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
-- [ ] The pull request names this item and the d4 finding `c01-f3` in its body
+- [x] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
+- [x] The pull request names this item and the d4 finding `c01-f3` in its body
 
 ### 2026-12-21 @arggon-delivery-lead
 second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
