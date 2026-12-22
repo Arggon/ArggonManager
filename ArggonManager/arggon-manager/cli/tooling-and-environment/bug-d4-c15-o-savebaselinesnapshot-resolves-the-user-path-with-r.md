@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c15-o-savebaselinesnapshot-resolves-the-user-path-with-r
 title: "saveBaselineSnapshot resolves the user path with resolve(repoRoot, file) and writes it unchecked, allowing escape (d4 review finding c15-o)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c15-o-savebaselinesnapshot-resolves-the-user-path-with-r
 parent: tooling-and-environment
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T22:47:42.523Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c15-o-savebaselinesnapshot-resolves-the-user-path-with-r
 ---
 ## Context
 
