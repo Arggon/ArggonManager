@@ -136,6 +136,43 @@ describe("opencode-wave: quotaReason", () => {
   });
 });
 
+describe("opencode-wave: quotaReason ignores tool-result errors (d4 c01-f3)", () => {
+  it("a tool-result error whose text matches QUOTA_ERROR is not a provider wall", () => {
+    const stdout =
+      '{"part":{"type":"tool","tool":"bash","state":{"status":"error","error":"rate limit reached in tool"}}}';
+    expect(quotaReason(stdout, "")).toBeUndefined();
+  });
+
+  it("a transcript tool_use event error is not a provider wall either", () => {
+    const stdout = JSON.stringify({
+      type: "tool_use",
+      part: { tool: "bash", state: { status: "error", error: "usage limit reached in shell" } },
+    });
+    expect(quotaReason(stdout, "")).toBeUndefined();
+  });
+
+  it("a provider error event after a matching tool error still classifies as the wall", () => {
+    const stdout = [
+      '{"part":{"type":"tool","tool":"bash","state":{"status":"error","error":"rate limit reached in tool"}}}',
+      JSON.stringify({
+        type: "error",
+        error: { name: "AI.Error.QuotaExceeded", message: "weekly token quota exhausted" },
+      }),
+    ].join("\n");
+    const reason = quotaReason(stdout, "");
+    expect(reason).toContain("QuotaExceeded");
+    expect(reason).not.toContain("rate limit reached in tool");
+  });
+
+  it("a quota-looking top-level error on a non-error event is not a provider wall", () => {
+    const stdout = JSON.stringify({
+      type: "tool_use",
+      error: "AI.Error.QuotaExceeded: stray top-level text on a non-error event",
+    });
+    expect(quotaReason(stdout, "")).toBeUndefined();
+  });
+});
+
 describe("opencode-wave: subagentSessionId", () => {
   it("reads the old quoted relay shape and the v2.6.6 prose shape", () => {
     expect(
