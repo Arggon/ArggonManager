@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c01-f1-reviewereditdenyrule-pairs-an-action-with-effect
 title: "`reviewerEditDenyRule` pairs an action with `effect: deny` but never verifies the rule's resource covers all files. (d4 review finding c01-f1)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c01-f1-reviewereditdenyrule-pairs-an-action-with-effect
 parent: methodology-improvements
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T20:10:54.113Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c01-f1-reviewereditdenyrule-pairs-an-action-with-effect
 ---
 ## Context
 
