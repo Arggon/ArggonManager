@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-d4-c15-f2-writefilesync-in-savebaselinesnapshot-is-unguarded
 title: writeFileSync in saveBaselineSnapshot is unguarded (d4 review finding c15-f2)
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: tooling-and-environment
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-22"
-claimed_at: "2026-12-22T21:23:50.712Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c15-f2-writefilesync-in-savebaselinesnapshot-is-unguarded
 ---
 ## Context

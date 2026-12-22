@@ -458,6 +458,17 @@ function fillSlots(template: string, slots: Record<string, string>): string {
   return out;
 }
 
+/** Frame around the clipped template and the boundary block. */
+const CONTRACT_SEPARATOR = "\n\n";
+const CONTRACT_TERMINATOR = "\n";
+const CONTRACT_FRAME_BYTES =
+  Buffer.byteLength(CONTRACT_SEPARATOR, "utf8") + Buffer.byteLength(CONTRACT_TERMINATOR, "utf8");
+
+/** Assemble the rendered contract from the clipped template and boundary block. */
+function assembleContract(filled: string, block: string): string {
+  return `${filled.trimEnd()}${CONTRACT_SEPARATOR}${block}${CONTRACT_TERMINATOR}`;
+}
+
 /**
  * The command: derive the goal-mode contract for one claimed item. Pure read —
  * the item file, the template and the caller's checkout, nothing else.
@@ -509,10 +520,11 @@ export function runGoal(opts: GoalOptions): GoalResult {
   const verification = goal.verification.map((line, i) => `${i + 1}. ${line}`).join("\n");
   const block = renderBoundaryBlock(goal);
   // Budget the FILLED TEMPLATE so the appended boundaries always survive: the
-  // cap can shrink adopter prose, never the hard rules.
+  // cap can shrink adopter prose, never the hard rules. The subtracted frame is
+  // measured from the same assembly layout, so budget and contract cannot drift.
   const templateBudget = Math.max(
     1024,
-    MAX_GOAL_CONTRACT_BYTES - Buffer.byteLength(block, "utf8") - 2,
+    MAX_GOAL_CONTRACT_BYTES - Buffer.byteLength(block, "utf8") - CONTRACT_FRAME_BYTES,
   );
   const filled = clip(
     fillSlots(template.body, {
@@ -524,7 +536,7 @@ export function runGoal(opts: GoalOptions): GoalResult {
     }),
     templateBudget,
   ).text;
-  const contract = `${filled.trimEnd()}\n\n${block}\n`;
+  const contract = assembleContract(filled, block);
 
   return {
     id: item.id,
