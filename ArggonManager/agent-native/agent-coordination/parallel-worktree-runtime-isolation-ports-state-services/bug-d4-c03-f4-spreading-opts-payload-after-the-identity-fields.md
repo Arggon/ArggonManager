@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c03-f4-spreading-opts-payload-after-the-identity-fields
 title: spreading `opts.payload` after the identity fields lets a caller overwrite envelope identity fields (and `ok`). (d4 review finding c03-f4)
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c03-f4-spreading-opts-payload-after-the-identity-fields
 parent: parallel-worktree-runtime-isolation-ports-state-services
 labels: [review, d4, risk-compatibility]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T19:42:36.180Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c03-f4-spreading-opts-payload-after-the-identity-fields
 ---
 ## Context
 
