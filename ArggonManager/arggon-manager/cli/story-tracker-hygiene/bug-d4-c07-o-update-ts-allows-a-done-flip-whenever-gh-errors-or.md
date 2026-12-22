@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or
 title: "update.ts allows a done flip whenever gh errors or execGh is omitted, recreating the unlinked flip/merge hole. (d4 review finding c07-o)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or
 parent: story-tracker-hygiene
 labels: [review, d4, risk-security]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T20:10:32.323Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or
 ---
 ## Context
 
