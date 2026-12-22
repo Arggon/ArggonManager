@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-d4-c05-f2-a-valid-item-file-with-a-bom-prefixed-frontmatter
 title: a valid item file with a BOM-prefixed frontmatter block is reported MISSING_FRONTMATTER at a reserved position. (d4 review finding c05-f2)
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: story-spec-pipeline
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-22"
-claimed_at: "2026-12-22T19:42:48.416Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c05-f2-a-valid-item-file-with-a-bom-prefixed-frontmatter
 ---
 ## Context
