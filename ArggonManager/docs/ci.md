@@ -342,6 +342,7 @@ three groups — **new breakage** (exits 1, this is what a maintainer must
 triage), **standing baseline** (the checks the snapshot already records as
 failing, reported with their count so a red suite never reads green) and
 **fixed since baseline**. `--baseline <file>` overrides the path and `--no-baseline`
-restores raw behavior. Refresh the snapshot only from an alone run on `main`
+restores raw behavior; combining the two is rejected as an argument error.
+Refresh the snapshot only from an alone run on `main`
 (`--save-baseline <file>`), with the model and commit it was measured with
 recorded inside.
