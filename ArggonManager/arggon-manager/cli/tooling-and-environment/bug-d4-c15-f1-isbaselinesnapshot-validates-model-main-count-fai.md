@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c15-f1-isbaselinesnapshot-validates-model-main-count-fai
 title: isBaselineSnapshot validates model/main/count/failing but never requires schemaVersion or count === failing.length (d4 review finding c15-f1)
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c15-f1-isbaselinesnapshot-validates-model-main-count-fai
 parent: tooling-and-environment
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T20:11:01.392Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c15-f1-isbaselinesnapshot-validates-model-main-count-fai
 ---
 ## Context
 
