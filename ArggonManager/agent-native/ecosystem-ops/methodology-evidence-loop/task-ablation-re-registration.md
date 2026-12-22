@@ -220,3 +220,12 @@ decide: d8, does the ablation continue with a third pre-registration on refusal-
 ### handoff 2026-12-21 @arggon-delivery-lead — next: Parked on decision d8 (brief on this item): on A, author refusal-tempting fixture tasks and pre-register a third time, after the 17 confirmed defects are fixed; on B or silence from 2027-01-20, drop …
 - branch: main
 - open questions: d8 open (default B on 2027-01-20); the maker session is not dispatched under the arggon-maker contract (bug filed); the marker phrase false positive (bug filed)
+
+### 2026-12-22 @arggon-delivery-lead
+decided: A, not now, narrower. Provenance: product owner approved the Planboard plan rev 32, semanticRev 19, 2026-12-22.
+
+Recommendation quoted verbatim:
+> SÍ a A, pero no ahora y más estrecha. Dos pilotos (18 corridas) muestran que la narrativa histórica no ayuda en tareas rutinarias, y agents.md está en su tope de bytes: esa narrativa es el lugar para recuperar presupuesto si se prueba que no protege
+
+Risks quoted verbatim:
+> Condiciones: (1) prerrequisitos: los 17 defectos arreglados, d7 corriendo, los dos bugs abiertos del harness cerrados y el maker bajo el contrato arggon-maker; (2) diseño estrecho: brazo A contra brazo C, una tarea que tiente una transición prohibida, 3 pruebas por brazo (6 corridas), con los rechazos del kernel como grader; (3) regla pre-registrada: más rechazos en C que en A convierte esa regla en un rechazo del kernel con remedio o en un test, y después se corta la prosa; rechazos iguales, se corta el pasaje por el loop normal; (4) caducidad 2027-02-15: sin los prerrequisitos, se abandona con el registro. Es un diseño conservador: solo puede equivocarse hacia conservar texto
