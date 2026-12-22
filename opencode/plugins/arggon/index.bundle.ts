@@ -4683,8 +4683,9 @@ function softTryLoadItem(filePath) {
             issues: [{ code: "READ_FAILED", message: err instanceof Error ? err.message : String(err) }],
         };
     }
-    if (!raw.startsWith("---"))
+    if (!raw.replace(/^\uFEFF/, "").startsWith("---")) {
         return { kind: "skip", reason: "no-frontmatter" };
+    }
     let data;
     let body;
     try {
