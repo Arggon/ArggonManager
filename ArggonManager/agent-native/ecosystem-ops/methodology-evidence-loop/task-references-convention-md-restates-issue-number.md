@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-references-convention-md-restates-issue-number
 title: references/convention.md restates an issue number
+assignee: arggon-delivery-lead
+branch: feat/task-references-convention-md-restates-issue-number
 parent: methodology-evidence-loop
 labels: [docs]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-23"
+claimed_at: "2026-12-23T19:26:46.427Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-references-convention-md-restates-issue-number
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-references-convention-md-restates-issue-number.md
