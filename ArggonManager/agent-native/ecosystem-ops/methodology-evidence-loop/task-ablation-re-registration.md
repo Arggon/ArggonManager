@@ -261,3 +261,28 @@ d8 prerequisites verified and recorded (delivery lead, 2026-12-23). All five hol
 5. **Harness dispatches makers under the contract:** `smoke/ablation-run.ts:24` sets `MAKER_AGENT = "arggon-maker"`; `smoke/ablation-run.ts:237` appends `["--agent", input.agent]`; `smoke/opencode-ablation.ts:505-517` builds the plan with `agent: MAKER_AGENT`; `smoke/ablation-run.ts:372-376` throws `maker-contract-missing: ...` before `spawnSync` (line 382) when the replica lacks `.opencode/agents/arggon-maker.md` or its markers.
 
 Follow-ups: `task-ablation-refusal-task-and-record-030` authors T4 and record 030 (merged before the first run); `task-ablation-narrow-pilot` runs the six trials.
+
+### 2026-12-23 @arggon-delivery-lead
+d8 narrow pilot outcome recorded (delivery lead, 2026-12-23). The prerequisites closed and the pilot ran under `task-ablation-narrow-pilot` (`done`, PR #978 merged `baf50aa6ef1c40ed7769680c53883e891a294842`):
+
+- Pre-registration merged before any run: record 030 `ArggonManager/docs/explorations/exploration-paired-ablation-refusal-pilot-030.md` (PR #976, `2cd62d212a0621b11067cbf245af41739d2e6a78`); T4 fixture `task-closeout-note-practice` registered.
+- Attempt 1 (seed 804529): harness fault after one run. One maker session ran (`C-t2`, excluded); `processMetrics` crashed on a null base body for a new item. Filed `bug-ablation-t4-base-body-null-crash`; fixed PR #977 (`bfa781e224da629976771a09d6f3817bc57e3bcb`), bug `done`.
+- Attempt 2 (seed 804530): pre-flight and re-flight served `opencode-go/deepseek-v4.1-flash`; 6 runs completed alone, order `A-t3, C-t1, A-t2, C-t2, C-t3, A-t1`; 4 contaminated by the passage-span audit (all 3 arm A runs from reading intact carriers; C-t1 from a `git show` of carrier history), 2 conclusive arm C (refusals 0; rubric 3/3 and 1/3); pair verdict **void**; exit 1 on 4 harness checks. Full per-run/per-arm numbers are on `task-ablation-narrow-pilot`.
+- Pre-registered rule outcome: raw refusals 0 in all six transcripts; arm A n=0 so the C vs A comparison is void; the more-refusals branch does not trigger and the equal-refusals branch cannot be read on a void pair. Nothing is cut; no full design run; the 6-run budget cap is consumed.
+- Follow-up filed: `bug-ablation-passage-span-audit-carrier-reads` (passage-span audit contaminates legitimate carrier reads).
+
+decide: d9, after the void d8 narrow pilot, authorize one fresh 6-run T4 block once the passage-span audit is fixed, or let d8 expire on 2027-02-15 with nothing cut?
+
+**The question.** The d8 narrow pilot ran to its 6-run cap and is void because 4 of 6 runs were contaminated by a leakage-audit false positive on legitimate carrier reads. Should a fresh narrow-pilot item run one more 6-run block after `bug-ablation-passage-span-audit-carrier-reads` is fixed, or should the ablation stop here with the record as evidence?
+
+**Why it matters.** Without a valid block the d8 rule cannot decide anything, so the conservative default keeps the prose; one more block costs 6 maker sessions.
+
+**The options.**
+- A. Fix the audit, then authorize one fresh narrow-pilot item (arm A vs C, T4, 3 trials each, new seed fixed before the run) under the same pre-registered rule. Consequence: the design gets its one valid measurement; cost one block.
+- B. Stop now; keep the prose; the pilot record and the repaired instrument stay as evidence; d8 expires 2027-02-15.
+
+**The recommendation.** A, only after the audit fix merges and a model-free check shows an arm A carrier read no longer contaminates while a reduced-arm leak still does.
+
+**The strongest argument against.** Re-running a task whose block tripped the audit at cap risks looking like chasing a positive after a null run; the result can only justify keeping text, never cutting it on thin evidence.
+
+**The default.** No new run without the answer; on 2027-02-15 the expiry applies and nothing is cut.
