@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-references-convention-md-restates-issue-number
 title: references/convention.md restates an issue number
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [docs]
 created: "2026-12-21"
 updated: "2026-12-23"
-claimed_at: "2026-12-23T19:26:46.427Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-references-convention-md-restates-issue-number
 ---
 <!--
