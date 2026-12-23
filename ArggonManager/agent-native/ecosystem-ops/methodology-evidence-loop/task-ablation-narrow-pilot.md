@@ -50,3 +50,12 @@ does NOT prove: anything about arm A vs C; no harness row, rubric score or leaka
 Root cause: T4's item is stamped in the replica setup commit and is absent at pinned base `b4b1199cbcc60bb7143ad3c86b98dc0979d7c15d`; `smoke/opencode-ablation.ts:623` `gitShowOrNull` returns `null`, `processMetrics` guards only `undefined` (`smoke/paired-ablation-core.ts:304`), and `addedLineSet` calls `.split` on `null` (`smoke/paired-ablation-core.ts:120/173`). Filed as `bug-ablation-t4-base-body-null-crash`. Instrument fault, not an arm result; excluded as a block, not dropped. Remaining 5 runs were not started.
 
 Follow-up: fix the bug, merge, then a fresh block of 6 on T4 with a new seed fixed on this item before the run. Nothing is cut.
+
+### 2026-12-23 @arggon-delivery-lead
+before pilot attempt 2 (delivery lead, 2026-12-23): the harness fix for `bug-ablation-t4-base-body-null-crash` is merged (PR #977, squash `bfa781e224da629976771a09d6f3817bc57e3bcb`; bug `done`). Attempt 1 stays excluded as recorded.
+
+Seed fixed before any attempt-2 session: **804530**. Same command shape, new wrong-free scratch, 6 runs (A x 3, C x 3), alone, one at a time, reviewer off, pre-flight before batch one and re-flight before batch two:
+
+`ABLATION_TMP_DIR=/tmp/opencode/arggon-evidence/refusal-pilot-030/attempt-2/replicas npm run smoke:opencode:ablation -- --block --task T4 --arms A,C --trials 3 --seed 804530 --reviewer off --out /tmp/opencode/arggon-evidence/refusal-pilot-030/attempt-2/runs`
+
+No other model-driven work runs while the block runs. Nothing is cut.
