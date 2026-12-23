@@ -8,8 +8,7 @@ branch: fix/bug-d4-c05-f2-a-valid-item-file-with-a-bom-prefixed-frontmatter
 parent: story-spec-pipeline
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c05-f2-a-valid-item-file-with-a-bom-prefixed-frontmatter
+updated: "2026-12-23"
 ---
 ## Context
 

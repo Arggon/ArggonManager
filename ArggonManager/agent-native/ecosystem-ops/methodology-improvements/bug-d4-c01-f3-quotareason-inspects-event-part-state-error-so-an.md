@@ -8,8 +8,7 @@ branch: fix/bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an
 parent: methodology-improvements
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c01-f3-quotareason-inspects-event-part-state-error-so-an
+updated: "2026-12-23"
 ---
 ## Context
 

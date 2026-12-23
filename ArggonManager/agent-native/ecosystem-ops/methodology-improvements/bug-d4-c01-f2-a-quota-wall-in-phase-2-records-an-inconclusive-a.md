@@ -8,8 +8,7 @@ branch: fix/bug-d4-c01-f2-a-quota-wall-in-phase-2-records-an-inconclusive-a
 parent: methodology-improvements
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c01-f2-a-quota-wall-in-phase-2-records-an-inconclusive-a
+updated: "2026-12-23"
 ---
 ## Context
 

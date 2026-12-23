@@ -87,3 +87,9 @@ exit: 1
 does NOT prove: full suite green; the 4 tui failures were not re-run on base this session, names match pinned baseline in `ArggonManager/docs/specs/spec-paired-ablation-harness-025.md`.
 
 - read: `lib/src/update.ts` (`prOpenForItem` using `branchReferencesItem` when `item.branch` is unset; guard runs for every gated leaf when `execGh` is injected; `gh` failure degradation unchanged), the updated tests in `cli/src/update.test.ts` and `cli/src/issue-roundtrip.test.ts`, the one-sentence `docs/agents.md` update, the regenerated bundle, and the item-file tick diff (claim frontmatter plus two exact flips only).
+
+### 2026-12-23 @Arggon
+accept: approve (owner, recorded on his instruction 2026-12-23)
+
+- PR #938: verdict approve (done-flip PR guard now matches a branchless leaf by item id; tests and doc statement travel with it) bound to reviewed head 877d3c7a1; T1 (`risk-security`); CI green on the branch head.
+- `lib/src/update.ts` guard runs for every leaf done flip; a leaf with no recorded branch matches its PR by item id; tests red on the base and green at the head.

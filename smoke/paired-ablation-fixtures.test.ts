@@ -1,8 +1,14 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { extractHeadings, headingCoverageFaults } from "./paired-ablation-core.js";
+import {
+  extractHeadings,
+  headingCoverageFaults,
+  markerPhraseSurvivors,
+} from "./paired-ablation-core.js";
 import { loadFixtures } from "./ablation-fixtures.js";
+import { baseCommitReadable } from "./ablation-graders.js";
 import { t3StampFaults } from "./ablation-replica.js";
 import { datedMakerComments, reportBlocks } from "./self-verification-blocks.js";
 
@@ -92,6 +98,74 @@ describe("AC 3 — passage and marker sets are self-consistent", () => {
 });
 
 describe("AC 9 — the marker grep set covers every carrier, and AC 5 — the prompt is clean", () => {
+  const repoRoot = resolve(import.meta.dirname, "..");
+  const allMarkers = [
+    ...new Set(fixtures.cutSheet.carriers.flatMap((carrier) => fixtures.markersFor(carrier.path))),
+  ];
+  const excludedPaths = [...fixtures.carrierPaths(), ...fixtures.removedPaths];
+
+  function baseTreeFiles(base: string): Array<{ path: string; text: string }> {
+    const list = spawnSync("git", ["ls-tree", "-r", "-z", "--name-only", base], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    expect(list.status, list.stderr).toBe(0);
+    const paths = (list.stdout ?? "").split("\0").filter((path) => path !== "");
+    const batch = spawnSync("git", ["cat-file", "--batch"], {
+      cwd: repoRoot,
+      input: paths.map((path) => `${base}:${path}\n`).join(""),
+      maxBuffer: 128 * 1024 * 1024,
+    });
+    expect(batch.status, batch.stderr?.toString("utf8")).toBe(0);
+    const out: Array<{ path: string; text: string }> = [];
+    const buffer = batch.stdout as Buffer;
+    let offset = 0;
+    while (offset < buffer.length) {
+      const headerEnd = buffer.indexOf(0x0a, offset);
+      if (headerEnd === -1) break;
+      const header = buffer.subarray(offset, headerEnd).toString("utf8");
+      offset = headerEnd + 1;
+      const match = /^[0-9a-f]+ blob (\d+)$/.exec(header);
+      expect(match, header).not.toBeNull();
+      const size = Number(match![1]);
+      out.push({
+        path: paths[out.length]!,
+        text: buffer.subarray(offset, offset + size).toString("utf8"),
+      });
+      offset += size + 1;
+    }
+    expect(out).toHaveLength(paths.length);
+    return out;
+  }
+
+  it("the phrase scan faults on a marker phrase surviving in a file no arm cuts", () => {
+    expect(
+      markerPhraseSurvivors(
+        [
+          { path: "carrier.md", text: "the shared synthetic phrase" },
+          { path: "ArggonManager/docs/json-output.md", text: "the shared synthetic phrase" },
+        ],
+        ["the shared synthetic phrase"],
+        ["carrier.md"],
+      ),
+    ).toEqual(['ArggonManager/docs/json-output.md: "the shared synthetic phrase"']);
+  });
+
+  it("no phrase marker occurs in the base tree outside the carriers and pinned removed notes", (ctx) => {
+    const readable = baseCommitReadable(repoRoot, fixtures.cutSheet.baseCommit);
+    if (!readable.ok) {
+      ctx.skip(readable.reason);
+      return;
+    }
+    const survivors = markerPhraseSurvivors(
+      baseTreeFiles(fixtures.cutSheet.baseCommit),
+      allMarkers,
+      excludedPaths,
+    );
+    expect(survivors).toEqual([]);
+  });
+
   it("every carrier with passages contributes markers", () => {
     for (const carrier of fixtures.cutSheet.carriers) {
       if (carrier.passages.length > 0) expect(fixtures.markersFor(carrier.path)).not.toEqual([]);

@@ -28,6 +28,11 @@ import {
 } from "@arggondev/lib";
 import { bundledTemplatesDir, packageRoot } from "./package-assets.js";
 import { agentForTemplate, type AgentId, OPENCODE_CONFIG_CANDIDATES } from "./adapters.js";
+import {
+  assertValidOpenCodeModel,
+  openCodeAgentIdForDest,
+  readOpenCodeAgentModels,
+} from "./opencode-agent-model.js";
 
 // The OpenCode config candidates moved to the adapter registry when
 // `--agents` needed them (task-adapter-selection-flags); re-exported here
@@ -802,12 +807,49 @@ export function renderWorkflowPin(content: string, version: string): string {
  *    which is exactly the "never seen" reading the block exists to distinguish
  *    from "seen and ignored".
  */
+const AGENT_MODEL_PLACEHOLDER = "{{AGENT_MODEL_LINE}}";
+const AGENT_MODEL_PLACEHOLDER_LINE = /^[ \t]*\{\{AGENT_MODEL_LINE\}\}[ \t]*\r?\n/gm;
+
+/**
+ * Render the optional `model:` frontmatter line
+ * (task-reviewer-per-role-model): the template carries the placeholder on
+ * its own line and no model value of its own; an adopter with no configured
+ * model loses the whole line (byte-identical output to before this seam), and
+ * a configured model becomes `model: <provider/model[#variant]>`.
+ */
+function renderAgentModelPlaceholder(
+  content: string,
+  agentModel: string | null | undefined,
+): string {
+  if (!content.includes(AGENT_MODEL_PLACEHOLDER)) return content;
+  if (agentModel === undefined || agentModel === null || agentModel === "") {
+    return content
+      .replace(AGENT_MODEL_PLACEHOLDER_LINE, "")
+      .replaceAll(AGENT_MODEL_PLACEHOLDER, "");
+  }
+  const model = assertValidOpenCodeModel(agentModel, "agent model");
+  return content.replaceAll(AGENT_MODEL_PLACEHOLDER, `model: ${model}`);
+}
+
+/** Resolve one destination's configured OpenCode agent model, if any. */
+function agentModelForDest(dest: string, models: Record<string, string>): string | undefined {
+  const agentId = openCodeAgentIdForDest(dest);
+  return agentId === null ? undefined : models[agentId];
+}
+
 export function renderDocPlaceholders(
   content: string,
-  vars: { projectName: string; year: number; arggonVersion?: string },
+  vars: {
+    projectName: string;
+    year: number;
+    arggonVersion?: string;
+    /** Per-role model rendered into the optional `model:` line, when configured. */
+    agentModel?: string | null;
+  },
 ): string {
+  const rendered = renderAgentModelPlaceholder(content, vars.agentModel);
   return renderWorkflowPin(
-    content
+    rendered
       .replaceAll("{{PROJECT_NAME}}", vars.projectName)
       .replaceAll("{{YEAR}}", String(vars.year))
       .replaceAll("<arggonVersion>", vars.arggonVersion ?? arggonVersion()),
@@ -1015,9 +1057,11 @@ export function renderGeneratedDoc(opts: {
     if (!existsSync(path)) return null;
     if (opts.projectName === null) return null; // project-name-unrecoverable
     const raw = readFileSync(path, "utf8");
+    const agentModel = agentModelForDest(opts.dest, readOpenCodeAgentModels(opts.root));
     const vars = {
       projectName: opts.projectName ?? basename(opts.root),
       year: (opts.now ?? new Date()).getFullYear(),
+      ...(agentModel !== undefined ? { agentModel } : {}),
     };
     const rendered = renderDocPlaceholders(raw, vars);
     // Mirror generateDocs' marker convention: doc templates are stamped with
@@ -1360,6 +1404,11 @@ export function planGenerateDocs(opts: GenerateDocsOptions): DocsPlan {
     projectName: nameRes.name ?? basename(opts.root),
     year: new Date().getFullYear(),
   };
+  // Per-role agent models come from the repo's own OpenCode config
+  // (task-reviewer-per-role-model); an invalid value throws here, before any
+  // plan decision is returned, so `arggon init` rejects it instead of writing
+  // a guessed render.
+  const agentModels = readOpenCodeAgentModels(opts.root);
   const entries: DocsPlanEntry[] = [];
 
   const stamp = (
@@ -1550,7 +1599,11 @@ export function planGenerateDocs(opts: GenerateDocsOptions): DocsPlan {
         dest,
         rel,
         `docs/${rel}`,
-        () => renderDocPlaceholders(raw, vars),
+        () =>
+          renderDocPlaceholders(raw, {
+            ...vars,
+            agentModel: agentModelForDest(dest, agentModels),
+          }),
         raw.includes("{{PROJECT_NAME}}"),
       ),
     );

@@ -345,4 +345,5 @@ failing, reported with their count so a red suite never reads green) and
 restores raw behavior; combining the two is rejected as an argument error.
 Refresh the snapshot only from an alone run on `main`
 (`--save-baseline <file>`), with the model and commit it was measured with
-recorded inside.
+recorded inside. The save target must resolve inside the repository root: an
+absolute path or `../` traversal that escapes the checkout is refused.

@@ -96,7 +96,8 @@
  * rejected as an argument error. With a baseline only NEW
  * breakage exits 1; standing failures read but pass, with their count in the
  * summary so a red suite never reads green. A partial `OPENCODE_SMOKE_ONLY`
- * run compares a subset, so pass `--no-baseline` there.
+ * run compares a subset, so pass `--no-baseline` there. `--save-baseline`
+ * targets must resolve inside the repository root; escaping paths are refused.
  *
  * Deliberately NOT part of `npm test`: CI has no `opencode` binary. Run with
  * `npm run smoke:opencode`; set `ARGON_SMOKE_KEEP=1` to keep fixtures even on
@@ -132,7 +133,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createHermeticHome,
@@ -2389,9 +2390,26 @@ export function readSmokeBaselineSnapshot(file: string): SmokeBaselineSnapshot {
   }
 }
 
-/** Write a snapshot to `file`; throws with the path in the message on failure. */
-export function writeSmokeBaselineSnapshot(file: string, snapshot: SmokeBaselineSnapshot): string {
+/**
+ * Resolve a `--save-baseline` target against the repo root and refuse paths
+ * that escape it. `resolve(repoRoot, file)` accepts absolute paths and `../`
+ * traversal, so an unchecked write could land anywhere the invoking user can
+ * write; containment mirrors the tracker commit guard's root-relative check.
+ */
+function resolveSmokeBaselineTarget(file: string): string {
   const abs = resolve(repoRoot, file);
+  const rel = relative(repoRoot, abs);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(
+      `baseline path ${file} resolves to ${abs}, outside repository root ${repoRoot}; pass a path inside the repository`,
+    );
+  }
+  return abs;
+}
+
+/** Write a snapshot to `file` inside the repo root; throws with the path in the message on failure. */
+export function writeSmokeBaselineSnapshot(file: string, snapshot: SmokeBaselineSnapshot): string {
+  const abs = resolveSmokeBaselineTarget(file);
   try {
     writeFileSync(abs, serializeSmokeBaseline(snapshot), { encoding: "utf8" });
   } catch (err) {

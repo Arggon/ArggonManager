@@ -88,3 +88,9 @@ exit: 1
 does NOT prove: prose-format timeouts are pre-existing on base (no base comparison run)
 
 - read: `lib/src/update.ts` (`prOpenForBranch` returns `open`/`none`/`unknown`; `detectRepo` separates non-GitHub origins as known `none`; the guard refuses `unknown` with an actionable `gh auth status` remedy), the `execGh` wiring in `cli/src/board-serve.ts`, `cli/src/tui.ts` and `opencode/plugins/arggon/index.ts` (CLI and MCP already injected it), the regenerated bundle, the tests (omitted execGh, gh error, unparseable output, non-GitHub control), and the item-file tick diff (claim frontmatter plus two exact flips only after the blank-line cleanup in `4853f470c`).
+
+### 2026-12-23 @Arggon
+accept: approve (owner, recorded on his instruction 2026-12-23)
+
+- PR #941: verdict approve (done-flip PR guard fails closed on unknown GitHub PR state; done surfaces wire execGh, non-GitHub origins stay allowed) bound to reviewed head 4853f470c; T1 (`risk-security`); CI green on the branch head.
+- `lib/src/update.ts`: the done-flip guard fails closed on unknown PR state; tests red on the base and green at the head.

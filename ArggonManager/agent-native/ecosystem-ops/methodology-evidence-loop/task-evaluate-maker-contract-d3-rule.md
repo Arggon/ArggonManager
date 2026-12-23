@@ -88,3 +88,7 @@ does NOT prove: who ran the worker sessions; it proves the item record does not 
 Answer: no. The window does not measure the contract: 0 of 19 items carry a maker-authored self-verification block and no item was worked by a dispatched `arggon-maker`.
 
 Rule amendment, dated 2026-12-22 (never rewriting the earlier text above). The window opened at the 2026-12-21 merge is declared not applicable once the measurement above confirms it: it does not measure the contract. The new window opens at the first item worked by a dispatched `arggon-maker`. Due condition: 30 items in the new window, or 2027-03-01, whichever comes first. Opening this window requires a lead whose subagent allow-list includes `arggon-maker`; this orchestrator's does not (only `build`, `explore` and `comment-sicko`), so the window stays closed until the owner enables that dispatch or the work runs under such a lead.
+
+### 2026-12-23 @arggon-delivery-lead
+### 2026-12-23 @arggon-delivery-lead
+blocker stands as of 2026-12-23: `arggon-maker` is not in this orchestrator's subagent allow-list (`~/.config/opencode/agents/poteto-agent.md` allows only `build`, `explore`, `comment-sicko`), so no dispatched `arggon-maker` opens the d3 measurement window; the item stays parked until the owner enables it.

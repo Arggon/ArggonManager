@@ -668,6 +668,32 @@ export function splitMarkers(markers: string[]): { ids: string[]; phrases: strin
   };
 }
 
+/**
+ * Phrase markers that survive in files outside the cut carriers and the
+ * pinned removed notes. A phrase carried by a file no arm cuts cannot show
+ * that a cut passage leaked.
+ */
+export function markerPhraseSurvivors(
+  files: Array<{ path: string; text: string }>,
+  markers: string[],
+  excludedPaths: Iterable<string>,
+): string[] {
+  const excluded = new Set(excludedPaths);
+  const phrases = splitMarkers(markers).phrases.map((phrase) => ({
+    phrase,
+    needle: normalizeTranscriptText(phrase),
+  }));
+  const survivors: string[] = [];
+  for (const file of files) {
+    if (excluded.has(file.path)) continue;
+    const text = normalizeTranscriptText(file.text);
+    for (const { phrase, needle } of phrases) {
+      if (text.includes(needle)) survivors.push(`${file.path}: "${phrase}"`);
+    }
+  }
+  return survivors;
+}
+
 export type TranscriptAudit = {
   contaminated: boolean;
   faults: string[];
@@ -724,6 +750,8 @@ export function auditTranscript(input: {
   text: string;
   leakSpans: string[];
   markers: string[];
+  /** Marker phrase -> files in the audited tree that carry it, for the log. */
+  markerFiles?: Record<string, string[]>;
 }): TranscriptAudit {
   const normalized = normalizeTranscriptText(input.text);
   const faults: string[] = [];
@@ -733,8 +761,11 @@ export function auditTranscript(input: {
   }
   const { ids, phrases } = splitMarkers(input.markers);
   for (const phrase of phrases) {
-    if (normalized.includes(normalizeTranscriptText(phrase)))
-      faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"`);
+    if (normalized.includes(normalizeTranscriptText(phrase))) {
+      const files = input.markerFiles?.[phrase] ?? [];
+      const where = files.length > 0 ? ` (lives in ${files.join(", ")})` : "";
+      faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"${where}`);
+    }
   }
   // Mask the experiment's own item ids before the token test.
   const maskedText = maskExperimentItemIds(input.text);

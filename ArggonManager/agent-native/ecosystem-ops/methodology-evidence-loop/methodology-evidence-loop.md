@@ -167,3 +167,7 @@ Stage 4 close-out (delivery lead, 2026-12-21): the five decisions of the day rec
 - Cancelled: `task-maker-restatement-first-action` (decision d5), `task-paired-ablation-agent-directed-pilot-rerun` (superseded).
 - Pull requests merged this stage: #908, #909, #910, #911, #912, #913, #914, #919, #921, #922, #924, #925, #926, #927, #930, #931, #933; #918 open at its gate.
 - Two lessons this stage encodes in the record: workers run on their agent definition's model (24 child sessions ran otherwise before the correction), and a maker's self-report of a green check is not evidence until the command is run again (two false green reports, both caught by CI).
+
+### handoff 2026-12-23 @arggon-delivery-lead — next: Review the four parked T1/T2 PRs (#935, #938, #939, #941) at their human gates and keep PR #918 parked; start the d3 window only under a lead allowed to dispatch arggon-maker; track the d7 adoption m…
+- branch: main
+- open questions: T1/T2 human gates #935 #938 #939 #941 and PR #918; d3 window cannot open without argoned-maker dispatch; d8 pilot parked until 2027-02-15; bug-eval-harness-quotareason-misreads-tool-errors-as-quota-w…
