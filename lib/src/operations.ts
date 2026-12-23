@@ -22,6 +22,9 @@ import { homedir } from "node:os";
 import { classifyAcceptance, type AcceptanceState } from "./acceptance.js";
 import { classifyDecisionBrief, type DecisionBriefState } from "./brief.js";
 import { readConventionVersion } from "./convention.js";
+import { isRefusalError } from "./rules.js";
+import { currentFrictionContext } from "./friction-session.js";
+import { produceFrictionRecord } from "./friction-producer.js";
 import { toContractWorkItem } from "./contract.js";
 import { runCreate, type CreateOptions } from "./create.js";
 import { runComment, type CommentOptions, type CommentResult } from "./comment.js";
@@ -118,6 +121,17 @@ function fail<P extends EnvelopePayload = EnvelopePayload>(
   err: unknown,
 ): CommandOutcome<P> {
   const error = err instanceof Error ? err : new Error(String(err));
+  const ctx = currentFrictionContext();
+  produceFrictionRecord(
+    {
+      observation: "kernel refused",
+      command,
+      error: code,
+      kind: "refusal",
+      refusalClass: isRefusalError(error) ? error.refusalClass : "uncategorized",
+    },
+    { cwd, version: ctx.version },
+  );
   return {
     ok: false,
     envelope: failEnvelope({
@@ -325,27 +339,28 @@ export function validateOperation(opts: { cwd: string }): CommandOutcome<Validat
       errors: result.errors,
       warnings: result.warnings,
     };
-    // Same envelope shape as the CLI: the shared base + the payload, with the
-    // error field when validation failed (envelope ok flips to false and the
-    // CLI exits non-zero; tool surfaces map it to a tool error).
-    const envelope = successEnvelope(
-      "validate",
-      {
-        ...payload,
-        ...(result.errors.length > 0
-          ? {
-              error: {
-                message: `validate failed with ${result.errors.length} error(s)`,
-                code: "VALIDATE_FAILED",
-              },
-            }
-          : {}),
-      },
-      result.conventionVersion,
-    );
-    return result.errors.length === 0
-      ? { ok: true, envelope: envelope as KernelSuccessEnvelope<ValidatePayload>, exitCode: 0 }
-      : { ok: false, envelope: envelope as KernelFailureEnvelope<ValidatePayload>, exitCode: 1 };
+    if (result.errors.length > 0) {
+      return {
+        ok: false,
+        envelope: failEnvelope({
+          command: "validate",
+          message: `validate failed with ${result.errors.length} error(s)`,
+          code: "VALIDATE_FAILED",
+          conventionVersion: result.conventionVersion,
+          payload,
+        }) as KernelFailureEnvelope<ValidatePayload>,
+        exitCode: 1,
+      };
+    }
+    return {
+      ok: true,
+      envelope: successEnvelope(
+        "validate",
+        payload,
+        result.conventionVersion,
+      ) as KernelSuccessEnvelope<ValidatePayload>,
+      exitCode: 0,
+    };
   } catch (err) {
     return fail("validate", opts.cwd, "VALIDATE_FAILED", err);
   }

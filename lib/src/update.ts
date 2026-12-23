@@ -37,6 +37,7 @@ import { readConventionConfig } from "./convention.js";
 import { sanitizeHumanError } from "./sanitize.js";
 import { detectRepo } from "./detect-repo.js";
 import { getOpenPRs } from "./get-open-prs.js";
+import { branchReferencesItem } from "./sync-types.js";
 
 /**
  * The gate's "no opinion" verdict, for the transitions it does not gate (any
@@ -47,25 +48,28 @@ import { getOpenPRs } from "./get-open-prs.js";
 const GATE_ALLOWS: AcceptanceGateVerdict = { gated: false };
 
 /**
- * Merge-ownership close-out guard (bug-auto-merge-armed-not-merged).
+ * Merge-ownership close-out guard (bug-auto-merge-armed-not-merged,
+ * bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch).
  *
- * When a leaf is about to flip to `done` and its `branch` is set, refuse the
- * flip if an open GitHub PR still targets that branch — the flip and the merge
- * must not be two unlinked steps (the item could otherwise read `done` with
- * the change unmerged). Fails closed (bug-d4-c07-o-update-ts-allows-a-done-flip-
- * whenever-gh-errors-or): on a GitHub repository, when `execGh` is not supplied
- * or `gh` is unavailable / unauthenticated / errors / returns unparseable output,
- * PR state is UNKNOWN, not permission to flip — the caller refuses the flip with
- * an actionable error. A repository whose origin is not a GitHub remote is a
- * known "no GitHub PR" state (local-only/hermetic repos still close items), and
- * the acceptance-checklist gate remains a separate refusal path unchanged. The
+ * When a leaf is about to flip to `done`, refuse the flip if an open GitHub PR
+ * still targets its branch — or, when no branch is recorded, if an open PR's
+ * head branch names the item id (`branchReferencesItem`) — the flip and the
+ * merge must not be two unlinked steps (the item could otherwise read `done`
+ * with the change unmerged). Fails closed
+ * (bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or): on a
+ * GitHub repository, when `execGh` is not supplied or `gh` is unavailable /
+ * unauthenticated / errors / returns unparseable output, PR state is UNKNOWN,
+ * not permission to flip — the caller refuses the flip with an actionable
+ * error. A repository whose origin is not a GitHub remote is a known "no
+ * GitHub PR" state (local-only/hermetic repos still close items), and the
+ * acceptance-checklist gate remains a separate refusal path unchanged. The
  * issue-round-trip close remains best-effort; only this merge-ownership guard
  * fails closed.
  */
-export type PrOpenForBranchResult =
+export type PrOpenForItemResult =
   | {
       state: "open";
-      /** Human-readable reason when an open PR matches `branch`. */
+      /** Human-readable reason when an open PR matches the item's branch or id. */
       reason: string;
     }
   | { state: "none" }
@@ -74,11 +78,11 @@ export type PrOpenForBranchResult =
       /** Why PR state could not be determined (gh error, no executor, ...). */
       reason: string;
     };
-export function prOpenForBranch(
-  branch: string,
+export function prOpenForItem(
+  item: Pick<WorkItem, "id" | "branch">,
   cwd: string,
   execGh: typeof import("node:child_process").execFileSync | undefined,
-): PrOpenForBranchResult {
+): PrOpenForItemResult {
   const detected = detectRepo(cwd);
   // Not a GitHub repository (no origin, local bare remote, non-GitHub host):
   // no GitHub PR can target the branch, so this is a known "none", not a
@@ -93,11 +97,13 @@ export function prOpenForBranch(
   }
   try {
     const prs = getOpenPRs(`${detected.owner}/${detected.repo}`, cwd, execGh);
-    const match = prs.find((pr) => pr.headRefName === branch);
+    const match = item.branch
+      ? prs.find((pr) => pr.headRefName === item.branch)
+      : prs.find((pr) => branchReferencesItem(pr.headRefName, item.id));
     if (!match) return { state: "none" };
     return {
       state: "open",
-      reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${branch}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
+      reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${match.headRefName}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
     };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -643,18 +649,20 @@ export function runUpdate(opts: UpdateOptions): UpdateResult {
       );
     }
 
-    // Merge-ownership close-out (bug-auto-merge-armed-not-merged): refuse
+    // Merge-ownership close-out (bug-auto-merge-armed-not-merged,
+    // bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch): refuse
     // flipping a leaf to `done` while an open PR still targets its branch —
-    // arming auto-merge is not ensuring merge, and the flip and the merge are
-    // not two unlinked steps. Fails closed: unknown PR state (no gh executor,
-    // gh unavailable/unauthenticated/erroring) refuses the flip instead of
-    // letting it through (bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-
-    // gh-errors-or).
-    if (flippingToDone && gatedLeaf && item.branch) {
-      const prGuard = prOpenForBranch(item.branch, opts.cwd, opts.execGh);
+    // or, when no branch is recorded, while an open PR's head branch names the
+    // item id. Arming auto-merge is not ensuring merge, and the flip and the
+    // merge are not two unlinked steps. Fails closed: unknown PR state (no gh
+    // executor, gh unavailable/unauthenticated/erroring/unparseable) refuses
+    // the flip instead of letting it through
+    // (bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or).
+    if (flippingToDone && gatedLeaf) {
+      const prGuard = prOpenForItem(item, opts.cwd, opts.execGh);
       if (prGuard.state === "unknown") {
         throw new Error(
-          `cannot mark '${id}' done: cannot determine GitHub PR state for branch '${item.branch}' (${prGuard.reason}). Ensure the repo has a GitHub origin and \`gh\` is installed and authenticated (\`gh auth status\`), then retry; the merge-ownership guard fails closed so a done flip cannot bypass an open PR.`,
+          `cannot mark '${id}' done: cannot determine GitHub PR state for item '${item.id}' (${prGuard.reason}). Ensure the repo has a GitHub origin and \`gh\` is installed and authenticated (\`gh auth status\`), then retry; the merge-ownership guard fails closed so a done flip cannot bypass an open PR.`,
         );
       }
       if (prGuard.state === "open") {

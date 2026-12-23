@@ -5828,7 +5828,14 @@ export function argonToolDefinitions(
       }
       const callOptions =
         resolved.cwd === options.cwd ? options : { ...options, cwd: resolved.cwd }
-      const outcome = await spec.run(kernel, input ?? {}, callOptions, tool)
+      const sessionID = typeof tool?.sessionID === "string" ? tool.sessionID : undefined
+      const frictionCtx = {
+        session: sessionID ?? `native:${process.pid}`,
+        version: "unknown",
+      }
+      const outcome = await (typeof kernel.runFrictionContext === "function"
+        ? kernel.runFrictionContext(frictionCtx, () => spec.run(kernel, input ?? {}, callOptions, tool))
+        : spec.run(kernel, input ?? {}, callOptions, tool))
       const envelope = outcome.envelope as Record<string, unknown>
       if (!outcome.ok) throw new ArgonToolError(envelope)
       return { output: { ...envelope, ...trackerBindingReceipt(binding, mismatch) } }
