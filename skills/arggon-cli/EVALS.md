@@ -92,3 +92,11 @@ of per-trial pass rates (ddof=1) 0.000000 for both arms.
 correctly in all three trials with this model, so the skill shows no measurable
 lift on this round. No skill change was made here; the follow-up item (shrink
 or refocus `SKILL.md`) belongs to the delivery lead.
+
+## Unattended runs
+
+No workflow or script runs `skills/arggon-cli/evals/run.mjs` unattended today; it is a
+manual maintainer command. Any future unattended runner that invokes it must set
+`ARGGON_NO_FRICTION=1` in its environment, because the kernel refusal and eval
+producers write to the local friction log through the ambient state dir. The
+opt-out gates capture only; `arggon friction --report` stays discoverable.

@@ -36,6 +36,22 @@ cross-OS path normalization, secret shapes (private keys, `gh*_`, `sk-`, `npm_`,
 kept, query dropped), and a bounded pass that replaces wholesale any field more
 than 50% redacted.
 
+## Machine producers (stage 2)
+
+Two events append a record without an agent remembering to call `arggon friction`:
+
+- A **kernel refusal** appends one `refusal` record: `commandShape` is the
+  envelope's own command name, `errorCode` the envelope's error code, plus a
+  `refusalClass` (kebab-case rule name, or `uncategorized`). Never an item title,
+  a path or a secret.
+- An **eval FAIL** appends one ordinary capture record per failed case with
+  `--harness evals`, `--error EVAL_FAILED` and `--command "eval <case-id>"`.
+
+Both honor the opt-outs (`x-friction: false`, `ARGGON_NO_FRICTION=1`) and a
+per-session dedup: N identical refusals in one session yield one record. Capture
+is best-effort — an unwritable state dir never changes an envelope, an exit code
+or a refusal.
+
 ## Report
 
 ```bash

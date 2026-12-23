@@ -77,7 +77,7 @@ export { toContractWorkItem } from "./contract.js";
 
 // --- Rules (single source: rules.ts) ---------------------------------------
 
-export { assertUpdateRules } from "./rules.js";
+export { RefusalError, assertUpdateRules, isRefusalError } from "./rules.js";
 export type { CallerKind, UpdateIntent } from "./rules.js";
 export {
   ASSIGNEE_PATTERN,
@@ -267,6 +267,13 @@ export {
   resolveFrictionOptOut,
 } from "./friction-optout.js";
 export type { FrictionOptOut, FrictionOptOutSource } from "./friction-optout.js";
+export {
+  currentFrictionContext,
+  runFrictionContext,
+} from "./friction-session.js";
+export type { FrictionContext } from "./friction-session.js";
+export { produceFrictionRecord, resetFrictionDedup } from "./friction-producer.js";
+export type { FrictionProducerResult } from "./friction-producer.js";
 export {
   FRICTION_PUBLISH_FENCE_INFO,
   FRICTION_PUBLISH_LABEL,

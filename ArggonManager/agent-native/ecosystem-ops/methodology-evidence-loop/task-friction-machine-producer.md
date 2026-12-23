@@ -1,12 +1,15 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-friction-machine-producer
 title: "Friction machine producer: kernel refusals and eval failures append redacted records to the local friction log (decision d1, option B)"
+assignee: arggon-delivery-lead
+branch: feat/task-friction-machine-producer
 parent: methodology-evidence-loop
 labels: [friction, telemetry, methodology, risk-security, risk-compatibility]
 created: "2026-12-21"
 updated: "2026-12-21"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-friction-machine-producer
 ---
 # Friction machine producer: kernel refusals and eval failures append redacted records to the local friction log (decision d1, option B)
 
@@ -22,51 +25,112 @@ Order of work: (a) `bug-friction-test-writes-real-friction-log` is fixed and mer
 
 ## Acceptance
 
-- [ ] A refused `arggon update --status done` on a todo item appends exactly one refusal record and leaves the envelope and the exit code byte-identical to before the change
-- [ ] With either opt-out set (`x-friction: false` or `ARGGON_NO_FRICTION=1`), nothing is written
-- [ ] N identical refusals in one session produce one record under the stated dedup rule
-- [ ] An eval FAIL appends one record per failed case with stable fields
-- [ ] Redaction tests show no path, no secret and no item title text in any record of the new kinds
-- [ ] An unwritable state dir leaves the command's envelope, exit code and refusal unchanged and the command does not crash
-- [ ] No test writes outside a per-test temporary state dir
-- [ ] `arggon friction --report --json` classifies and fingerprints the new record kinds
-- [ ] The volume review is written on this item before the merge: records per 100 refusals and per eval run as measured, the dedup rule, and what happens at the log's line bound
-- [ ] The spec, the plan and the dated note on ADR 0024 are merged in the same PR, and the impact class is stated in the PR and on this item
-- [ ] `npm run check:plugin` and `npm run context:report -- --strict` exit 0 on the PR head
-
-### 2026-12-21 @ses_d67bb7834ffeeS4eWAdTHwklYK
-blocker named (delivery lead, Stage 4, 2026-12-21). Pull request #918 carries the spec, the plan, the ADR 0024 note and the implementation; the delivery lead approved it with evidence and wrote the volume review on the item's branch.
-This item is T1 (`risk-security`, `risk-compatibility`): it needs a recorded `accept:` comment from the product owner or a named human reviewer, and an authenticated GitHub review on #918, before it merges. The lead cannot supply either. On the branch the item reads `blocked` with that reason; on `main` it still reads unclaimed until the pull request merges.
-What a reviewer gets: 24 files, 969 insertions; one logic path (`lib/src/friction-producer.ts`) called from the kernel's `fail()` and from the eval runner through the capture that already existed; suite-level isolation so no test can reach the real log; the volume review's numbers on this item.
+- [x] A refused `arggon update --status done` on a todo item appends exactly one refusal record and leaves the envelope and the exit code byte-identical to before the change
+- [x] With either opt-out set (`x-friction: false` or `ARGGON_NO_FRICTION=1`), nothing is written
+- [x] N identical refusals in one session produce one record under the stated dedup rule
+- [x] An eval FAIL appends one record per failed case with stable fields
+- [x] Redaction tests show no path, no secret and no item title text in any record of the new kinds
+- [x] An unwritable state dir leaves the command's envelope, exit code and refusal unchanged and the command does not crash
+- [x] No test writes outside a per-test temporary state dir
+- [x] `arggon friction --report --json` classifies and fingerprints the new record kinds
+- [x] The volume review is written on this item before the merge: records per 100 refusals and per eval run as measured, the dedup rule, and what happens at the log's line bound
+- [x] The spec, the plan and the dated note on ADR 0024 are merged in the same PR, and the impact class is stated in the PR and on this item
+- [x] `npm run check:plugin` and `npm run context:report -- --strict` exit 0 on the PR head
 
 ### 2026-12-21 @arggon-delivery-lead
-re-verification of PR #918 on the configured model (delivery lead, Stage 4, 2026-12-21). A worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually) re-ran the item's gates and the eight acceptance probes at `aa353584a` (code head `7d454cde6`; the four later commits touch only this item's file) and re-read the diff against the review bar. Its report is at `/tmp/opencode/arggon-stage4/recheck/918/report.md`; its evidence blocks follow verbatim.
-
-Result. Every behavior the item asks for holds at the head: gates 1 to 9 exit 0; the two full `npm test` runs fail only on six tests that fail identically on `origin/main` on this host (four `cli/src/tui.test.ts` rendering tests and two native-tool tests whose needles embed a long `TMPDIR`), with 4,030 tests passing twice and the real log byte-identical throughout; probes 1 to 8 pass. One finding blocks under the review bar: the refusal producer and the report's new fields have no tests in the tree. The plan's T2 and T6 acceptance name them, and this item's rows 1, 2, 3, 5 and 8 ask for tests. The lead's verdict of earlier today ticked those rows on the maker's self-verification and on the lead's own probes, which prove the behavior but are not in the repository. Those five ticks were premature. A fix round adds the tests the plan names, and the verdict is re-posted bound to the new head; the item stays at its T1 human gate meanwhile.
-
-### the eight probes, in one line each (the worker's observed values)
-- Row 1: `exitA: 1, exitB: 1, stdoutByteIdentical: true`, one refusal record (`commandShape "update"`, `errorCode "UPDATE_FAILED"`, `kind "refusal"`, `refusalClass "transition-todo-to-done"`), none under the opt-out; and the refusal envelope byte-identical to `origin/main`'s (`baseExit: 1, headExit: 1, byteIdentical: true`).
-- Row 2: each opt-out alone leaves no log at all; an empty `ARGGON_NO_FRICTION` is not an opt-out (1 record).
-- Row 3: five identical calls give one record and four dedup skips; five distinct classes give five records with five distinct fingerprints.
-- Row 4: `captureEvalFailures` with `{E1: fail, E2: pass, E3: fail}` spawns only `E1` and `E3`; three records, all `harness "evals"`, `errorCode "EVAL_FAILED"`, `commandShape "eval <case>"`.
-- Row 5: a refusal whose input carries a secret-looking token, `/etc/passwd` and a title leaves none of them in the record (`kernelRecordLeaks: "none"`).
-- Row 6: a read-only state dir leaves the envelope byte-identical and the exit code 1; the producer returns `{written: false, reason: "error"}` and nothing throws.
-- Row 7: the real log reads `323c91b54e6f1e8c…`, 11 lines, before, after each of two full runs, and at the end.
-- Row 8: `friction --report --json` classifies a refusal row (`kind "refusal"`, `refusalClass`), an eval-failure row (`evalCase "E7"`) and a plain capture row: `count: 3, classes: 3`.
-
-### Finding 1: the refusal producer and the report's new fields have no tests in the tree (plan T2/T6 acceptance unmet as written; acceptance rows 1/2/3/5/8 ticks are not backed by in-tree tests)
-command: `grep -rn "produceFrictionRecord\|resetFrictionDedup\|RefusalError\|refusalClass\|evalCase" --include="*.test.ts" .` (repo-wide, excluding node_modules) and `git diff --name-only origin/main...HEAD`
-expected: per `ArggonManager/docs/plans/plan-friction-machine-producer-023.md:25` (T2 acceptance: "Unit tests under a per-test `ARGGON_STATE_DIR` (mkdtempSync) covering opt-out, dedup, redaction and append"), unit tests for the producer; per T1/T6, a byte-identity pin and report-classification tests
-observed: zero hits in every test file at the head. The PR's only new tests are `smoke/arggon-evals-harness.test.ts:318-371` (eval producer: argv pin + records) and `test/friction-isolation.ts` (suite guard). `cli/src/friction.test.ts`, `cli/src/friction-report.test.ts`, `cli/src/friction-tier-b.test.ts`, `lib/src/status.property.test.ts` are untouched by the diff and contain no assertion on `kind`, `refusalClass`, `evalCase`, `RefusalError`, or the producer. The behaviors themselves are correct, every probe above proves them at the head, but nothing in the tree pins them, and the item's ticked rows 1, 2, 3, 5 and 8 cite tests that do not exist
-exit: 1 (grep found no test coverage)
-does NOT prove: that the behavior is wrong (it is not, see probes 1 to 8); this finding is about review-bar "tests that assert behavior" and the PR failing its own merged plan's acceptance criteria, not about runtime correctness
-
-Review bar, per bar, by the same worker: architecture and boundaries met (one logic path in `lib/src`; the two callers the spec names; no flag added, `cli/src/mcp-parity.test.ts` untouched); implementation quality met (the hook records the command name, the code and a class, never a message, a title or a path; every producer failure is swallowed); non-functional met; docs met (json-output.md, the friction reference and both copies byte-identical, EVALS.md, the ADR 0024 amendment, spec and plan in the same PR); tests not met (the finding above); impact class stated; risk triage met; the PR's process note truthful on the commit order and the real-log incident. Two non-blocking notes: an empty `## Task order (deviation stated)` heading in the PR body, and the manual capture channel passing an unknown token shape through verbatim, which is its recorded contract and not of this change.
+Work order (Stage 4, section 2) and risk triage at claim.
+Order of work inside this item: (a) done before this claim, `bug-friction-test-writes-real-friction-log` merged as `083a16b57` and flipped `done`; (b) the spec and the plan with the classification and the dated note on ADR 0024; (c) the implementation; (d) the volume review written on this item before the merge. One pull request carries the spec, the plan, the ADR note and the implementation; the volume review's numbers are posted here by the lead before the merge.
+Classification under ADR 0017, to be confirmed by the spec: bounded. Precedent is the friction capture itself (spec 020, plan 018) and the existing append, redaction, opt-out and fingerprint paths in `lib/src/friction.ts`. What is new is two producers on an existing channel, not a new subsystem.
+Risk triage: two triggers hit, so this is a T1 item and it stops at its human gate before the merge.
+- `risk-security`: the records are written by capture code in the kernel's refusal path, and a record must never carry a secret, a path or an item title; the log feeds an outbound report link.
+- `risk-compatibility`: the friction log gains record kinds and `arggon friction --report --json` gains fields, additive within `schemaVersion: 1` as `ArggonManager/docs/json-output.md` states.
+It needs a recorded `accept:` comment and an authenticated GitHub review before it merges. The lead opens the pull request, posts the verdict with evidence and the volume review, and leaves the item at that gate with the blocker named.
 
 ### 2026-12-21 @arggon-delivery-lead
-state of pull request #918 for the owner (delivery lead, Stage 4, 2026-12-21). The fix round that followed the re-verification is on the branch: four test files, 25 tests, each group red on the base (the maker's evidence) and green at the head; the lead re-ran them (131 targeted tests passing), `check:plugin`, the byte budgets, and the real log's checksum, and re-posted the verdict bound to code head `14f3572d4` (the pull request's head is `1ee0a2cc5`, a tracker-only commit above it). Everything the item's rows 1 to 9 and 11 ask for is now in the tree.
+Design checkpoint (delivery lead, Stage 4). The spec, the plan and the ADR 0024 note are reviewed at `044a234ed`; phase 2, the implementation, starts on this branch against them.
+- The first head was refused twice over: it reached the eval producer through two new public flags, and it pointed the eval records at the run's isolated state dir, where they would vanish. The second head uses the capture that exists today (`--harness evals`, `--error EVAL_FAILED`, `--command "eval <case-id>"`), writes to the user's real log through the ambient environment, and names one new record kind, `refusal`.
+- Classification under ADR 0017, confirmed by the spec: bounded, with precedent in the friction capture itself.
+- Position recorded for the volume review: every failure that reaches the kernel's `fail()` is recorded, typed rule refusals by class and the rest as `uncategorized`, so the report shows what refuses; the split by class is part of the volume review.
 
-What this item still owes before it merges, and the lead cannot supply: a recorded `accept:` comment (T1: `risk-security`, `risk-compatibility`) and an authenticated GitHub review on #918. Until then it stays `blocked` on its branch and unmerged. On `main` the item reads as claimed and in progress; the branch reads `blocked` with the reason.
+### 2026-12-21 @arggon-delivery-lead
+volume review (delivery lead, Stage 4; acceptance row 9). The numbers are the maker's, measured with `smoke/friction-volume-review.ts` (in this pull request, model-free, rerunnable) under a temporary `ARGGON_STATE_DIR`; the lead did not rerun the script.
+
+- Records per 100 refusals: 100 with the dedup off, 1 with it on. All 100 were the same refusal (`transition-todo-to-done`) raised in one process. The dedup rule: one record per (session, fingerprint); a session is the native session, the MCP connection, or one CLI process; N identical refusals in one session give one record, N distinct ones give N.
+- Records per eval run: 5 refusal records and 0 eval-failure records. The five are kernel refusals the eval suite's own cases provoke, because the suite tests refusals; every case passed, so there was no eval FAIL to record. An eval FAIL appends exactly one record per failed case (`harness: evals`, `errorCode: EVAL_FAILED`, `commandShape: eval <case>`), pinned by test.
+- The line bound: 5,000 lines. At the bound the oldest record is dropped on write and `friction.dropped` counts it (+1 when the bound was reached in the measurement).
+- A fact from this item's own making: before the suite isolation landed, 11 refusal records from the maker's test runs reached the real log (`transition-todo-to-done` and `uncategorized`; command shapes `update`, `create`, `list`). A test suite is the heaviest refusal source on a maintainer's machine; without the structural isolation that ships here the producer would fill the log with it. With it, a full suite run leaves the real log byte-identical (measured twice).
+- What a maintainer sees: a hundred refused commands in one process leave at most one record per distinct refusal; a full test suite leaves none; an eval run leaves about five.
+
+impact class: Behavioral (ADR 0016). `skills/arggon-cli/references/friction.md` states the two machine producers, and both copies are synced in this pull request. Classification under ADR 0017: bounded, with the precedent named at claim.
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (two producers behind one logic path; a refusal record carries the command name, the code and a class, and nothing else; the suite can no longer reach the real log)
+reviewed: cae8604504a30eab0168d44153a0ca9d79dc7a40
+impact class: Behavioral (ADR 0016).
+This approval is the delivery lead's review. It is not the human acceptance this T1 item owes before it merges.
+
+### the head is clean and the targeted tests pass
+command: `git rev-parse HEAD && git status --short && npx vitest run smoke/arggon-evals-harness.test.ts cli/src/friction.test.ts cli/src/friction-report.test.ts cli/src/mcp-parity.test.ts` in the item worktree
+expected: the reviewed head, an empty status, every file passing
+observed: `7d454cde6ac72ce0abd8f871ecbd3e7ee1948514` before the record and tick commits, status empty, `Test Files 4 passed (4)`, `Tests 72 passed (72)`
+exit: 0
+does NOT prove: the full suite; the maker's two full runs exit 1 on four `cli/src/tui.test.ts` rendering failures that fail identically on this host before this change, with 4,032 tests passing
+
+### the bundle and the byte budgets hold
+command: `npm run check:plugin && npm run context:report -- --strict`
+expected: both exit 0
+observed: `build:plugin — 54 modules inlined, 616641 bytes`, then `verdict: all bounds pass`
+exit: 0
+does NOT prove: that the bundle equals what a fresh CI build produces; CI's `cli` job owns that
+
+### the real log is as it was
+command: `sha256sum ~/.local/state/arggon/friction.jsonl` and `wc -l`
+expected: `323c91b5…`, 11 lines
+observed: `323c91b54e6f1e8c`, 11 lines
+exit: 0
+does NOT prove: that it was never touched during this item's making; it was, and the volume review above records it
+
+### the eval producer is pinned and the isolation covers every platform branch, by reading
+command: `grep` over `smoke/arggon-evals-harness.test.ts`, `skills/arggon-cli/evals/harness.mjs` and `test/friction-isolation.ts`
+expected: a test of the argv and a test of the records; `HOME`, `XDG_STATE_HOME` and `LOCALAPPDATA` all redirected; an `afterAll` guard
+observed: `captureEvalFailures` at `harness.mjs:381`, two tests (the argv for two failures and no pass; two records read from a temporary log); the isolation sets all three variables to one temporary directory and throws in `afterAll` if the real log changed
+exit: 0
+does NOT prove: the darwin and win32 paths were executed; they were not
+
+- read: the spec, the plan, the diff of the 24 files at two heads, the three rounds, and the maker's account of the real log.
+- the rounds: the first head had no test for the eval producer, left the kernel's darwin branch unredirected, and put the `fail()` hook before the isolation contrary to instruction, which let 11 refusal records from test runs reach the real log. The maker truncated the file back to its 11 original lines and accounted for it in the pull request's process note; the lead removed one stale sentence of the first report from that body.
+- the hook records the envelope's command name and error code and a refusal class, never a message, a title or a path; every failure inside the producer is swallowed.
+- acceptance: rows 1 to 9 and 11 met; row 10 is met at the merge. The item stops here at its human gate: a recorded `accept:` comment and an authenticated GitHub review on pull request #918 (`risk-security`, `risk-compatibility`).
+
+### 2026-12-21 @arggon-delivery-lead
+verdict: approve (re-posted at the head that carries the tests: the producer, the typed refusals, the hook's byte-identity and the report's new fields are now pinned in the tree)
+reviewed: 14f3572d441b9c63aa16c6707182fc135118abb8
+impact class: Behavioral (ADR 0016), as before.
+This supersedes the approval posted earlier today, whose ticks for rows 1, 2, 3, 5 and 8 cited tests that did not exist; the re-verification note above records that. It is the delivery lead's review, not the human acceptance this T1 item owes before it merges. No separate verifier ran for this re-post; the delivery lead executed the probes below at the reviewed head.
+
+### the head is clean and every targeted test passes, the new ones included
+command: `git rev-parse HEAD && git status --short && npx vitest run lib/src/friction-producer.test.ts lib/src/rules.test.ts cli/src/friction-refusal-hook.test.ts cli/src/friction-report-kinds.test.ts cli/src/friction.test.ts cli/src/friction-report.test.ts cli/src/friction-tier-b.test.ts cli/src/board-friction.test.ts cli/src/mcp-parity.test.ts smoke/arggon-evals-harness.test.ts` in the item worktree
+expected: the reviewed head, an empty status, every file passing
+observed: `14f3572d441b9c63aa16c6707182fc135118abb8`, status empty, ` Tests 131 passed (131)`
+exit: 0
+does NOT prove: the full suite at this head; the re-verification worker ran it twice at the previous head (4,030 passing, six failures that fail identically on `origin/main` on this host), and CI's `cli` job owns it from here
+
+### the fix commit touches tests only
+command: `git diff --stat aa353584a..HEAD -- . ':(exclude)ArggonManager'`
+expected: four test files added, no product file
+observed: `lib/src/friction-producer.test.ts`, `lib/src/rules.test.ts`, `cli/src/friction-refusal-hook.test.ts`, `cli/src/friction-report-kinds.test.ts` added, 747 insertions, nothing else
+exit: 0
+does NOT prove: nothing beyond the diff
+
+### the bundle, the budget and the real log hold
+command: `npm run check:plugin && npm run context:report -- --strict`, then `sha256sum` and `wc -l` of the real log
+expected: both exit 0; `323c91b5…`, 11 lines
+observed: check:plugin exit 0, `verdict: all bounds pass`, the log at `323c91b54e6f1e8c` and 11 lines
+exit: 0
+does NOT prove: the darwin and win32 paths; they were not executed
+
+- the red evidence is the maker's, not reproduced by the lead: each of the four groups fails on the base (`resetFrictionDedup` absent; the hook test finding no record; `RefusalError` absent; the report row without `kind`).
+- acceptance: rows 1 to 9 and 11 are now met with tests in the tree; row 10 is met at the merge. The item stays at its human gate: a recorded `accept:` comment and an authenticated GitHub review on pull request #918 (`risk-security`, `risk-compatibility`).
 
 ### 2026-12-23 @Arggon
 accept: approve (owner, recorded on his instruction 2026-12-23)
