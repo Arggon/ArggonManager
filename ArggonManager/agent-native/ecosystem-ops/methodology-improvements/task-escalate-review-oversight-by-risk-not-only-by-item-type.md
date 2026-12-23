@@ -8,9 +8,8 @@ branch: agent/risk-based-escalation-e8713e4ab5af
 parent: methodology-improvements
 labels: [methodology, agents]
 created: "2026-11-04"
-updated: "2026-11-04"
+updated: "2026-12-23"
 issue: 871
-worktree_path: /home/arggon/.dsh/state/superagent/work/risk-based-escalation-e8713e4ab5af
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-improvements/task-escalate-review-oversight-by-risk-not-only-by-item-type.md

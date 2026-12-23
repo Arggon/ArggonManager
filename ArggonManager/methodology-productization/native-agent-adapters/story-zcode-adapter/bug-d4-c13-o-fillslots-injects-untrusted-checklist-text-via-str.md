@@ -8,8 +8,7 @@ branch: fix/bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str
 parent: story-zcode-adapter
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c13-o-fillslots-injects-untrusted-checklist-text-via-str
+updated: "2026-12-23"
 ---
 ## Context
 

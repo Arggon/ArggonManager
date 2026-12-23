@@ -1,6 +1,7 @@
 ---
 description: ArggonManager standards reviewer — read-only review of a maker's changes against the engineering review bar; posts the verdict on the item
 mode: subagent
+{{AGENT_MODEL_LINE}}
 permissions:
   - action: edit
     resource: "*"

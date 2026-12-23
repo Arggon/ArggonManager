@@ -8,8 +8,7 @@ branch: fix/bug-t3-pinned-base-probe-fails-on-kernel-or-cli-drift
 parent: methodology-evidence-loop
 labels: [methodology, telemetry, ci]
 created: "2026-12-22"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-t3-pinned-base-probe-fails-on-kernel-or-cli-drift
+updated: "2026-12-23"
 ---
 ## Context
 

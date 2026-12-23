@@ -86,3 +86,9 @@ exit: 0 (each command)
 does NOT prove: downstream packaging/deployment behavior beyond local build.
 
 - read: `lib/src/json.ts` (identity-key filter before payload spread in both builders), `lib/src/operations.ts` (`validateOperation` now calls `failEnvelope` on errors, keeping reported bytes), the new test, the regenerated bundle, and the item-file tick diff (claim frontmatter plus two exact flips only).
+
+### 2026-12-23 @Arggon
+accept: approve (owner, recorded on his instruction 2026-12-23)
+
+- PR #939: verdict approve (envelope identity fields cannot be overwritten by a payload; validate failure path builds its failure envelope explicitly) bound to reviewed head a673b635c; T1 (`risk-compatibility`); CI green on the branch head.
+- `lib/src/json.ts`: reserved identity keys are dropped from payloads before spreading into both envelopes; tests red on the base and green at the head.

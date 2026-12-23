@@ -8,8 +8,7 @@ branch: fix/bug-d4-c05-o-a-reserved-position-file-whose-frontmatter-block-e
 parent: story-spec-pipeline
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c05-o-a-reserved-position-file-whose-frontmatter-block-e
+updated: "2026-12-23"
 ---
 ## Context
 

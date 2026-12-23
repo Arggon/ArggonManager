@@ -53,6 +53,8 @@ A role is defined by **what it decides**, never by the artifacts it touches (ADR
 
 The **id names the role**, never the software title and never the process verb (ADR 0021 §6.2a′): the rename landed with `orphaned` detection and the checksum-guarded reap as its precondition, so a role's id, its contract and its file name are one thing. These ids are also what permissions, the plugin manifests and the gate's dispatch matcher point at — and what an adopter's tree materializes, where an edited file is kept and never overwritten (`agents.md` §Prerequisites).
 
+The **reviewer and verifier roles may run on another model family** through an opt-in per-role `model` (`task-reviewer-per-role-model`, owner decision d7; Behavioral per ADR 0016): the templates accept an optional `model:` line with **no default value in the template** — an adopter with no model configured gets byte-identical generated agent files — and a repository opts in through OpenCode's own per-agent config (`agents.<agent-id>.model`, rendered by `arggon init` into the generated agent frontmatter; invalid values rejected at parse/init). This repository sets `agents.arggon-standards-reviewer.model` to `opencode-go/deepseek-v4.1-flash`, a second family (reversible default, not a decision). **The verdict stays the delivery lead's**; the pre-registered adoption measure is coverage of **≥ 27 of 30 reviews carried by the second family** with **every finding adjudicated by execution on `main`** (a shortfall is recorded with its n and named under-covered, never a pass).
+
 Two boundaries this makes explicit, because the roles otherwise blur (ADR 0021 §6.1):
 
 <!-- arggon:excerpt start: priority -->

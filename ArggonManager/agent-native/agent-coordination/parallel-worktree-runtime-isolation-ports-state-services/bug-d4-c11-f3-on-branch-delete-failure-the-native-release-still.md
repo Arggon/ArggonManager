@@ -8,8 +8,7 @@ branch: fix/bug-d4-c11-f3-on-branch-delete-failure-the-native-release-still
 parent: parallel-worktree-runtime-isolation-ports-state-services
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c11-f3-on-branch-delete-failure-the-native-release-still
+updated: "2026-12-23"
 ---
 ## Context
 
