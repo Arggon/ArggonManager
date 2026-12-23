@@ -9,7 +9,6 @@ parent: story-tracker-hygiene
 labels: [review, d4, risk-security]
 created: "2026-12-21"
 updated: "2026-12-23"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or
 ---
 ## Context
 

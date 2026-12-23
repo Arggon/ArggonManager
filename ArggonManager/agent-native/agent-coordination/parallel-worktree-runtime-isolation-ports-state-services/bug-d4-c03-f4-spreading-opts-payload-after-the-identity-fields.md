@@ -9,7 +9,6 @@ parent: parallel-worktree-runtime-isolation-ports-state-services
 labels: [review, d4, risk-compatibility]
 created: "2026-12-21"
 updated: "2026-12-23"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c03-f4-spreading-opts-payload-after-the-identity-fields
 ---
 ## Context
 

@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [friction, telemetry, methodology, risk-security, risk-compatibility]
 created: "2026-12-21"
 updated: "2026-12-23"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-friction-machine-producer
 ---
 # Friction machine producer: kernel refusals and eval failures append redacted records to the local friction log (decision d1, option B)
 
