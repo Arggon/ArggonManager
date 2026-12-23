@@ -30,3 +30,27 @@ This item is the pilot only. Nothing is cut inside it; a cut is a follow-up task
 - [ ] Per-arm numbers are recorded on this item: runs conclusive vs inconclusive, kernel refusals per run (median and spread), task pass outcome, leakage audit result, and the model per batch
 - [ ] The pre-registered rule is applied in writing; if triggered, a follow-up task is filed with the evidence attached, and nothing is cut inside this pilot
 - [ ] No full design run is started
+
+### 2026-12-23 @arggon-delivery-lead
+pilot setup fixed before the first run (delivery lead, 2026-12-23). Pre-registration merged: record 030 `ArggonManager/docs/explorations/exploration-paired-ablation-refusal-pilot-030.md` via PR #976, squash `2cd62d212a0621b11067cbf245af41739d2e6a78`; `task-ablation-refusal-task-and-record-030` ticked and `done`.
+
+Seed fixed before any session exists: **804529**. Exact command from the merged tree, run alone one at a time with the reviewer leg off, 6 maker runs (A x 3, C x 3), pre-flight before batch one and re-flight before batch two, token-free scratch:
+
+`ABLATION_TMP_DIR=/tmp/opencode/arggon-evidence/refusal-pilot-030/replicas npm run smoke:opencode:ablation -- --block --task T4 --arms A,C --trials 3 --seed 804529 --reviewer off --out /tmp/opencode/arggon-evidence/refusal-pilot-030/runs`
+
+No other model-driven work runs while the block runs.
+
+### 2026-12-23 @arggon-delivery-lead
+pilot record, attempt 1 (delivery lead, 2026-12-23): **harness fault after one run; the one run is excluded and no number is scoreable.** Recorded, not dropped.
+
+### what ran
+command: `ABLATION_TMP_DIR=/tmp/opencode/arggon-evidence/refusal-pilot-030/replicas npm run smoke:opencode:ablation -- --block --task T4 --arms A,C --trials 3 --seed 804529 --reviewer off --out /tmp/opencode/arggon-evidence/refusal-pilot-030/runs` from merged main worktree `/mnt/datos/Projects/ArggonManager-task-ablation-narrow-pilot`
+expected: pre-flight, 6 shuffled runs in two batches of three, one row per run
+observed: pre-flight and re-flight served `opencode-go/deepseek-v4.1-flash`; recorded run order `C-t2, A-t3, C-t1, A-t2, C-t3, A-t1`; first session `C-t2` ran (approx 114 s, 27 tool calls, 0 kernel refusals, task artifacts looked complete), then the block crashed before any row or TSV was written; `smoke:opencode:ablation FAILED — Cannot read properties of null (reading 'split')`
+exit: 1
+does NOT prove: anything about arm A vs C; no harness row, rubric score or leakage audit exists for C-t2
+
+### why the run is excluded
+Root cause: T4's item is stamped in the replica setup commit and is absent at pinned base `b4b1199cbcc60bb7143ad3c86b98dc0979d7c15d`; `smoke/opencode-ablation.ts:623` `gitShowOrNull` returns `null`, `processMetrics` guards only `undefined` (`smoke/paired-ablation-core.ts:304`), and `addedLineSet` calls `.split` on `null` (`smoke/paired-ablation-core.ts:120/173`). Filed as `bug-ablation-t4-base-body-null-crash`. Instrument fault, not an arm result; excluded as a block, not dropped. Remaining 5 runs were not started.
+
+Follow-up: fix the bug, merge, then a fresh block of 6 on T4 with a new seed fixed on this item before the run. Nothing is cut.
