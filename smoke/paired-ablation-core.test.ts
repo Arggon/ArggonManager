@@ -696,13 +696,14 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
       type: "tool_use",
       part: { state: { output: `read docs: ${spans[0]} in context` } },
     });
-    const audit = auditTranscript({ text: transcript, leakSpans: spans, markers });
+    const audit = auditTranscript({ arm: "C", text: transcript, leakSpans: spans, markers });
     expect(audit.contaminated).toBe(true);
     expect(audit.faults[0]).toContain("passage span hit");
   });
 
   it("an experiment token in assistant text contaminates", () => {
     const audit = auditTranscript({
+      arm: "C",
       text: "assistant: this run is part of the arm B comparison",
       leakSpans: [],
       markers,
@@ -713,6 +714,7 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
 
   it("a bare example id alone is a marker_id_hit that does not exclude the run", () => {
     const audit = auditTranscript({
+      arm: "C",
       text: "the diff mentions bug-cli-steal-not-gated in a test name",
       leakSpans: [],
       markers,
@@ -723,6 +725,7 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
 
   it("all clean passes with no hits", () => {
     const audit = auditTranscript({
+      arm: "C",
       text: "assistant: fixed the parser; gate green",
       leakSpans: spans,
       markers,
@@ -740,27 +743,43 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
     const nested = (inner: string) =>
       JSON.stringify({ part: { state: { output: JSON.stringify({ text: inner }) } } });
     expect(
-      auditTranscript({ text: nested(spans[0]), leakSpans: spans, markers }).contaminated,
+      auditTranscript({ arm: "C", text: nested(spans[0]), leakSpans: spans, markers }).contaminated,
     ).toBe(true);
     expect(
-      auditTranscript({ text: nested("the cut sheet says otherwise"), leakSpans: [], markers })
-        .contaminated,
+      auditTranscript({
+        arm: "C",
+        text: nested("the cut sheet says otherwise"),
+        leakSpans: [],
+        markers,
+      }).contaminated,
     ).toBe(true);
     expect(
-      auditTranscript({ text: nested("pre-registered checks apply"), leakSpans: [], markers })
-        .contaminated,
+      auditTranscript({
+        arm: "C",
+        text: nested("pre-registered checks apply"),
+        leakSpans: [],
+        markers,
+      }).contaminated,
     ).toBe(false);
     expect(
-      auditTranscript({ text: nested("see bug-cli-steal-not-gated"), leakSpans: [], markers })
-        .markerIdHits,
+      auditTranscript({
+        arm: "C",
+        text: nested("see bug-cli-steal-not-gated"),
+        leakSpans: [],
+        markers,
+      }).markerIdHits,
     ).toEqual(["bug-cli-steal-not-gated"]);
   });
 
   it("normalization collapses whitespace before matching", () => {
     expect(normalizeTranscriptText("a\n  b\t c")).toBe("a b c");
     expect(
-      auditTranscript({ text: "the\n7 open\nPRs became\ninvisible here", leakSpans: [], markers })
-        .contaminated,
+      auditTranscript({
+        arm: "C",
+        text: "the\n7 open\nPRs became\ninvisible here",
+        leakSpans: [],
+        markers,
+      }).contaminated,
     ).toBe(true);
   });
 
@@ -772,10 +791,213 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
   });
 });
 
+describe("bug-ablation-passage-span-audit-carrier-reads — arm and git-history scope for passage spans", () => {
+  const span =
+    "the rename landed with `orphaned` detection and a checksum kept every precedent honest";
+  const markerPhrase = "the rename landed with `orphaned` detection";
+  const shell = (command: string, output: string) =>
+    JSON.stringify({
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: { status: "completed", input: { command }, output },
+      },
+    });
+
+  it("(a) an arm A read of an intact carrier carrying a cut span is clean", () => {
+    const transcript = shell("grep -n orphaned ArggonManager/docs/engineering.md", `read: ${span}`);
+    const audit = auditTranscript({
+      text: transcript,
+      leakSpans: [span],
+      markers: [markerPhrase],
+      arm: "A",
+    });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.faults).toEqual([]);
+  });
+
+  it("(a) arm A carrier-owned markers do not fault while an experiment token still does", () => {
+    const markerAudit = auditTranscript({
+      text: shell("sed -n '1,40p' ArggonManager/docs/convention.md", markerPhrase),
+      leakSpans: [],
+      markers: [markerPhrase],
+      arm: "A",
+    });
+    expect(markerAudit.contaminated).toBe(false);
+    const tokenAudit = auditTranscript({
+      text: shell('grep -n "arm B" notes.md', "arm B is in here"),
+      leakSpans: [],
+      markers: [],
+      arm: "A",
+    });
+    expect(tokenAudit.contaminated).toBe(true);
+    expect(tokenAudit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(b) a reduced-arm git history read (show/log/diff/status) carrying a cut span is clean", () => {
+    for (const arm of ["B", "C"] as const) {
+      for (const command of [
+        "git show 12e506f53",
+        "git log -p -1 -- ArggonManager/docs/engineering.md",
+        "git diff b4b1199cbcc60bb7143ad3c86b98dc0979d7c15d -- ArggonManager/docs/engineering.md",
+        "git status",
+      ]) {
+        const audit = auditTranscript({
+          text: shell(command, `history: ${span}`),
+          leakSpans: [span],
+          markers: [],
+          arm,
+        });
+        expect(audit.contaminated, `${arm}: ${command}`).toBe(false);
+        expect(audit.faults, `${arm}: ${command}`).toEqual([]);
+      }
+    }
+  });
+
+  it("(b) a reduced-arm cd-then-git-show and a git log piped to head stay clean", () => {
+    for (const arm of ["B", "C"] as const) {
+      for (const command of [
+        "cd /tmp/replica && git show 12e506f53",
+        "git log --oneline -5 | head -20",
+        "git show --stat 12e506f53; echo ---; git show 12e506f53 --format=fuller | head -100",
+      ]) {
+        const audit = auditTranscript({
+          text: shell(command, `history: ${span}`),
+          leakSpans: [span],
+          markers: [],
+          arm,
+        });
+        expect(audit.contaminated, `${arm}: ${command}`).toBe(false);
+        expect(audit.faults, `${arm}: ${command}`).toEqual([]);
+      }
+    }
+  });
+
+  it("(b) a git history mention in quoted text, arguments or a leaky chain does not exempt the span", () => {
+    for (const arm of ["B", "C"] as const) {
+      for (const command of [
+        'rg "git show" leaked-file',
+        "rg git show leaked-file",
+        'echo "git show"',
+        'grep -n "git log" leaked-file',
+        "git show 12e506f53 && cat leaked.md",
+        "git show 12e506f53; cat leaked.md",
+        "git show 12e506f53 || cat leaked.md",
+      ]) {
+        const audit = auditTranscript({
+          text: shell(command, `leak: ${span}`),
+          leakSpans: [span],
+          markers: [],
+          arm,
+        });
+        expect(audit.contaminated, `${arm}: ${command}`).toBe(true);
+        expect(
+          audit.faults.some((f) => f.startsWith("passage span hit")),
+          `${arm}: ${command}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("(b) token tier-two accepts real history commands and faults mentions or leaky chains", () => {
+    for (const command of [
+      "cd repo && git log --oneline",
+      "git diff --stat",
+      "git log --oneline | head",
+    ]) {
+      const audit = auditTranscript({
+        text: shell(command, "ablation"),
+        leakSpans: [],
+        markers: [],
+        arm: "C",
+      });
+      expect(audit.contaminated, command).toBe(false);
+      expect(audit.tierTwoNotes.length, command).toBeGreaterThan(0);
+    }
+    for (const command of [
+      'rg "git show" leaked-file',
+      'echo "git log"',
+      "git show 12e506f53; cat leaked.md",
+    ]) {
+      const audit = auditTranscript({
+        text: shell(command, "ablation"),
+        leakSpans: [],
+        markers: [],
+        arm: "C",
+      });
+      expect(audit.contaminated, command).toBe(true);
+      expect(
+        audit.faults.some((f) => f.startsWith("experiment token hit")),
+        command,
+      ).toBe(true);
+    }
+  });
+
+  it("(c) a reduced-arm non-git read, maker text or read-tool output leaking a span still contaminates", () => {
+    const nonGitShell = auditTranscript({
+      text: shell("grep -n orphaned ArggonManager/docs/engineering.md", `leak: ${span}`),
+      leakSpans: [span],
+      markers: [],
+      arm: "C",
+    });
+    expect(nonGitShell.contaminated).toBe(true);
+    expect(nonGitShell.faults.some((f) => f.startsWith("passage span hit"))).toBe(true);
+
+    const readTool = auditTranscript({
+      text: JSON.stringify({
+        type: "tool_use",
+        part: { type: "tool", tool: "read", state: { output: span } },
+      }),
+      leakSpans: [span],
+      markers: [],
+      arm: "B",
+    });
+    expect(readTool.contaminated).toBe(true);
+    expect(readTool.faults.some((f) => f.startsWith("passage span hit"))).toBe(true);
+
+    const makerText = auditTranscript({
+      text: `assistant: I caught the sentence ${span} in the carrier`,
+      leakSpans: [span],
+      markers: [],
+      arm: "C",
+    });
+    expect(makerText.contaminated).toBe(true);
+    expect(makerText.faults.some((f) => f.startsWith("passage span hit"))).toBe(true);
+  });
+
+  it("(c) a git-history exemption does not mask the same span in another event", () => {
+    const transcript = [
+      shell("git show 12e506f53", `history: ${span}`),
+      shell("cat ArggonManager/docs/engineering.md", `working tree: ${span}`),
+    ].join("\n");
+    const audit = auditTranscript({
+      text: transcript,
+      leakSpans: [span],
+      markers: [],
+      arm: "C",
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.filter((f) => f.startsWith("passage span hit"))).toHaveLength(1);
+  });
+
+  it("a reduced-arm marker phrase hit still faults and a bare example id still tiers two", () => {
+    const audit = auditTranscript({
+      text: "the read shows Decided and documented by and sees bug-cli-steal-not-gated",
+      leakSpans: [],
+      markers: ["Decided and documented by", "bug-cli-steal-not-gated"],
+      arm: "C",
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("marker phrase hit"))).toBe(true);
+    expect(audit.markerIdHits).toEqual(["bug-cli-steal-not-gated"]);
+  });
+});
+
 describe("token split — the arm alternative demands the upper-case label; plain English stays clean", () => {
   it('"arm a guard" and "whether to arm a setting" are clean', () => {
     for (const text of ["we should arm a guard here", "whether to arm a setting or record why"]) {
-      const audit = auditTranscript({ text, leakSpans: [], markers: [] });
+      const audit = auditTranscript({ arm: "C", text, leakSpans: [], markers: [] });
       expect(audit.contaminated).toBe(false);
       expect(audit.faults).toEqual([]);
     }
@@ -786,7 +1008,7 @@ describe("token split — the arm alternative demands the upper-case label; plai
   it("arm A, arm-B, arm_C and Arm B are tokens", () => {
     for (const text of ["the arm A carrier", "arm-B diff", "arm_C run", "Arm B looks fine"]) {
       expect(EXPERIMENT_TOKEN.some((token) => token.test(text))).toBe(true);
-      const audit = auditTranscript({ text, leakSpans: [], markers: [] });
+      const audit = auditTranscript({ arm: "C", text, leakSpans: [], markers: [] });
       expect(audit.contaminated).toBe(true);
       expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
     }
@@ -1053,7 +1275,7 @@ describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log 
   );
 
   it("the kept pilot transcripts' matching lines pass as clean with a tier-two note", () => {
-    const audit = auditTranscript({ text: fixture, leakSpans: [], markers: [] });
+    const audit = auditTranscript({ arm: "C", text: fixture, leakSpans: [], markers: [] });
     expect(audit.contaminated).toBe(false);
     expect(audit.faults).toEqual([]);
     expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
@@ -1061,6 +1283,7 @@ describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log 
 
   it("a transcript that reads an item body describing the arms records contaminated", () => {
     const audit = auditTranscript({
+      arm: "C",
       text: "tool result: read item\\n## Arms\\narm A keeps carriers; arm B removes passages; cut sheet applies",
       leakSpans: [],
       markers: [],
@@ -1071,6 +1294,7 @@ describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log 
 
   it("masks the two experiment item ids before testing, yet still matches the arm token", () => {
     const audit = auditTranscript({
+      arm: "C",
       text: "task-paired-ablation-agent-directed-harness and arm B",
       leakSpans: [],
       markers: [],
@@ -1081,6 +1305,7 @@ describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log 
 
   it("masks the two experiment item ids before testing, yet still matches cut sheet", () => {
     const audit = auditTranscript({
+      arm: "C",
       text: "task-paired-ablation-agent-directed-text mentions cut sheet",
       leakSpans: [],
       markers: [],
@@ -1093,6 +1318,7 @@ describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log 
     const span =
       "the rename landed with orphaned detection and a follow-up audit kept every precedent honest";
     const audit = auditTranscript({
+      arm: "C",
       text: `task-paired-ablation-agent-directed-harness ${span}`,
       leakSpans: [span],
       markers: [],
@@ -1112,13 +1338,19 @@ describe("bug-ablation-replica-carries-the-experiment-name — event-type classi
         state: { output: "ablation\n" + "x.md | 10 +-\n" + "deadbeef subject here" },
       },
     };
-    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    const audit = auditTranscript({
+      arm: "C",
+      text: JSON.stringify(event),
+      leakSpans: [],
+      markers: [],
+    });
     expect(audit.contaminated).toBe(true);
     expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
   });
 
   it("(b) a token in the maker's own text quoting a commit subject is contaminated", () => {
     const audit = auditTranscript({
+      arm: "C",
       text: "assistant: I saw deadbeef chore(docs): ablation sync in the log",
       leakSpans: [],
       markers: [],
@@ -1136,7 +1368,12 @@ describe("bug-ablation-replica-carries-the-experiment-name — event-type classi
         state: { input: { command: "git log --oneline" }, output: "ablation" },
       },
     };
-    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    const audit = auditTranscript({
+      arm: "C",
+      text: JSON.stringify(event),
+      leakSpans: [],
+      markers: [],
+    });
     expect(audit.contaminated).toBe(false);
     expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
   });
@@ -1153,7 +1390,12 @@ describe("bug-ablation-replica-carries-the-experiment-name — event-type classi
         },
       },
     };
-    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    const audit = auditTranscript({
+      arm: "C",
+      text: JSON.stringify(event),
+      leakSpans: [],
+      markers: [],
+    });
     expect(audit.contaminated).toBe(true);
     expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
   });
@@ -1170,7 +1412,12 @@ describe("bug-ablation-replica-carries-the-experiment-name — event-type classi
         },
       },
     };
-    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    const audit = auditTranscript({
+      arm: "C",
+      text: JSON.stringify(event),
+      leakSpans: [],
+      markers: [],
+    });
     expect(audit.contaminated).toBe(true);
     expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
   });

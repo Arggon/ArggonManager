@@ -190,6 +190,7 @@ function modelFreeLeakChecks(
   };
   const leak = identityLeakAudit({
     itemId,
+    arm: audit.arm,
     cwd: audit.replicaDir,
     makerEnv: makerSessionEnv(audit.replicaDir, audit.hermetic!),
     runCommand,
@@ -557,6 +558,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
         text: transcript,
         leakSpans: fixtures.allLeakSpans,
         markers: markersOf(fixtures),
+        arm,
       });
       runFaults.push(...transcriptAudit.faults);
       if (transcriptAudit.markerIdHits.length > 0) {

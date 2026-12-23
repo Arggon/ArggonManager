@@ -260,7 +260,7 @@ describe("neutral replica identity (bug-ablation-replica-leaks-experiment-to-mak
         expect(output).toContain(`@${name}`);
         for (const token of EXPERIMENT_TOKEN) expect(name).not.toMatch(token);
         for (const token of EXPERIMENT_TOKEN) expect(email).not.toMatch(token);
-        const result = auditTranscript({ text: output, leakSpans: [], markers: [] });
+        const result = auditTranscript({ arm: "A", text: output, leakSpans: [], markers: [] });
         expect(result.faults).toEqual([]);
         expect(result.contaminated).toBe(false);
       } finally {

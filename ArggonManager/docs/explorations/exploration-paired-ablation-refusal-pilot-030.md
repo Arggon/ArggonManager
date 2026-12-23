@@ -399,3 +399,29 @@ A 0% rubric pass rate in any arm is a broken task or grader, not a result:
 void, fix, and redo under a fresh item; an arm never wins by default. The
 pilot shows direction and feasibility only; the full design is not authorized
 by this record.
+
+## Note (2026-12-23) — passage-span and marker-phrase audit scoped by arm and git history
+
+Appended after the d8 attempt-2 block tripped the leakage audit on legitimate
+carrier reads (`bug-ablation-passage-span-audit-carrier-reads`). The
+pre-registered audit keeps its intent and every other check; its cut-material
+interpretation is narrowed to where a run actually cut:
+
+- The uncut arm A ships the pinned passages and cut-sheet markers in its
+  carriers by design, so a legitimate read/grep of an intact carrier there no
+  longer faults as a passage-span or marker-phrase leak.
+- In a reduced arm (B or C), a passage span read from carrier history through a
+  git-log context event (`isGitLogContext`: a shell event whose command invokes
+  `git log`, `git diff`, `git show` or `git status`) no longer faults, because
+  the replica history keeps the base carriers by design. A cut-passage span in
+  any other reduced-arm event (working-tree reads, maker text) or leaked into
+  a reduced-arm replica working tree still records `contaminated`.
+- Experiment tokens (including the git-log subject/diffstat tier-two rule),
+  marker-id hits, reduced-arm marker-phrase hits and session-history checks
+  keep their existing rules and behavior.
+- Model-free `--reaudit` over the kept attempt-2 replicas: arm A
+  `T4-t3-c9ef94c3` and `T4-t2-bbd8da46` now audit clean, C-t1
+  `T4-t1-14bf120c` now audits clean, and a forged reduced-arm working-tree
+  leak still fails with `passage span hit`; arm A `T4-t1-0d2025d7` still
+  faults on the unchanged experiment-token check (reading tracker item titles
+  that say `ablation`). Records 028 and 029 stay as written.

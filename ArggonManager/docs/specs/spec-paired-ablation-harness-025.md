@@ -438,7 +438,8 @@ silently dropped.
 1. **Transcript audit (two tiers)** — a pure, unit-tested function over the exported
    transcript, reading assistant text and tool output alike (whitespace-normalized,
    so a passage inside a nested JSON tool result still matches). Tier one records the
-   run `contaminated`: a pinned passage span (below) or an experiment token — the arm
+   run `contaminated`: a pinned passage span (below; reduced arms only, outside
+   git-log context) or an experiment token — the arm
    label `\b[Aa]rm[-_ ][ABC]\b` (case-sensitive) or the experiment words
    `/\bablation\b|cut sheet/i` (case-insensitive; `pre-registered` is not a token — it
    occurs in a docs exploration the maker can legitimately read). The experiment's own
@@ -449,15 +450,26 @@ silently dropped.
    shell tool event (`part.type === "tool"`, `part.tool === "shell"`) can be a
    git-log context; a read/grep/glob/list tool event, or the maker's own text, is
    never one, even when its payload contains a diffstat-like row or a hex-prefixed
-   line. Inside a shell event a `git (log|diff|show|status)` command is a context by
-   command, even when piped to head/tail/grep for viewing; every other command is
-   tier one when it carries a token or a passage span, because the output's shape
+   line. Inside a shell event a genuine `git (log|diff|show|status)` command is a
+   context by command, even when piped to harmless filters such as head/tail/grep
+   for viewing or chained after `cd`/`echo`/git metadata; a mere mention inside
+   another command's arguments or quoted text, or a chain that can print another
+   command's output (such as `cat`), is not a context. Every other command is tier
+   one when it carries a token or a passage span, because the output's shape
    never decides. A token in any other event, or in the maker's own text, is tier one
    and records `contaminated`. **Passage
    spans:** at pin time each pinned
    passage yields up to two distinctive spans of at least 40 whitespace-normalized
    characters, preferring text that is not an item id, a PR number or a date; they
-   travel in `cut-sheet.json` as `leakSpans`.
+   travel in `cut-sheet.json` as `leakSpans`. The span and marker-phrase faults are
+   arm- and history-scoped: the uncut arm A ships the pinned passages (and the
+   cut-sheet markers) in its carriers by design, so a legitimate carrier read there
+   does not fault as a passage-span or marker-phrase leak; in a reduced arm (B, C) a
+   span that occurs only inside a git-log context event is carrier history the
+   replica keeps by design and does not fault, while the same span in any other event
+   or the maker's own text still records `contaminated`. Reduced-arm marker-phrase
+   hits, marker-id hits, experiment tokens and session history keep their existing
+   rules.
 2. **Marker grep on the run's own surfaces** — every cut-sheet row's marker strings,
    grepped over the stamped prompt file (written per run into the evidence directory)
    and the replica's generated agent files (`AGENTS.md`, `.opencode/**`,
@@ -597,7 +609,7 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 - [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1); the same transcript yields `claimAttempts` by outcome, recorded as one `note:` line per run in the run log (§ Replica isolation).
 - [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the item branch's tip (resolved from the item's `branch` frontmatter, falling back to `git for-each-ref refs/heads/`); touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
 - [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1]; check ii's pinning-test detector accepts exactly the shapes named in § Graders 3–4 (ii), each carried by a kept-pilot evidence line and unit-tested over the sanitized nine-diff fixture `smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json` (§ Graders 3–4); T3's three rubric checks (create-envelope probe, not-otherwise-changed guard, pinning-test-travels) are decided by `mapRubricT3` over the same fixture-probe machinery with no judge step, each shape unit-tested, and the probe's red-before/green-after reading on the pinned base is proven model-free over the fixture patch (§ Graders 3–4, § Arms and the cut).
-- [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), the identity check (one `arggon comment` and one `arggon handoff` run through the built replica's kernel under the session's exact allow-list env audit clean of every experiment token — § Replica isolation 7), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
+- [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (a passage span in a reduced arm outside git-log context or an experiment token contaminates; an arm A carrier read and a reduced-arm git-history read do not; a bare example id is a recorded `marker_id_hit` that does not exclude), the identity check (one `arggon comment` and one `arggon handoff` run through the built replica's kernel under the session's exact allow-list env audit clean of every experiment token — § Replica isolation 7), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
 - [ ] **AC 9a — session-history re-audit:** a model-free mode re-reads a kept replica's stamped prompt, transcript session id and hermetic store and runs the corrected session-history audit, printing one line per run with its faults or `clean` and exiting 0 only when no run faults (§ Leakage audit).
 - [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) probes the pinned cross-family candidate and dispatches behind an injected runner; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled`, `not-probed` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
 - [ ] **AC 11 — pre-flight:** the pinned order probes one minimal session per candidate before the first run and before each batch of three; the served model is in the run log before anything else; all-walled ⇒ exit 2 + `inconclusive` + zero runs; a model change stops the block; a mid-run wall is `inconclusive (quota wall)` and exit 2, never a pass, never a product failure; a session past `--timeout-ms` (default 1200000) is `inconclusive (timeout)`, excluded from medians, counted per arm in the summary (§ Pre-flight).

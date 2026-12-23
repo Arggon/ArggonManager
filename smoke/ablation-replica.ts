@@ -799,6 +799,7 @@ export function disposeReplica(parentDir: string, runId: string, keep: boolean):
  */
 export function identityLeakAudit(input: {
   itemId: string;
+  arm: Arm;
   cwd: string;
   makerEnv: NodeJS.ProcessEnv;
   runCommand: (
@@ -825,7 +826,12 @@ export function identityLeakAudit(input: {
       );
     }
   }
-  const audit = auditTranscript({ text: pieces.join("\n"), leakSpans: [], markers: [] });
+  const audit = auditTranscript({
+    text: pieces.join("\n"),
+    leakSpans: [],
+    markers: [],
+    arm: input.arm,
+  });
   faults.push(...audit.faults);
   return { faults, output: pieces.join("\n") };
 }
