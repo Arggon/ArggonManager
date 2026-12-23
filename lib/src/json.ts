@@ -76,6 +76,19 @@ export function emitJson(obj: Record<string, unknown>): void {
   process.stdout.write(`${JSON.stringify(obj)}\n`);
 }
 
+const ENVELOPE_IDENTITY_KEYS = new Set(["ok", "schemaVersion", "conventionVersion", "command"]);
+
+function payloadWithoutEnvelopeIdentity(
+  payload: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  if (!payload) return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    if (!ENVELOPE_IDENTITY_KEYS.has(key)) out[key] = value;
+  }
+  return out;
+}
+
 export type FailJsonOptions = {
   command: string;
   message: string;
@@ -102,7 +115,7 @@ export function failEnvelope(opts: FailJsonOptions): Record<string, unknown> {
     schemaVersion: JSON_SCHEMA_VERSION,
     conventionVersion: opts.conventionVersion ?? CONVENTION_VERSION_DEFAULT,
     command: opts.command,
-    ...(opts.payload ?? {}),
+    ...payloadWithoutEnvelopeIdentity(opts.payload),
     error,
   };
 }
@@ -124,7 +137,7 @@ export function successEnvelope(
     schemaVersion: JSON_SCHEMA_VERSION,
     conventionVersion,
     command,
-    ...payload,
+    ...payloadWithoutEnvelopeIdentity(payload),
   };
 }
 
