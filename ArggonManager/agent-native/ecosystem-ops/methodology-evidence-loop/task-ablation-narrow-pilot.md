@@ -101,3 +101,6 @@ The audit flagged passage spans from cut passages in maker transcripts:
 The hypothesis is more kernel refusals in C than in A. Observed: no refusal signature and no `ok:false` envelope in any of the six transcripts (0 refusals in all runs, conclusive or excluded); the only conclusive arm is C (n=2, refusals 0). Arm A has n=0, so the pair is **void** and the comparison cannot establish a difference. The more-refusals branch does not trigger; the equal-refusals branch cannot be read on a void pair with no conclusive arm A run. Under the d8 rule (conservative: it can only err toward keeping text) **nothing is cut**; no full design run; no rerun is authorized inside this pilot. Attempt 1 (harness fault after one run) and attempt 2 (4 contaminated) stay recorded and excluded.
 
 Next step for the owner: fix the passage-span audit (follow-up bug), then decide whether a fresh narrow-pilot item authorizes another 6-run block with a new seed before 2027-02-15.
+
+### 2026-12-23 @arggon-delivery-lead
+correction to the attempt-2 record above: the follow-up bug was filed as `bug-ablation-passage-span-audit-carrier-reads` (the prose named a longer id; the created item id is the one to track).
