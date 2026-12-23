@@ -16,6 +16,7 @@ import {
   arggonVersion,
   findOpenCodeConfig,
   generatedYamlMarker,
+  renderGeneratedDoc,
   stampGeneratedContent,
 } from "./docs.js";
 // Ordering assertions go through assertOrder, never a bare `indexOf`
@@ -319,13 +320,18 @@ describe("opencode seam: fresh init", () => {
     // This tree's shipped seam IS the template's rendered bytes (marker
     // inserted by `stampGeneratedContent`), so the grant above is the one this
     // repo's own verifier sessions load — not merely what new adopters get.
+    // Render through the real path so the optional `{{AGENT_MODEL_LINE}}`
+    // placeholder resolves exactly as `arggon init` would (task-reviewer-per-
+    // role-model); the verifier has no model configured in this repo.
     const seam = readFileSync(join(repoRoot, ".opencode/agents/arggon-verifier.md"), "utf8");
     expect(seam).toBe(
-      stampGeneratedContent(
-        ".opencode/agents/arggon-verifier.md",
-        "opencode/agents/arggon-verifier.md",
-        template,
-      ),
+      renderGeneratedDoc({
+        templatesDir: join(repoRoot, "templates"),
+        root: repoRoot,
+        template: "docs/opencode/agents/arggon-verifier.md",
+        dest: ".opencode/agents/arggon-verifier.md",
+        projectName: "ArggonManager",
+      }),
     );
   });
 

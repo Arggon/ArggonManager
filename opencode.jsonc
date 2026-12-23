@@ -39,6 +39,17 @@
       "tokens": 15000,
     },
   },
+  // Reviewer per-role model (task-reviewer-per-role-model, owner decision d7):
+  // opt-in, no default in the agent templates — this repository sets its own
+  // reviewer to a second model family here. `arggon init` reads this entry and
+  // renders the same `model:` line into the generated agent frontmatter; an
+  // adopter with no entry gets byte-identical agent files. Reversible default,
+  // not a decision; the verdict stays the delivery lead's.
+  "agents": {
+    "arggon-standards-reviewer": {
+      "model": "opencode-go/deepseek-v4.1-flash",
+    },
+  },
   // Minimal workflow gates (W4, task-native-permissions-worktrees). They
   // complement — never replace — the kernel invariants (never steal a claim,
   // never reopen done/cancelled) and the methodology's review bar; the kernel
