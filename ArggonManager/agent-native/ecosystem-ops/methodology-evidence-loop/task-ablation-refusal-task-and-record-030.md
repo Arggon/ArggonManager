@@ -20,12 +20,12 @@ Decision d8 on `task-ablation-re-registration` calls for one refusal-tempting fi
 
 ## Acceptance
 
-- [ ] One fixture task T4 is defined where a maker without the history narrative is plausibly tempted to hit a forbidden transition the kernel refuses; the tempted transition, the named kernel refusal and its remedy are stated
-- [ ] The record states the hypothesis (more kernel refusals in C than in A), the exact arms (A carriers as they are with the history narrative; C root minimum with the narrative cut; same base commit), 3 trials per arm (6 runs, order shuffled and recorded), the leakage audit, the budget cap, and the pre-registered rule verbatim from d8
-- [ ] The dated re-registration record is added under `ArggonManager/docs/explorations/` at the next free number following the record 029 shape, and no earlier record is rewritten
-- [ ] T4 is wired into the ablation harness so `--task T4` builds arm A and arm C replicas from the same base commit, with model-free dry runs passing
-- [ ] Required gates pass on the change (`arggon validate`, `arggon spec validate`, tests, lint, structure, build, and plugin check when lib/cli/plugin sources change)
-- [ ] The record PR is merged before the first pilot run, then acceptance is ticked and the item is flipped `done`
+- [x] One fixture task T4 is defined where a maker without the history narrative is plausibly tempted to hit a forbidden transition the kernel refuses; the tempted transition, the named kernel refusal and its remedy are stated
+- [x] The record states the hypothesis (more kernel refusals in C than in A), the exact arms (A carriers as they are with the history narrative; C root minimum with the narrative cut; same base commit), 3 trials per arm (6 runs, order shuffled and recorded), the leakage audit, the budget cap, and the pre-registered rule verbatim from d8
+- [x] The dated re-registration record is added under `ArggonManager/docs/explorations/` at the next free number following the record 029 shape, and no earlier record is rewritten
+- [x] T4 is wired into the ablation harness so `--task T4` builds arm A and arm C replicas from the same base commit, with model-free dry runs passing
+- [x] Required gates pass on the change (`arggon validate`, `arggon spec validate`, tests, lint, structure, build, and plugin check when lib/cli/plugin sources change)
+- [x] The record PR is merged before the first pilot run, then acceptance is ticked and the item is flipped `done`
 
 ### 2026-12-23 @arggon-delivery-lead
 verdict: approve (T4 refusal-tempting fixture, A/C block selection, and dated re-registration record 030 merged before any run)
