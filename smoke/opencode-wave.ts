@@ -616,13 +616,19 @@ function toolCalls(events: TranscriptEvent[]): ToolCall[] {
   return calls;
 }
 
-/** The quota wall one run died on, bounded, or undefined when it reached the model. */
+/**
+ * The quota wall one run died on, bounded, or undefined when it reached the
+ * model. Only a provider/assistant `type: "error"` event carries the wall: a
+ * tool-result error lives under `part.state.error` and its text is ordinary
+ * tool output, never proof the provider walled the run (bug-d4-c01-f3).
+ */
 export function quotaReason(stdout: string, stderr: string): string | undefined {
   for (const line of stdout.split("\n")) {
     if (!line.includes('"error"')) continue;
     try {
-      const event = JSON.parse(line) as { error?: unknown; part?: { state?: { error?: unknown } } };
-      const rendered = JSON.stringify(event.error ?? event.part?.state?.error ?? "");
+      const event = JSON.parse(line) as { type?: unknown; error?: unknown };
+      if (event.type !== "error") continue;
+      const rendered = JSON.stringify(event.error ?? "");
       if (QUOTA_ERROR.test(rendered)) return rendered.slice(0, 160);
     } catch {
       // A line that merely quotes "error" without parsing is transcript noise.

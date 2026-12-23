@@ -4683,8 +4683,9 @@ function softTryLoadItem(filePath) {
             issues: [{ code: "READ_FAILED", message: err instanceof Error ? err.message : String(err) }],
         };
     }
-    if (!raw.startsWith("---"))
+    if (!raw.replace(/^\uFEFF/, "").startsWith("---")) {
         return { kind: "skip", reason: "no-frontmatter" };
+    }
     let data;
     let body;
     try {
@@ -8444,6 +8445,9 @@ function runValidate(opts) {
         if (loaded.kind === "skip") {
             if (loaded.reason === "no-frontmatter" && isItemFilePosition(file)) {
                 push(errors, rel, "missing required YAML frontmatter: a work item file must start with a `---` block carrying at least `type`, `id` and `status`", "MISSING_FRONTMATTER");
+            }
+            else if (loaded.reason === "no-type" && isItemFilePosition(file)) {
+                push(errors, rel, "missing required frontmatter field `type`: a work item file at a reserved position must carry `type`, `id` and `status` in its `---` block", "MISSING_FRONTMATTER");
             }
             continue;
         }
