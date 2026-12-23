@@ -229,3 +229,16 @@ Recommendation quoted verbatim:
 
 Risks quoted verbatim:
 > Condiciones: (1) prerrequisitos: los 17 defectos arreglados, d7 corriendo, los dos bugs abiertos del harness cerrados y el maker bajo el contrato arggon-maker; (2) diseño estrecho: brazo A contra brazo C, una tarea que tiente una transición prohibida, 3 pruebas por brazo (6 corridas), con los rechazos del kernel como grader; (3) regla pre-registrada: más rechazos en C que en A convierte esa regla en un rechazo del kernel con remedio o en un test, y después se corta la prosa; rechazos iguales, se corta el pasaje por el loop normal; (4) caducidad 2027-02-15: sin los prerrequisitos, se abandona con el registro. Es un diseño conservador: solo puede equivocarse hacia conservar texto
+
+### 2026-12-23 @arggon-delivery-lead
+d8 answer recorded: the product owner approved the Planboard plan rev 32, semanticRev 19, 2026-12-22 — **A, not now, narrower** (the `decided: d8` comment is above on this item, with the recommendation and risks quoted verbatim).
+
+The d8 narrow pilot is **parked at its named blocker, 2026-12-23**, with the expiry **2027-02-15**. No run was started; nothing was cut.
+
+Prerequisite state at this date:
+- 17 d4 defects: 13 merged and done (PRs #936, #937, #940, #942, #943, #945, #946, #949, #951, #955, #956, #959, #961), 4 parked at their human gate (#935 `bug-d4-c11-f2` risk-destructive, #938 `bug-d4-c07-f4` risk-security, #939 `bug-d4-c03-f4` risk-compatibility, #941 `bug-d4-c07-o` risk-security).
+- d7 in place: `task-reviewer-per-role-model` merged in PR #966; this repo's reviewer model is `opencode-go/deepseek-v4.1-flash`, opt-in through OpenCode's `agents.arggon-standards-reviewer.model`.
+- Two open harness bugs: `bug-ablation-maker-not-under-maker-contract` and `bug-ablation-marker-phrase-not-unique-to-cut-passages` are still open (`todo`).
+- Maker under the `arggon-maker` contract: **the named blocker.** This orchestrator's agent definition allows only `build`, `explore` and `comment-sicko` as subagents, so a dispatched `arggon-maker` is not possible from here, and the owner has not enabled one for this lead. Without a dispatched `arggon-maker` the narrow pilot cannot run as designed.
+
+On 2027-02-15, if the prerequisites are not met (the two harness bugs closed and a dispatched `arggon-maker` available to run the maker), this record is abandoned with the pilot unrun. If enabled, run one pilot only, exactly as pre-registered in the d8 answer: arm A against arm C, one refusal-tempting task, 3 trials per arm (6 runs), the kernel refusals as the grader, the pre-registered rule (more refusals in C than A turns that rule into a kernel refusal with a remedy or a test, then the prose is cut; equal refusals cut the passage by the normal loop), then stop.
