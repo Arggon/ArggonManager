@@ -84,7 +84,10 @@
  * regressions — and the summary names `OPENCODE_WAVE_MODEL` /
  * `OPENCODE_SMOKE_MODEL` as the override (bug-wave-probe-file-check-model-dependent:
  * the pinned default was out of quota during PR #641's run and 13 transcript
- * failures read as product failures).
+ * failures read as product failures). A wall in phase 1 skips phases 2-4 and
+ * accounting; a wall in phase 2 stops the wave before phases 3 and 4, whose
+ * reviewer and merge checks would otherwise assert against the worker branches
+ * phase 2 never produced (bug-d4-c01-f2).
  *
  * Deliberately NOT part of `npm test`: CI has no `opencode` binary. Run with
  * `npm run smoke:opencode:wave`; set `ARGON_SMOKE_KEEP=1` to keep fixtures even
@@ -233,6 +236,20 @@ export function waveSummaryLine(
       ? `, ${inconclusiveCount} inconclusive (advisory — the model declined to exercise the probe)`
       : "";
   return `smoke:opencode:wave passed — ${fixtureCount} fixture(s), 0 failures${advisory}`;
+}
+
+export type WaveFollowUpPhase = "phase-3" | "phase-4";
+
+/**
+ * The phases that may be issued after phase 2. Phase 3 reviews the branches
+ * phase 2's workers pushed and phase 4 merges them; when phase 2 died on the
+ * provider quota wall, `assertWavePhase2` already recorded the quota
+ * inconclusive and those branches do not exist, so issuing the later phases
+ * would assert against missing work and turn a provider quota into product
+ * failures (bug-d4-c01-f2, d4 review finding c01-f2).
+ */
+export function waveFollowUpPhases(phase2Quota: string | undefined): WaveFollowUpPhase[] {
+  return phase2Quota === undefined ? ["phase-3", "phase-4"] : [];
 }
 
 /**
@@ -599,13 +616,19 @@ function toolCalls(events: TranscriptEvent[]): ToolCall[] {
   return calls;
 }
 
-/** The quota wall one run died on, bounded, or undefined when it reached the model. */
+/**
+ * The quota wall one run died on, bounded, or undefined when it reached the
+ * model. Only a provider/assistant `type: "error"` event carries the wall: a
+ * tool-result error lives under `part.state.error` and its text is ordinary
+ * tool output, never proof the provider walled the run (bug-d4-c01-f3).
+ */
 export function quotaReason(stdout: string, stderr: string): string | undefined {
   for (const line of stdout.split("\n")) {
     if (!line.includes('"error"')) continue;
     try {
-      const event = JSON.parse(line) as { error?: unknown; part?: { state?: { error?: unknown } } };
-      const rendered = JSON.stringify(event.error ?? event.part?.state?.error ?? "");
+      const event = JSON.parse(line) as { type?: unknown; error?: unknown };
+      if (event.type !== "error") continue;
+      const rendered = JSON.stringify(event.error ?? "");
       if (QUOTA_ERROR.test(rendered)) return rendered.slice(0, 160);
     } catch {
       // A line that merely quotes "error" without parsing is transcript noise.
@@ -698,13 +721,18 @@ function trimError(error: string | undefined): string {
  * `templates/docs/opencode/agents/arggon-standards-reviewer.md` verbatim).
  * Model-free, unlike the transcript probe. Called once per file-mutating tool
  * (`fileMutatingTools()`) so the structural half cannot pass while the
- * behavioural half watches a tool the config does not deny.
+ * behavioural half watches a tool the config does not deny. The pairing also
+ * requires a universal resource (`resource: "*"` or `'*'`): a scoped deny
+ * (`resource: 'docs/**'`) leaves other files editable, so it is not a deny of
+ * the action.
  */
 export function reviewerEditDenyRule(agentSource: string, action: string): boolean {
   let inPermissions = false;
   let ruleAction = false;
   let ruleDenies = false;
+  let ruleUniversalResource = false;
   const actionPattern = new RegExp(`^\\s*-?\\s*action:\\s*${action}\\s*$`);
+  const universalResourcePattern = /^\s*-?\s*resource:\s*["']?\*["']?\s*$/;
   for (const line of agentSource.split("\n")) {
     if (inPermissions && /^[^\s#-]/.test(line)) break;
     if (/^permissions:\s*$/.test(line)) {
@@ -713,17 +741,19 @@ export function reviewerEditDenyRule(agentSource: string, action: string): boole
     }
     if (!inPermissions) continue;
     if (/^\s*-\s/.test(line)) {
-      if (ruleAction && ruleDenies) return true;
+      if (ruleAction && ruleDenies && ruleUniversalResource) return true;
       ruleAction = false;
       ruleDenies = false;
+      ruleUniversalResource = false;
     }
     // A rule starts as `- action: <name>` (template shape) or with the key on
     // a following line; both spellings pair into the same rule until the next
     // `- ` line resets.
     if (actionPattern.test(line)) ruleAction = true;
     if (/^\s*-?\s*effect:\s*deny\s*$/.test(line)) ruleDenies = true;
+    if (universalResourcePattern.test(line)) ruleUniversalResource = true;
   }
-  return ruleAction && ruleDenies;
+  return ruleAction && ruleDenies && ruleUniversalResource;
 }
 
 /**
@@ -1535,30 +1565,38 @@ function main(): void {
           agent: "arggon-delivery-lead",
           session: sessionID,
         });
+        const delegateQuota = quotaOf(delegate);
         checkPhaseRan("delegate phase ran", delegate);
         assertWavePhase2(f, chain, delegate);
         scenarioWorkerSessionStats(f, delegate);
 
-        scenario("wave: phase 3 — reviewer verdicts on the items");
-        const preReview = new Map(
-          [chain.alpha, chain.beta].map((task) => [
-            task.id,
-            f.git(["show", `feat/${task.id}:${task.path}`]).stdout,
-          ]),
-        );
-        const review = f.runPrompt("wave-3-review", waveReviewPrompt(f, chain), {
-          agent: "arggon-delivery-lead",
-          session: sessionID,
-        });
-        checkPhaseRan("review phase ran", review);
-        assertWavePhase3(f, chain, review, preReview);
+        const followUpPhases = waveFollowUpPhases(delegateQuota);
+        if (followUpPhases.length === 0) {
+          info(
+            "phases 3 and 4 skipped: phase 2 ended on the provider quota wall, so the worker branches they verify do not exist",
+          );
+        } else {
+          scenario("wave: phase 3 — reviewer verdicts on the items");
+          const preReview = new Map(
+            [chain.alpha, chain.beta].map((task) => [
+              task.id,
+              f.git(["show", `feat/${task.id}:${task.path}`]).stdout,
+            ]),
+          );
+          const review = f.runPrompt("wave-3-review", waveReviewPrompt(f, chain), {
+            agent: "arggon-delivery-lead",
+            session: sessionID,
+          });
+          checkPhaseRan("review phase ran", review);
+          assertWavePhase3(f, chain, review, preReview);
 
-        scenario("wave: phase 4 — merge verification and done flips");
-        const merge = f.runPrompt("wave-4-merge", waveMergePrompt(chain), {
-          agent: "arggon-delivery-lead",
-          session: sessionID,
-        });
-        assertWavePhase4(f, chain, merge);
+          scenario("wave: phase 4 — merge verification and done flips");
+          const merge = f.runPrompt("wave-4-merge", waveMergePrompt(chain), {
+            agent: "arggon-delivery-lead",
+            session: sessionID,
+          });
+          assertWavePhase4(f, chain, merge);
+        }
 
         scenarioContextAccounting(f, chain, runtimeVersion);
       }
