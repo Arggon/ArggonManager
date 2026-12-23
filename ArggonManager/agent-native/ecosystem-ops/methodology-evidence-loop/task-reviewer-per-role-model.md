@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-reviewer-per-role-model
 title: Reviewer per-role model
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [review, methodology]
 created: "2026-12-23"
 updated: "2026-12-23"
-claimed_at: "2026-12-23T00:00:15.563Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-reviewer-per-role-model
 ---
 ## Context
