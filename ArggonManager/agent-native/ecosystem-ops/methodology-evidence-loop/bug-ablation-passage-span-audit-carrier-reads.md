@@ -27,11 +27,11 @@ The hits are legitimate reads of carrier docs, not experiment leaks:
 
 ## Acceptance
 
-- [ ] The passage-span audit no longer contaminates a legitimate read of a carrier file in an arm that ships the passage (scope the fault to reduced arms or distinguish the arm's own carrier content), with a test that fails on the old behavior
-- [ ] A model-free test shows an arm A maker reading the carrier docs does not contaminate while a genuinely leaked span in a reduced arm still does
-- [ ] The T4 fixture/prompt/leakage-audit interpretation stays consistent with the pre-registered record; any change is a dated note, never a rewrite of record 028/029/030
-- [ ] Required gates pass (`arggon validate`, `arggon spec validate`, tests, lint, lint:structure, test:structure, build; plugin check when lib/cli/plugin sources change)
-- [ ] No live ablation session is run inside this fix; any rerun needs its own item and a new seed
+- [x] The passage-span audit no longer contaminates a legitimate read of a carrier file in an arm that ships the passage (scope the fault to reduced arms or distinguish the arm's own carrier content), with a test that fails on the old behavior
+- [x] A model-free test shows an arm A maker reading the carrier docs does not contaminate while a genuinely leaked span in a reduced arm still does
+- [x] The T4 fixture/prompt/leakage-audit interpretation stays consistent with the pre-registered record; any change is a dated note, never a rewrite of record 028/029/030
+- [x] Required gates pass (`arggon validate`, `arggon spec validate`, tests, lint, lint:structure, test:structure, build; plugin check when lib/cli/plugin sources change)
+- [x] No live ablation session is run inside this fix; any rerun needs its own item and a new seed
 
 ### 2026-12-23 @arggon-delivery-lead
 verdict: approve (passage-span audit scoped to arm and history events, with genuine reduced-arm leaks still caught; PR #980)
