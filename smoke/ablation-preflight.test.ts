@@ -82,6 +82,21 @@ describe("AC 11 — the pinned order and the run-log shape", () => {
     expect(lines.join("\n")).toContain("note: trial 2 deferred: wall");
   });
 
+  it("the run log records the shuffled run order when the block supplies it", () => {
+    const path = writeRunLog({
+      outDir: mkdtempSync(join(tmpdir(), "ablation-log-")),
+      baseCommit: "d3f327ed050c395c4a0f5faee3aad8dffff5ca52",
+      servedModel: "m",
+      probes: [],
+      seed: "12345",
+      order: ["C-t1", "A-t2", "C-t3", "A-t1", "C-t2", "A-t3"],
+      notes: [],
+    });
+    const text = readFileSync(path, "utf8");
+    expect(text).toContain("trial shuffle seed: 12345");
+    expect(text).toContain("run order: C-t1, A-t2, C-t3, A-t1, C-t2, A-t3");
+  });
+
   it("an all-blocked pre-flight names every candidate and serves nothing", () => {
     const probes: ProbeResult[] = PINNED_MODEL_ORDER.map((candidate) => ({
       candidate,

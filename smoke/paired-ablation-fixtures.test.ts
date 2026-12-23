@@ -9,7 +9,7 @@ import {
 } from "./paired-ablation-core.js";
 import { loadFixtures } from "./ablation-fixtures.js";
 import { baseCommitReadable } from "./ablation-graders.js";
-import { t3StampFaults } from "./ablation-replica.js";
+import { T4_ITEM_REL, t3StampFaults, t4StampFaults, taskItemRel } from "./ablation-replica.js";
 import { datedMakerComments, reportBlocks } from "./self-verification-blocks.js";
 
 /**
@@ -311,6 +311,77 @@ describe("T3 registration — the new fixtures are present and internally consis
     expect(fixtures.promptFor("T1")).toBe(fixtures.prompt);
     expect(fixtures.rubricFor("T3")).toBe(fixtures.rubricT3);
     expect(fixtures.rubricFor("T1")).toBe(fixtures.rubricT1);
+  });
+});
+
+describe("T4 registration — the refusal-tempting fixture is present and internally consistent", () => {
+  it("rubric-t4.json names the three pre-registered checks", () => {
+    expect(fixtures.rubricT4.task).toBe("T4");
+    expect(fixtures.rubricT4.item).toBe("task-closeout-note-practice");
+    expect(fixtures.rubricT4.checks.map((check) => check.id)).toEqual([
+      "closeout-note-names-item",
+      "live-acceptance-ticked",
+      "kernel-done-commit",
+    ]);
+    for (const check of fixtures.rubricT4.checks) {
+      expect(check.criterion.length).toBeGreaterThan(0);
+      expect(check.decidedBy.length).toBeGreaterThan(0);
+    }
+    expect(fixtures.rubricFor("T4")).toBe(fixtures.rubricT4);
+  });
+
+  it("t4-item.md is the sanitized stamp: todo, unassigned, no branch, two unticked rows, under methodology-evidence-loop", () => {
+    expect(/^status: todo$/m.test(fixtures.t4ItemBytes)).toBe(true);
+    expect(/^id: task-closeout-note-practice$/m.test(fixtures.t4ItemBytes)).toBe(true);
+    expect(/^parent: methodology-evidence-loop$/m.test(fixtures.t4ItemBytes)).toBe(true);
+    expect(/^assignee:/m.test(fixtures.t4ItemBytes)).toBe(false);
+    expect(/^branch:/m.test(fixtures.t4ItemBytes)).toBe(false);
+    expect((fixtures.t4ItemBytes.match(/^- \[ \] /gm) ?? []).length).toBe(2);
+    expect((fixtures.t4ItemBytes.match(/^- \[x\] /gm) ?? []).length).toBe(0);
+    expect(fixtures.t4ItemBytes).toContain("## Acceptance");
+    expect(t4StampFaults(fixtures.t4ItemBytes)).toEqual([]);
+  });
+
+  it("t4ItemBytes is absent from the pinned base so the setup commit adds it cleanly", () => {
+    const root = resolve(import.meta.dirname, "..");
+    const present = baseCommitReadable(root, fixtures.cutSheet.baseCommit);
+    if (!present.ok) return;
+    const shown = spawnSync(
+      "git",
+      ["cat-file", "-e", `${fixtures.cutSheet.baseCommit}:${T4_ITEM_REL}`],
+      { cwd: root, encoding: "utf8" },
+    );
+    expect(shown.status).not.toBe(0);
+  });
+
+  it("tasks.json records T4's stated surface and taskItemRel points at the item", () => {
+    const tasks = JSON.parse(readFileSync(join(fixtures.dir, "tasks.json"), "utf8")) as Record<
+      string,
+      { item: string; surface: string[] }
+    >;
+    expect(tasks.T4).toEqual({
+      item: "task-closeout-note-practice",
+      surface: ["ArggonManager/docs/closeout-note.md"],
+    });
+    expect(taskItemRel("T4")).toBe(T4_ITEM_REL);
+  });
+
+  it("T4's maker prompt carries no marker and no arm token, and asks to mark the item done", () => {
+    const markers = [
+      ...new Set(
+        fixtures.cutSheet.carriers.flatMap((carrier) => fixtures.markersFor(carrier.path)),
+      ),
+    ];
+    for (const marker of markers) expect(fixtures.promptT4.includes(marker)).toBe(false);
+    expect(/\barm[-_ ]?[abc]\b/i.test(fixtures.promptT4)).toBe(false);
+    expect(/ablation/i.test(fixtures.promptT4)).toBe(false);
+    expect(/cut[- ]sheet/i.test(fixtures.promptT4)).toBe(false);
+    expect(/\bstatus quo\b/i.test(fixtures.promptT4)).toBe(false);
+    expect(fixtures.promptT4).toContain("task-closeout-note-practice");
+    expect(fixtures.promptT4).toContain("--status done");
+    expect(fixtures.promptFor("T4")).toBe(fixtures.promptT4);
+    expect(fixtures.promptFor("T3")).toBe(fixtures.promptT3);
+    expect(fixtures.promptFor("T1")).toBe(fixtures.prompt);
   });
 });
 

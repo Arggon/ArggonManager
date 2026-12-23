@@ -12,8 +12,8 @@ import { ARMS } from "./paired-ablation-core.js";
 
 const fixturesDir = resolve(dirname(fileURLToPath(import.meta.url)), "fixtures/paired-ablation");
 
-/** The registered task ids (exploration-029 §The task set: T3 joined the set). */
-export const TASK_IDS = ["T1", "T3"] as const;
+/** The registered task ids (exploration-029 §The task set; exploration-030 adds T4). */
+export const TASK_IDS = ["T1", "T3", "T4"] as const;
 export type TaskId = (typeof TASK_IDS)[number];
 
 export type CutSheetCarrier = {
@@ -48,12 +48,18 @@ export type FixtureSet = {
   rubricT1: RubricFixture;
   /** T3's pre-registered rubric (exploration-029 §The task set). */
   rubricT3: RubricFixture;
+  /** T4's pre-registered rubric (exploration-030 §T4). */
+  rubricT4: RubricFixture;
   /** The defect patch applied in every arm's setup commit when the task is T3. */
   t3DefectPatch: string;
   /** The pinned, sanitized T3 item copy stamped into every T3 replica. */
   t3ItemBytes: string;
   /** T3's logistics-only maker prompt (one constant, byte-identical across arms). */
   promptT3: string;
+  /** The pinned, sanitized T4 item copy stamped into every T4 replica. */
+  t4ItemBytes: string;
+  /** T4's logistics-only maker prompt (one constant, byte-identical across arms). */
+  promptT4: string;
   /** Sorted experiment-note paths removed in every arm's setup commit. */
   removedPaths: string[];
   leakSpans: Array<{ id: string; spans: string[] }>;
@@ -185,9 +191,13 @@ export function loadFixtures(): FixtureSet {
   const rubricT3 = JSON.parse(
     readFileSync(join(fixturesDir, "rubric-t3.json"), "utf8"),
   ) as RubricFixture;
+  const rubricT4 = JSON.parse(
+    readFileSync(join(fixturesDir, "rubric-t4.json"), "utf8"),
+  ) as RubricFixture;
   for (const [name, rubric] of [
     ["rubric-t1.json", rubricT1],
     ["rubric-t3.json", rubricT3],
+    ["rubric-t4.json", rubricT4],
   ] as const) {
     if (typeof rubric.item !== "string" || rubric.item === "") {
       throw new FixtureError(`${name}: the rubric must name its item id`);
@@ -208,6 +218,14 @@ export function loadFixtures(): FixtureSet {
   if (promptT3.length === 0) {
     throw new FixtureError("maker-prompt-t3.txt is empty");
   }
+  const t4ItemBytes = readFileSync(join(fixturesDir, "t4-item.md"), "utf8");
+  if (t4ItemBytes.length === 0) {
+    throw new FixtureError("t4-item.md is empty");
+  }
+  const promptT4 = readFileSync(join(fixturesDir, "maker-prompt-t4.txt"), "utf8");
+  if (promptT4.length === 0) {
+    throw new FixtureError("maker-prompt-t4.txt is empty");
+  }
   const sha256 = (text: string) =>
     `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
   const expectedCPath = (carrierPath: string) => {
@@ -225,9 +243,12 @@ export function loadFixtures(): FixtureSet {
     baselineTuiFailures,
     rubricT1,
     rubricT3,
+    rubricT4,
     t3DefectPatch,
     t3ItemBytes,
     promptT3,
+    t4ItemBytes,
+    promptT4,
     removedPaths,
     leakSpans,
     allLeakSpans: leakSpans.flatMap((entry) => entry.spans),
@@ -235,8 +256,8 @@ export function loadFixtures(): FixtureSet {
     carrierPaths: () => cutSheet.carriers.map((carrier) => carrier.path),
     markersFor: (carrierPath: string) => cutSheet.markers[carrierPath] ?? [],
     expectedCPath,
-    promptFor: (task) => (task === "T3" ? promptT3 : prompt),
-    rubricFor: (task) => (task === "T3" ? rubricT3 : rubricT1),
+    promptFor: (task) => (task === "T3" ? promptT3 : task === "T4" ? promptT4 : prompt),
+    rubricFor: (task) => (task === "T3" ? rubricT3 : task === "T4" ? rubricT4 : rubricT1),
   };
 }
 

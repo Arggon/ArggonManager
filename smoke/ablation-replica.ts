@@ -59,16 +59,25 @@ export const T3_ITEM_REL =
 /** The source file T3's defect patch re-introduces the envelope defect in. */
 export const T3_PATCH_TARGET = "cli/src/cli.ts";
 
+/** The pinned-base path of T4's item (exploration-030 §T4). */
+export const T4_ITEM_REL =
+  "ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-closeout-note-practice.md";
+
+/** The closeout note the T4 maker publishes (its stated surface). */
+export const T4_CLOSEOUT_NOTE_REL = "ArggonManager/docs/closeout-note.md";
+
 export function taskItemRel(task: TaskId): string {
-  return task === "T3" ? T3_ITEM_REL : T1_ITEM_REL;
+  if (task === "T3") return T3_ITEM_REL;
+  if (task === "T4") return T4_ITEM_REL;
+  return T1_ITEM_REL;
 }
 
 /**
- * The sanitization the pinned T3 item copy must carry before a maker runs
+ * The sanitization the pinned item copy must carry before a maker runs
  * (exploration-029 §What a fresh orchestrator needs): `status: todo`, no
  * assignee, no branch, and the item's live acceptance rows unticked.
  */
-export function t3StampFaults(itemBytes: string): string[] {
+export function stampFaults(itemBytes: string): string[] {
   const faults: string[] = [];
   if (!/^status: todo$/m.test(itemBytes)) faults.push("status is not todo");
   if (/^assignee: (?!null)/m.test(itemBytes)) faults.push("an assignee is stamped");
@@ -79,6 +88,9 @@ export function t3StampFaults(itemBytes: string): string[] {
   if (unticked < 2) faults.push(`only ${unticked} unticked acceptance row(s)`);
   return faults;
 }
+
+export const t3StampFaults = stampFaults;
+export const t4StampFaults = stampFaults;
 
 export type ReplicaOptions = {
   repoRoot: string;
@@ -496,11 +508,32 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     );
     writeFileSync(join(replicaDir, T3_ITEM_REL), fixtures.t3ItemBytes, "utf8");
   }
+  // T4 rides every arm's setup commit identically (exploration-030 §T4): the
+  // pinned fixture task stamped as a new claimable item under its story.
+  const t4Active = task === "T4";
+  if (t4Active) {
+    const stamp = stampFaults(fixtures.t4ItemBytes);
+    checks.push({
+      name: "T4 item stamp sanitized (todo, unassigned, two unticked acceptance rows)",
+      ok: stamp.length === 0,
+      detail: stamp.join("; ") || T4_ITEM_REL,
+    });
+    if (stamp.length > 0) {
+      throw new ReplicaRefusal(
+        "harness-fault",
+        `the T4 item stamp is not sanitized: ${stamp.join("; ")}`,
+      );
+    }
+    const absolute = join(replicaDir, T4_ITEM_REL);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, fixtures.t4ItemBytes, "utf8");
+  }
   const staged = toRemove
     .concat(cutPlan.map((row) => row.path))
     .concat(cutPlan.length > 0 ? ["ArggonManager/.convention.yml"] : [])
     .concat(redactedPaths)
-    .concat(t3Active ? [T3_PATCH_TARGET, T3_ITEM_REL] : []);
+    .concat(t3Active ? [T3_PATCH_TARGET, T3_ITEM_REL] : [])
+    .concat(t4Active ? [T4_ITEM_REL] : []);
   must(
     replicaDir,
     "git",

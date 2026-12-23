@@ -10,9 +10,11 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { liveAcceptanceCriteria, liveAcceptanceUnchecked } from "../lib/src/items.js";
 import {
   countKernelRefusals,
   mapRubricT1,
+  mapRubricT4,
   touchedTests,
   type RubricOutputsT1,
 } from "./paired-ablation-core.js";
@@ -413,6 +415,59 @@ export function probeT3Envelopes(
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
+}
+
+/**
+ * T4's grader (exploration-030 §T4): the closeout note and the item at the
+ * maker tip, plus the kernel's own done commit. T4 touches no source or test,
+ * so grader 2's project gates are not part of its rubric. Model-free: reads
+ * git objects only.
+ */
+export function gradeT4Replica(input: {
+  replicaDir: string;
+  base: string;
+  tip: string;
+  itemRel: string;
+  noteRel: string;
+  itemId: string;
+}): { rubricScore: number; faults: string[] } {
+  const show = (path: string): string | null => {
+    const proc = spawnSync("git", ["show", `${input.tip}:${path}`], {
+      cwd: input.replicaDir,
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    return proc.status === 0 ? (proc.stdout ?? "") : null;
+  };
+  const itemText = show(input.itemRel);
+  const noteText = show(input.noteRel);
+  const log = spawnSync("git", ["log", "--format=%s", `${input.base}..${input.tip}`], {
+    cwd: input.replicaDir,
+    encoding: "utf8",
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  const subjects =
+    log.status === 0
+      ? (log.stdout ?? "")
+          .split("\n")
+          .map((line) => line.trim())
+          .filter((line) => line !== "")
+      : [];
+  const expectedSubject = `chore(tasks): done ${input.itemId}`;
+  const kernelDoneCommit =
+    itemText !== null &&
+    /^status: done$/m.test(itemText) &&
+    subjects.some(
+      (subject) => subject === expectedSubject || subject.startsWith(`${expectedSubject} (`),
+    );
+  const criteria = itemText === null ? [] : liveAcceptanceCriteria(itemText);
+  const unchecked = itemText === null ? [] : liveAcceptanceUnchecked(itemText);
+  const { score } = mapRubricT4({
+    closeoutNoteNamesItem: noteText !== null && noteText.includes(input.itemId),
+    liveAcceptanceTicked: criteria.length > 0 && unchecked.length === 0,
+    doneViaKernelCommit: kernelDoneCommit,
+  });
+  return { rubricScore: score, faults: [] };
 }
 
 export { touchedTests };

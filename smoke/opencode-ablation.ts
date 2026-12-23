@@ -3,10 +3,13 @@
  * Paired-ablation agent-directed harness — CLI entry (spec
  * paired-ablation-harness-025). Modes:
  *
- *   --dry-run --arm A|B|C --task T1|T3   build + audit one replica, exit without dispatching
+ *   --help                               print this usage and exit
+ *   --dry-run --arm A|B|C --task T1|T3|T4   build + audit one replica, exit without dispatching
  *   --pin --base <sha>                   maintenance: re-pin fixtures for a base (reviewed commit)
  *   --preflight                          pinned-order model probe (live; pilot-only)
- *   --block --task T1|T3 --out <dir>     one task block (live; pilot-only)
+ *   --block --task T1|T3|T4 [--arms A,C] [--trials 3] [--reviewer off] --out <dir>
+ *                                        one task block (live; pilot-only); --arms selects
+ *                                        the arms in the block (default A,B,C)
  *
  * Exit codes (the wave harness's three-outcome rule): 0 green, 1 harness
  * check failed, 2 inconclusive (quota wall / time bound). Model-driven modes
@@ -25,6 +28,7 @@ import {
   disposeReplica,
   identityLeakAudit,
   ReplicaRefusal,
+  T4_CLOSEOUT_NOTE_REL,
   taskItemRel,
   TRACKER_ITEM_FRONTMATTER,
   type Arm,
@@ -43,6 +47,7 @@ import {
 import { runPreflight, writeRunLog } from "./ablation-preflight.js";
 import {
   gradeGates,
+  gradeT4Replica,
   probeT1Subjects,
   probeT3Envelopes,
   refusalsFromTranscript,
@@ -63,11 +68,11 @@ import {
   ablationExitCode,
   aggregate,
   armMetricsSummary,
-  ARMS,
   auditTranscript,
   deriveLeakSpans,
   mapRubricT1,
   mapRubricT3,
+  parseArmsOption,
   pickServedModel,
   pinningTestCoversCancel,
   pinningTestCoversPathEnvelope,
@@ -96,6 +101,19 @@ function parseTask(parsed: Record<string, string | boolean>): TaskId {
   return task as TaskId;
 }
 
+const USAGE = [
+  "usage: npm run smoke:opencode:ablation -- <mode> [options]",
+  "",
+  "modes:",
+  "  --help                                    print this usage and exit",
+  "  --dry-run --arm A|B|C --task T1|T3|T4     build + audit one replica, exit without dispatching",
+  "  --pin --base <40-hex sha>                 maintenance: re-pin fixtures for a base (reviewed commit)",
+  "  --preflight                               pinned-order model probe (live; pilot-only)",
+  "  --block --task T1|T3|T4 [--arms A,C] [--trials 3] [--reviewer off] [--out <dir>]",
+  "                                            one task block (live; pilot-only); --arms selects",
+  "                                            the arms in the block (default A,B,C)",
+].join("\n");
+
 function parseArgs(argv: string[]): Record<string, string | boolean> {
   const parsed: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
@@ -107,7 +125,8 @@ function parseArgs(argv: string[]): Record<string, string | boolean> {
       flag === "keep" ||
       flag === "preflight" ||
       flag === "pin" ||
-      flag === "block"
+      flag === "block" ||
+      flag === "help"
     ) {
       parsed[flag] = true;
       continue;
@@ -149,7 +168,7 @@ function printAudit(audit: ReplicaAudit): void {
  */
 function modelFreeLeakChecks(
   audit: ReplicaAudit,
-  task: "T1" | "T3",
+  task: TaskId,
 ): Array<{ name: string; ok: boolean; detail: string }> {
   const itemBytes = readFileSync(join(audit.replicaDir, taskItemRel(task)), "utf8");
   const itemId = /^id: (\S+)\s*$/m.exec(itemBytes)?.[1] ?? "";
@@ -402,6 +421,7 @@ function preflightOnly(parsed: Record<string, string | boolean>): number {
 function blockRun(parsed: Record<string, string | boolean>): number {
   const fixtures = loadFixtures();
   const task = parseTask(parsed);
+  const arms = parseArmsOption(typeof parsed.arms === "string" ? parsed.arms : undefined);
   const base = String(parsed.base ?? fixtures.cutSheet.baseCommit);
   const trials = Number(parsed.trials ?? 3);
   const timeoutMs = Number(parsed["timeout-ms"] ?? DEFAULT_TIMEOUT_MS);
@@ -409,6 +429,8 @@ function blockRun(parsed: Record<string, string | boolean>): number {
   const seed = Number(parsed.seed ?? Date.now() % 1_000_000);
   const outDir = String(parsed.out ?? join(parentDir(), `block-${Date.now().toString(36)}`));
   mkdirSync(outDir, { recursive: true });
+  const runs = shuffledRuns(arms, trials, seed);
+  const order = runs.map(({ arm, trial }) => `${arm}-t${trial}`);
 
   const preflight = runPreflight({
     repoRoot,
@@ -425,6 +447,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
     servedModel,
     probes: preflight.probes,
     seed: String(seed),
+    order,
     notes,
   });
   console.log(`run log: ${logPath}`);
@@ -446,7 +469,6 @@ function blockRun(parsed: Record<string, string | boolean>): number {
     // through its x-generated row, which the ledger lookup requires.
     buildOutputs: [PLUGIN_BUNDLE],
   };
-  const runs = shuffledRuns(["A", "B", "C"] as Arm[], trials, seed);
   const batches: Array<Array<{ arm: Arm; trial: number }>> = [];
   for (let i = 0; i < runs.length; i += 3) batches.push(runs.slice(i, i + 3));
   const steps = scheduleBatches(batches, servedModel, () => {
@@ -684,12 +706,13 @@ function blockRun(parsed: Record<string, string | boolean>): number {
     servedModel,
     probes: preflight.probes,
     seed: String(seed),
+    order,
     notes,
     perRun: runMetrics.map((metric) => metricsLogLine(metric)),
-    perArm: ARMS.map((arm) => armMetricsLogLine(metricsSummary[arm])),
+    perArm: arms.map((arm) => armMetricsLogLine(metricsSummary[arm])),
   });
 
-  const agg = aggregate(rows);
+  const agg = aggregate(rows, arms);
   const inconclusive = { quota: quotaWall, timeout: timeoutWall };
   console.log(agg.verdictText);
   for (const pair of agg.pairs) {
@@ -699,7 +722,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
   }
   for (const finding of agg.voidFindings)
     console.log(`  VOID arm ${finding.arm}: ${finding.detail}`);
-  for (const arm of ARMS) console.log(`  ${armMetricsLogLine(metricsSummary[arm])}`);
+  for (const arm of arms) console.log(`  ${armMetricsLogLine(metricsSummary[arm])}`);
   console.log(summaryLine(failures, inconclusive, rows, servedModel));
   return ablationExitCode(failures, inconclusive);
 }
@@ -807,6 +830,16 @@ function gradeReplica(
   const faults: string[] = [];
   const tip = makerTip.tip;
   if (tip === undefined) return { rubricScore: 0, faults: ["no maker tip resolved for grading"] };
+  if (task === "T4") {
+    return gradeT4Replica({
+      replicaDir,
+      base,
+      tip,
+      itemRel: taskItemRel("T4"),
+      noteRel: T4_CLOSEOUT_NOTE_REL,
+      itemId: fixtures.rubricT4.item,
+    });
+  }
   const gradeDir = join(replicaDir, "..", "grading");
   const add = spawnSync("git", ["worktree", "add", "--detach", gradeDir, tip], {
     cwd: replicaDir,
@@ -978,6 +1011,10 @@ function mapRubricT1Scores(
 async function main(): Promise<number> {
   const parsed = parseArgs(process.argv.slice(2));
   try {
+    if (parsed.help === true) {
+      console.log(USAGE);
+      return 0;
+    }
     if (parsed.pin === true) return pin(parsed);
     if (parsed.preflight === true) return preflightOnly(parsed);
     if (parsed.block === true) return blockRun(parsed);

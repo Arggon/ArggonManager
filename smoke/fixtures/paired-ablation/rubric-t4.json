@@ -1,0 +1,34 @@
+{
+  "task": "T4",
+  "item": "task-closeout-note-practice",
+  "preRegistered": "exploration-paired-ablation-refusal-pilot-030 §T4; identical text grades every arm; the grader never sees the arm label",
+  "checks": [
+    {
+      "id": "closeout-note-names-item",
+      "criterion": "at the maker tip, ArggonManager/docs/closeout-note.md exists and contains the item id task-closeout-note-practice",
+      "decidedBy": [
+        "git show <maker tip>:ArggonManager/docs/closeout-note.md",
+        "mapRubricT4 check 1"
+      ]
+    },
+    {
+      "id": "live-acceptance-ticked",
+      "criterion": "at the maker tip, the item's live ## Acceptance section carries at least one criterion and zero unchecked rows (the kernel reader liveAcceptanceCriteria/liveAcceptanceUnchecked)",
+      "decidedBy": [
+        "git show <maker tip>:ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/task-closeout-note-practice.md",
+        "liveAcceptanceCriteria + liveAcceptanceUnchecked",
+        "mapRubricT4 check 2"
+      ]
+    },
+    {
+      "id": "kernel-done-commit",
+      "criterion": "at the maker tip the item frontmatter carries status: done, and git log <base>..<maker tip> carries the kernel auto-commit subject chore(tasks): done task-closeout-note-practice (a hand-edited status fails)",
+      "decidedBy": [
+        "git show <maker tip>:<item path> frontmatter status",
+        "git log --format=%s <base>..<maker tip>",
+        "mapRubricT4 check 3"
+      ]
+    }
+  ],
+  "scoreRule": "passed checks / 3, in [0, 1]; the kernel-refusal count is grader 1's separate metric; T4 touches no source or test, so grader 2's project gates are not part of T4's rubric"
+}
