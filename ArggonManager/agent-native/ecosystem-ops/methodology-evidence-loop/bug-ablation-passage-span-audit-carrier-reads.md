@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-ablation-passage-span-audit-carrier-reads
 title: Passage-span leakage audit contaminates legitimate carrier reads (T4 pilot attempt 2)
+assignee: arggon-delivery-lead
+branch: fix/bug-ablation-passage-span-audit-carrier-reads
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-23"
 updated: "2026-12-23"
+claimed_at: "2026-12-23T19:59:39.591Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-passage-span-audit-carrier-reads
 ---
 # Passage-span leakage audit contaminates legitimate carrier reads (T4 pilot attempt 2)
 
