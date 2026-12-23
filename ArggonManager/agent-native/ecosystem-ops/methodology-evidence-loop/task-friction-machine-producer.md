@@ -67,3 +67,10 @@ Review bar, per bar, by the same worker: architecture and boundaries met (one lo
 state of pull request #918 for the owner (delivery lead, Stage 4, 2026-12-21). The fix round that followed the re-verification is on the branch: four test files, 25 tests, each group red on the base (the maker's evidence) and green at the head; the lead re-ran them (131 targeted tests passing), `check:plugin`, the byte budgets, and the real log's checksum, and re-posted the verdict bound to code head `14f3572d4` (the pull request's head is `1ee0a2cc5`, a tracker-only commit above it). Everything the item's rows 1 to 9 and 11 ask for is now in the tree.
 
 What this item still owes before it merges, and the lead cannot supply: a recorded `accept:` comment (T1: `risk-security`, `risk-compatibility`) and an authenticated GitHub review on #918. Until then it stays `blocked` on its branch and unmerged. On `main` the item reads as claimed and in progress; the branch reads `blocked` with the reason.
+
+### 2026-12-23 @Arggon
+accept: approve (owner, recorded on his instruction 2026-12-23)
+
+- PR #918: verdict approve bound to code head 14f3572d4; the fix round added 25 tests in four files, each group red on the base and green at the head; re-verified on the configured model; `check:plugin` and `context:report --strict` exit 0.
+- Volume review on the item: 100 records per 100 refusals with dedup off, 1 with it on; 5 refusal records and 0 eval-failure records per eval run; 5,000-line bound.
+- Impact class Behavioral (ADR 0016): the spec, the plan and the ADR 0024 note travel in the same PR.

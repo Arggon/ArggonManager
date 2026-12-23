@@ -1,6 +1,7 @@
 ---
 description: ArggonManager verifier — runs the gates a review verdict needs and returns expected-vs-observed evidence; never changes the tree
 mode: subagent
+{{AGENT_MODEL_LINE}}
 permissions:
   - action: edit
     resource: "*"

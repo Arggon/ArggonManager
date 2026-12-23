@@ -67,6 +67,27 @@ Everything generated flows through the repo's never-overwrite +
 `x-generated` provenance machinery: untouched files refresh, modified files are
 skipped (or archived with `init --backup`), and nothing is ever clobbered.
 
+**Per-role reviewer model (opt-in, task-reviewer-per-role-model, owner decision
+d7; Behavioral per ADR 0016).** The `arggon-standards-reviewer` and
+`arggon-verifier` templates accept an optional `model:` frontmatter line with
+**no default value in the template** — an adopter with no model configured gets
+byte-identical generated agent files. A repository opts in through OpenCode's
+own per-agent config capability: set `agents.<agent-id>.model`
+(`provider/model[#variant]`) in its `opencode.json(c)` or
+`.opencode/opencode.json(c)`; `arggon init` reads that entry and renders the
+line into the generated `.opencode/agents/<agent-id>.md` frontmatter, and an
+invalid model value is rejected at parse/init. This repository sets
+`agents.arggon-standards-reviewer.model` to `opencode-go/deepseek-v4.1-flash`, a
+second model family (a reversible default, not a decision), so a second-family
+reviewer reviews maker changes before the lead's verdict. **The verdict stays
+the delivery lead's** — a second-family objection reaches the lead before merge
+and never becomes a verdict of its own. **Pre-registered adoption measure
+(recorded before any run and before merge):** over the next 30 reviews after
+the change is enabled, coverage of **≥ 27 of 30 reviews carried by the second
+family** (`opencode-go/deepseek-v4.1-flash`), with **every finding
+adjudicated by execution on `main`**; a shortfall is recorded with its n and
+named under-covered, never a pass.
+
 ## The plugin (optional, failure-isolated)
 
 `.opencode/plugins/arggon/` contributes ambient behavior plus the native tool

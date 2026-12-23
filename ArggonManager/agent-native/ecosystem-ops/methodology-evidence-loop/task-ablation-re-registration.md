@@ -8,8 +8,8 @@ branch: feat/task-ablation-re-registration
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
-updated: "2026-12-21"
-blocked_reason: "pilot measured on T3 alone; the full runs need the product manager's decision on a second qualifying task or a widened task rule, and a go-ahead after this pilot report"
+updated: "2026-12-23"
+blocked_reason: "d8 narrow pilot parked at the named blocker: no dispatched arggon-maker available (this orchestrator allows only build/explore/comment-sicko; owner has not enabled it), and the two harness bugs remain open; expiry 2027-02-15"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-re-registration
 ---
 # Ablation re-registration: a new task set and process metrics with their own pilot before any full run (decision d6, option B)
@@ -229,3 +229,24 @@ Recommendation quoted verbatim:
 
 Risks quoted verbatim:
 > Condiciones: (1) prerrequisitos: los 17 defectos arreglados, d7 corriendo, los dos bugs abiertos del harness cerrados y el maker bajo el contrato arggon-maker; (2) diseño estrecho: brazo A contra brazo C, una tarea que tiente una transición prohibida, 3 pruebas por brazo (6 corridas), con los rechazos del kernel como grader; (3) regla pre-registrada: más rechazos en C que en A convierte esa regla en un rechazo del kernel con remedio o en un test, y después se corta la prosa; rechazos iguales, se corta el pasaje por el loop normal; (4) caducidad 2027-02-15: sin los prerrequisitos, se abandona con el registro. Es un diseño conservador: solo puede equivocarse hacia conservar texto
+
+### 2026-12-23 @arggon-delivery-lead
+d8 answer recorded: the product owner approved the Planboard plan rev 32, semanticRev 19, 2026-12-22 — **A, not now, narrower** (the `decided: d8` comment is above on this item, with the recommendation and risks quoted verbatim).
+
+The d8 narrow pilot is **parked at its named blocker, 2026-12-23**, with the expiry **2027-02-15**. No run was started; nothing was cut.
+
+Prerequisite state at this date:
+- 17 d4 defects: 13 merged and done (PRs #936, #937, #940, #942, #943, #945, #946, #949, #951, #955, #956, #959, #961), 4 parked at their human gate (#935 `bug-d4-c11-f2` risk-destructive, #938 `bug-d4-c07-f4` risk-security, #939 `bug-d4-c03-f4` risk-compatibility, #941 `bug-d4-c07-o` risk-security).
+- d7 in place: `task-reviewer-per-role-model` merged in PR #966; this repo's reviewer model is `opencode-go/deepseek-v4.1-flash`, opt-in through OpenCode's `agents.arggon-standards-reviewer.model`.
+- Two open harness bugs: `bug-ablation-maker-not-under-maker-contract` and `bug-ablation-marker-phrase-not-unique-to-cut-passages` are still open (`todo`).
+- Maker under the `arggon-maker` contract: **the named blocker.** This orchestrator's agent definition allows only `build`, `explore` and `comment-sicko` as subagents, so a dispatched `arggon-maker` is not possible from here, and the owner has not enabled one for this lead. Without a dispatched `arggon-maker` the narrow pilot cannot run as designed.
+
+On 2027-02-15, if the prerequisites are not met (the two harness bugs closed and a dispatched `arggon-maker` available to run the maker), this record is abandoned with the pilot unrun. If enabled, run one pilot only, exactly as pre-registered in the d8 answer: arm A against arm C, one refusal-tempting task, 3 trials per arm (6 runs), the kernel refusals as the grader, the pre-registered rule (more refusals in C than A turns that rule into a kernel refusal with a remedy or a test, then the prose is cut; equal refusals cut the passage by the normal loop), then stop.
+
+### handoff 2026-12-23 @arggon-delivery-lead — next: On or after 2027-02-15, or once the owner enables a dispatched arggon-maker and both harness bugs close, decide whether to run the pre-registered narrow d8 pilot (arm A vs C, one task, 3 trials each)…
+- branch: main
+- open questions: owner must enable arggon-maker dispatch for a lead; bug-ablation-maker-not-under-maker-contract open; bug-ablation-marker-phrase-not-unique-to-cut-passages open; expiry 2027-02-15
+
+### 2026-12-23 @arggon-delivery-lead
+### 2026-12-23 @arggon-delivery-lead
+blocker stands as of 2026-12-23: `arggon-maker` is not in this orchestrator's subagent allow-list (only `build`, `explore`, `comment-sicko`), so the d8 prerequisite "maker under the `arggon-maker` contract" cannot hold; the item stays parked with expiry 2027-02-15.

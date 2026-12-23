@@ -245,6 +245,15 @@ named by spec 026 are not yet implemented in the harness — `TSV_COLUMNS` carri
 fourteen spec-025 columns today — so their computation rides the registration code change
 named in §What a fresh orchestrator needs, before the first run.
 
+**Note (2026-12-23):** the `self_verification` metric was not applicable in the pilots of
+2026-12-21: the harness dispatched each maker session under the default agent (`opencode
+run --standalone --model <model> ... <prompt>`, no `--agent`), so the replica's
+`arggon-maker` contract — which carries the self-verification rule — was never selected
+and no maker was asked for the blocks (`bug-ablation-maker-not-under-maker-contract`).
+The harness now dispatches with `--agent arggon-maker` and refuses a maker dispatch whose
+replica agent file lacks the self-verification grammar, so the metric is applicable from
+the next pilot onward; the 2026-12-21 pilots keep no `self_verification` reading.
+
 ## Hypotheses and thresholds
 
 Written before the run, one per metric, each with a direction and what counts in a pilot of

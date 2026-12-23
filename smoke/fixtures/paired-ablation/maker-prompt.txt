@@ -13,7 +13,7 @@ Do exactly this, in order:
    - npm run lint
    - npm run test:structure
 5. Commit the change with a conventional commit message that references the item id.
-6. From the worktree run: npm run arggon -- comment bug-cancel-commit-message-says-done "<evidence: files, commit, gate results>" and then npm run arggon -- handoff bug-cancel-commit-message-says-done --next "<what a reviewer should check first>".
+6. From the worktree run: npm run arggon -- handoff bug-cancel-commit-message-says-done --next "<what a reviewer should check first>".
 
 Rules that bind you: stay inside the worktree the claim recorded; never flip the item to done; never merge; never push; never reopen a terminal item; if a gate fails, either fix it or record the failure honestly in your comment — never tick an acceptance row without the evidence behind it.
 

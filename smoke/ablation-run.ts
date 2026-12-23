@@ -20,9 +20,42 @@ import { classifyRunEnd } from "./paired-ablation-core.js";
 
 export const DEFAULT_TIMEOUT_MS = 1_200_000;
 
+/** The replica's generated maker contract, selected by `--agent` on a maker dispatch. */
+export const MAKER_AGENT = "arggon-maker";
+
+/**
+ * The self-verification grammar the maker contract must carry (spec 026 §
+ * Metric 1, `docs/references/orchestration.md` §Maker self-verification): a
+ * model-free check that the instructions dispatched to the session ask for
+ * the blocks the metric reads.
+ */
+const MAKER_CONTRACT_MARKERS = [
+  "self-verification comment",
+  "### <criterion>",
+  "command:",
+  "expected:",
+  "observed:",
+  "exit:",
+  "(pre-fix)",
+  "(post-fix)",
+] as const;
+
+/** Faults when the replica's `arggon-maker` agent is absent or lacks the self-verification blocks. */
+export function makerContractFaults(replicaDir: string): string[] {
+  const rel = `.opencode/agents/${MAKER_AGENT}.md`;
+  const path = join(replicaDir, rel);
+  if (!existsSync(path)) return [`maker agent contract missing: ${rel}`];
+  const text = readFileSync(path, "utf8");
+  return MAKER_CONTRACT_MARKERS.filter((marker) => !text.includes(marker)).map(
+    (marker) => `${rel} lacks "${marker}"`,
+  );
+}
+
 export type DispatchPlan = {
   opencodeBin: string;
   argv: string[];
+  /** The selected agent, or null for a probe under the default agent. */
+  agent: string | null;
   env: NodeJS.ProcessEnv;
   cwd: string;
   timeoutMs: number;
@@ -167,7 +200,9 @@ export function processViewFaults(): { faults: string[]; detail: string } {
  * The session plan for one run. The prompt travels as one argv element and is
  * identical across arms by construction (one fixture constant); the harness
  * records its hash per run so the equality is checkable in the run log, and
- * stamps the exact prompt bytes to a file the leakage audit greps.
+ * stamps the exact prompt bytes to a file the leakage audit greps. A maker
+ * session carries `agent: "arggon-maker"` (`--agent arggon-maker`) so the
+ * replica's contract governs it; probes pass null and run under the default.
  */
 export function planDispatch(input: {
   opencodeBin: string;
@@ -179,6 +214,7 @@ export function planDispatch(input: {
   label: string;
   timeoutMs?: number;
   itemPath?: string;
+  agent: string | null;
 }): DispatchPlan {
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const evidenceDir = join(input.replicaDir, "..", "evidence");
@@ -187,6 +223,7 @@ export function planDispatch(input: {
   writeFileSync(promptPath, input.prompt, "utf8");
   return {
     opencodeBin: input.opencodeBin,
+    agent: input.agent,
     argv: [
       "run",
       "--standalone",
@@ -197,6 +234,7 @@ export function planDispatch(input: {
       input.model,
       "--format",
       "json",
+      ...(input.agent === null ? [] : ["--agent", input.agent]),
       "--auto",
       input.prompt,
     ],
@@ -329,6 +367,14 @@ export function readHermeticSessions(dataHome: string): SessionRecord[] {
  * transcript refuses grading.
  */
 export function dispatchSession(plan: DispatchPlan, base: string): DispatchResult {
+  // A maker session never starts without the agent contract it is measured
+  // against: the replica's arggon-maker file must carry the self-verification
+  // blocks the metric reads.
+  if (plan.agent === MAKER_AGENT) {
+    const contractFaults = makerContractFaults(plan.cwd);
+    if (contractFaults.length > 0)
+      throw new Error(`maker-contract-missing: ${contractFaults.join("; ")}`);
+  }
   // The run refuses before any dispatch when the session could not get its
   // own process view: a session that can see the host never starts.
   const refusal = pidNamespaceRefusal();

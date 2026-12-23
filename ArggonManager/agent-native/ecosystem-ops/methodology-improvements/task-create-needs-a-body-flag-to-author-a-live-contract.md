@@ -8,8 +8,7 @@ branch: agent/create-validation-reporting-90eafb4534a9
 parent: methodology-improvements
 labels: [cli, tracker-schema]
 created: "2026-10-06"
-updated: "2026-11-04"
-worktree_path: /home/arggon/.dsh/state/superagent/work/create-validation-reporting-90eafb4534a9
+updated: "2026-12-23"
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-improvements/task-create-needs-a-body-flag-to-author-a-live-contract.md

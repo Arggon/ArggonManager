@@ -95,3 +95,9 @@ does NOT prove: exact base commit parity (`main` advanced past worktree base `13
 
 - read: `lib/src/cleanup.ts` (terminal-status check before claim/stale gates), the new behavior test, the doc statements in `README.md`, `json-output.md`, `opencode2.md`, `references/convention.md`, `agent-recovery.md`, the regenerated plugin bundle, and the item-file tick diff (claim frontmatter plus two `- [ ]` → `- [x]` flips only after cleanup; the reviewed head removes three stray blank lines and changes one tracker path only).
 - PR #935 stays open; the item remains claimed in `in_progress` at the human gate.
+
+### 2026-12-23 @Arggon
+accept: approve (owner, recorded on his instruction 2026-12-23)
+
+- PR #935: verdict approve (kernel release classifier refuses terminal items; tests, docs and bundle travel with it) bound to reviewed head 65f2857c8; T2 (`risk-destructive`): the owner runs or approves the irreversible step; CI green on the branch head.
+- The fix is the smallest change the acceptance contract asks: refuse `done`/`cancelled` items in `classifyReleaseEntry`; the remedy stays `--prune` (merge-gated); tests red on the base and green at the head.

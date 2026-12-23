@@ -8,8 +8,7 @@ branch: agent/methodology-operational-core-ac4110cc6356
 parent: methodology-improvements
 labels: []
 created: "2026-11-04"
-updated: "2026-11-04"
-worktree_path: /home/arggon/.dsh/state/superagent/work/methodology-operational-core-ac4110cc6356
+updated: "2026-12-23"
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-improvements/task-cut-methodology-reading-to-an-operational-core.md
