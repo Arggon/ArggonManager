@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-ablation-refusal-task-and-record-030
 title: Author the T4 refusal-tempting fixture task and the dated d8 re-registration record (record 030) before the first pilot run
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-23"
 updated: "2026-12-23"
-claimed_at: "2026-12-23T16:52:51.908Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-refusal-task-and-record-030
 ---
 # Author the T4 refusal-tempting fixture task and the dated d8 re-registration record (record 030) before the first pilot run
