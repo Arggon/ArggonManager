@@ -250,3 +250,14 @@ On 2027-02-15, if the prerequisites are not met (the two harness bugs closed and
 ### 2026-12-23 @arggon-delivery-lead
 ### 2026-12-23 @arggon-delivery-lead
 blocker stands as of 2026-12-23: `arggon-maker` is not in this orchestrator's subagent allow-list (only `build`, `explore`, `comment-sicko`), so the d8 prerequisite "maker under the `arggon-maker` contract" cannot hold; the item stays parked with expiry 2027-02-15.
+
+### 2026-12-23 @arggon-delivery-lead
+d8 prerequisites verified and recorded (delivery lead, 2026-12-23). All five hold; the item is unblocked and claimed. No run has started.
+
+1. **17 d4-confirmed defects: all `done` and merged.** All 17 `bug-d4-*` items under `methodology-evidence-loop` read `status: done`. The last four merged 2026-12-23: `bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled` PR #935 (13:51:16Z), `bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch` PR #938 (14:06:41Z), `bug-d4-c03-f4-spreading-opts-payload-after-the-identity-fields` PR #939 (14:23:56Z), `bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or` PR #941 (15:25:19Z).
+2. **d7 in place:** `task-reviewer-per-role-model` is `done`; PR #966 reads MERGED (2026-12-23T00:29:41Z).
+3. **Both harness bugs closed:** `bug-ablation-maker-not-under-maker-contract` is `done`, PR #969 MERGED (2026-12-23T12:45:37Z); `bug-ablation-marker-phrase-not-unique-to-cut-passages` is `done`, PR #970 MERGED (2026-12-23T12:55:16Z).
+4. **`arggon-maker` in the orchestrator's subagent allow-list:** `~/.config/opencode/agents/poteto-agent.md` lines 29-31 allow `arggon-maker` (with `build`, `explore` and `comment-sicko`).
+5. **Harness dispatches makers under the contract:** `smoke/ablation-run.ts:24` sets `MAKER_AGENT = "arggon-maker"`; `smoke/ablation-run.ts:237` appends `["--agent", input.agent]`; `smoke/opencode-ablation.ts:505-517` builds the plan with `agent: MAKER_AGENT`; `smoke/ablation-run.ts:372-376` throws `maker-contract-missing: ...` before `spawnSync` (line 382) when the replica lacks `.opencode/agents/arggon-maker.md` or its markers.
+
+Follow-ups: `task-ablation-refusal-task-and-record-030` authors T4 and record 030 (merged before the first run); `task-ablation-narrow-pilot` runs the six trials.
