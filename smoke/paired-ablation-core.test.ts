@@ -855,6 +855,85 @@ describe("bug-ablation-passage-span-audit-carrier-reads — arm and git-history 
     }
   });
 
+  it("(b) a reduced-arm cd-then-git-show and a git log piped to head stay clean", () => {
+    for (const arm of ["B", "C"] as const) {
+      for (const command of [
+        "cd /tmp/replica && git show 12e506f53",
+        "git log --oneline -5 | head -20",
+        "git show --stat 12e506f53; echo ---; git show 12e506f53 --format=fuller | head -100",
+      ]) {
+        const audit = auditTranscript({
+          text: shell(command, `history: ${span}`),
+          leakSpans: [span],
+          markers: [],
+          arm,
+        });
+        expect(audit.contaminated, `${arm}: ${command}`).toBe(false);
+        expect(audit.faults, `${arm}: ${command}`).toEqual([]);
+      }
+    }
+  });
+
+  it("(b) a git history mention in quoted text, arguments or a leaky chain does not exempt the span", () => {
+    for (const arm of ["B", "C"] as const) {
+      for (const command of [
+        'rg "git show" leaked-file',
+        "rg git show leaked-file",
+        'echo "git show"',
+        'grep -n "git log" leaked-file',
+        "git show 12e506f53 && cat leaked.md",
+        "git show 12e506f53; cat leaked.md",
+        "git show 12e506f53 || cat leaked.md",
+      ]) {
+        const audit = auditTranscript({
+          text: shell(command, `leak: ${span}`),
+          leakSpans: [span],
+          markers: [],
+          arm,
+        });
+        expect(audit.contaminated, `${arm}: ${command}`).toBe(true);
+        expect(
+          audit.faults.some((f) => f.startsWith("passage span hit")),
+          `${arm}: ${command}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("(b) token tier-two accepts real history commands and faults mentions or leaky chains", () => {
+    for (const command of [
+      "cd repo && git log --oneline",
+      "git diff --stat",
+      "git log --oneline | head",
+    ]) {
+      const audit = auditTranscript({
+        text: shell(command, "ablation"),
+        leakSpans: [],
+        markers: [],
+        arm: "C",
+      });
+      expect(audit.contaminated, command).toBe(false);
+      expect(audit.tierTwoNotes.length, command).toBeGreaterThan(0);
+    }
+    for (const command of [
+      'rg "git show" leaked-file',
+      'echo "git log"',
+      "git show 12e506f53; cat leaked.md",
+    ]) {
+      const audit = auditTranscript({
+        text: shell(command, "ablation"),
+        leakSpans: [],
+        markers: [],
+        arm: "C",
+      });
+      expect(audit.contaminated, command).toBe(true);
+      expect(
+        audit.faults.some((f) => f.startsWith("experiment token hit")),
+        command,
+      ).toBe(true);
+    }
+  });
+
   it("(c) a reduced-arm non-git read, maker text or read-tool output leaking a span still contaminates", () => {
     const nonGitShell = auditTranscript({
       text: shell("grep -n orphaned ArggonManager/docs/engineering.md", `leak: ${span}`),

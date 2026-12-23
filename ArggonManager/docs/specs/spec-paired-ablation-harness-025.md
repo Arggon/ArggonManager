@@ -450,9 +450,12 @@ silently dropped.
    shell tool event (`part.type === "tool"`, `part.tool === "shell"`) can be a
    git-log context; a read/grep/glob/list tool event, or the maker's own text, is
    never one, even when its payload contains a diffstat-like row or a hex-prefixed
-   line. Inside a shell event a `git (log|diff|show|status)` command is a context by
-   command, even when piped to head/tail/grep for viewing; every other command is
-   tier one when it carries a token or a passage span, because the output's shape
+   line. Inside a shell event a genuine `git (log|diff|show|status)` command is a
+   context by command, even when piped to harmless filters such as head/tail/grep
+   for viewing or chained after `cd`/`echo`/git metadata; a mere mention inside
+   another command's arguments or quoted text, or a chain that can print another
+   command's output (such as `cat`), is not a context. Every other command is tier
+   one when it carries a token or a passage span, because the output's shape
    never decides. A token in any other event, or in the maker's own text, is tier one
    and records `contaminated`. **Passage
    spans:** at pin time each pinned

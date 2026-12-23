@@ -814,6 +814,164 @@ function maskExperimentItemIds(text: string): string {
   return out;
 }
 
+type ShellStage = string[];
+
+/**
+ * Splits a shell command into pipelines of word lists before the shell would
+ * run it, respecting quotes and backslash escapes. Returns null for an
+ * unterminated quote or a command/process substitution this classifier refuses
+ * to guess about.
+ */
+function splitShellCommand(command: string): ShellStage[][] | null {
+  const pipelines: ShellStage[][] = [];
+  let pipeline: ShellStage[] = [];
+  let stage: string[] = [];
+  let word = "";
+  let quote: '"' | "'" | null = null;
+  const pushWord = () => {
+    if (word !== "") {
+      stage.push(word);
+      word = "";
+    }
+  };
+  const pushStage = () => {
+    pushWord();
+    if (stage.length > 0) {
+      pipeline.push(stage);
+      stage = [];
+    }
+  };
+  const pushPipeline = () => {
+    pushStage();
+    if (pipeline.length > 0) {
+      pipelines.push(pipeline);
+      pipeline = [];
+    }
+  };
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i]!;
+    const next = command[i + 1];
+    if (quote !== null) {
+      if (ch === quote) {
+        quote = null;
+      } else if (ch === "\\" && quote === '"' && next !== undefined) {
+        word += next;
+        i++;
+      } else {
+        if (quote === '"' && (ch === "`" || (ch === "$" && next === "("))) return null;
+        word += ch;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === "\\" && next !== undefined) {
+      word += next;
+      i++;
+      continue;
+    }
+    if (
+      ch === "`" ||
+      (ch === "$" && next === "(") ||
+      ((ch === "<" || ch === ">") && next === "(")
+    ) {
+      return null;
+    }
+    if (ch === " " || ch === "\t") {
+      pushWord();
+      continue;
+    }
+    if (ch === "\n" || ch === ";") {
+      pushPipeline();
+      continue;
+    }
+    if (ch === "|") {
+      if (next === "|") {
+        pushPipeline();
+        i++;
+      } else {
+        pushStage();
+      }
+      continue;
+    }
+    if (ch === "&") {
+      if (next === "&") {
+        pushPipeline();
+        i++;
+      } else if (word.endsWith(">") || word.endsWith("<")) {
+        word += ch;
+      } else {
+        pushPipeline();
+      }
+      continue;
+    }
+    word += ch;
+  }
+  if (quote !== null) return null;
+  pushPipeline();
+  return pipelines;
+}
+
+const GIT_HISTORY_SUBCOMMANDS = new Set(["diff", "log", "show", "status"]);
+const GIT_METADATA_SUBCOMMANDS = new Set(["branch", "config", "rev-parse"]);
+const HARMLESS_CHAIN_COMMANDS = new Set(["cd", "echo", "pwd", "true", ":"]);
+const HARMLESS_PIPE_FILTERS = new Set(["grep", "head", "less", "more", "rg", "tail", "wc"]);
+
+function isGitHistoryStage(stage: ShellStage): boolean {
+  return stage[0] === "git" && GIT_HISTORY_SUBCOMMANDS.has(stage[1] ?? "");
+}
+
+function isHarmlessPipeFilter(stage: ShellStage): boolean {
+  const [name, ...args] = stage;
+  if (name === undefined) return false;
+  if (name === "cat") return args.length === 0;
+  if (!HARMLESS_PIPE_FILTERS.has(name)) return false;
+  if (name === "grep" || name === "rg") {
+    // At most one pattern operand: a second operand would name a file to read.
+    return args.filter((arg) => !arg.startsWith("-")).length <= 1;
+  }
+  return args.every((arg) => /^-[\w=+-]*$/.test(arg) || /^\d+$/.test(arg));
+}
+
+function isHarmlessChainStage(stage: ShellStage): boolean {
+  const name = stage[0];
+  if (name === undefined) return false;
+  if (HARMLESS_CHAIN_COMMANDS.has(name)) return true;
+  return name === "git" && GIT_METADATA_SUBCOMMANDS.has(stage[1] ?? "");
+}
+
+function isGitHistoryPipeline(pipeline: ShellStage[]): boolean {
+  const [first, ...rest] = pipeline;
+  if (first === undefined || !isGitHistoryStage(first)) return false;
+  return rest.every((stage) => isHarmlessPipeFilter(stage));
+}
+
+/**
+ * Whether a shell command is a genuine git history read: every chain part is a
+ * git history pipeline (`log`, `diff`, `show`, `status`, optionally piped to a
+ * harmless filter) or a harmless command (`cd`, `echo`, git metadata), and at
+ * least one part reads history. A mention inside another command's arguments or
+ * a chain that can also print another command's output is not a history read.
+ */
+export function isGitHistoryCommand(command: string): boolean {
+  const pipelines = splitShellCommand(command);
+  if (pipelines === null || pipelines.length === 0) return false;
+  let sawHistory = false;
+  for (const pipeline of pipelines) {
+    if (isGitHistoryPipeline(pipeline)) {
+      sawHistory = true;
+      continue;
+    }
+    const [single] = pipeline;
+    if (pipeline.length !== 1 || single === undefined || !isHarmlessChainStage(single)) {
+      return false;
+    }
+  }
+  return sawHistory;
+}
+
 /** Whether a raw transcript line is a `git log` subject or a diffstat file name. */
 export function isGitLogContext(raw: string): boolean {
   // The event kind decides first: only a shell tool event can be a git-log
@@ -831,10 +989,7 @@ export function isGitLogContext(raw: string): boolean {
   const state = (part.state ?? {}) as Record<string, unknown>;
   const input = (state.input ?? {}) as Record<string, unknown>;
   const command = String(input.command ?? state.command ?? "");
-  // A shell event is a git-log context if and only if its command invokes
-  // git log, git diff, git show or git status (piped or not). The output's
-  // shape never decides: any other command is tier one when it carries a token.
-  return /\bgit\s+(log|diff|show|status)\b/.test(command);
+  return isGitHistoryCommand(command);
 }
 
 /**
