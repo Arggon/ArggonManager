@@ -1,6 +1,6 @@
 ---
 type: bug
-status: in_progress
+status: done
 id: bug-ablation-marker-phrase-not-unique-to-cut-passages
 title: "Paired-ablation leakage audit: a marker phrase that lives in a file no arm cuts contaminated a clean run (eight-incident record in json-output.md)"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-23"
-claimed_at: "2026-12-23T12:06:40.983Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-marker-phrase-not-unique-to-cut-passages
 ---
 ## Context
