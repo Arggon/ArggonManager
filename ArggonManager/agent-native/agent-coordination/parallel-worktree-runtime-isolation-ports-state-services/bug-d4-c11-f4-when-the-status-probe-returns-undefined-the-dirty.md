@@ -8,8 +8,7 @@ branch: fix/bug-d4-c11-f4-when-the-status-probe-returns-undefined-the-dirty
 parent: parallel-worktree-runtime-isolation-ports-state-services
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c11-f4-when-the-status-probe-returns-undefined-the-dirty
+updated: "2026-12-23"
 ---
 ## Context
 

@@ -2,6 +2,7 @@
 # arggon:generated template="opencode/agents/arggon-standards-reviewer.md"
 description: ArggonManager standards reviewer — read-only review of a maker's changes against the engineering review bar; posts the verdict on the item
 mode: subagent
+model: opencode-go/deepseek-v4.1-flash
 permissions:
   - action: edit
     resource: "*"

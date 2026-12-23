@@ -8,8 +8,7 @@ branch: fix/bug-d4-c15-f1-isbaselinesnapshot-validates-model-main-count-fai
 parent: tooling-and-environment
 labels: [review, d4]
 created: "2026-12-21"
-updated: "2026-12-22"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c15-f1-isbaselinesnapshot-validates-model-main-count-fai
+updated: "2026-12-23"
 ---
 ## Context
 
