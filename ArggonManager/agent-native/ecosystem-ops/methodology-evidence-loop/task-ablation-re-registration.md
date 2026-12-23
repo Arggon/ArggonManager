@@ -8,8 +8,8 @@ branch: feat/task-ablation-re-registration
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
-updated: "2026-12-21"
-blocked_reason: "pilot measured on T3 alone; the full runs need the product manager's decision on a second qualifying task or a widened task rule, and a go-ahead after this pilot report"
+updated: "2026-12-23"
+blocked_reason: "d8 narrow pilot parked at the named blocker: no dispatched arggon-maker available (this orchestrator allows only build/explore/comment-sicko; owner has not enabled it), and the two harness bugs remain open; expiry 2027-02-15"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-re-registration
 ---
 # Ablation re-registration: a new task set and process metrics with their own pilot before any full run (decision d6, option B)
