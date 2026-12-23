@@ -33,6 +33,7 @@ import {
 import {
   DEFAULT_TIMEOUT_MS,
   dispatchSession,
+  MAKER_AGENT,
   makerSessionEnv,
   planDispatch,
   processViewFaults,
@@ -511,6 +512,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
         label: audit.runId,
         timeoutMs,
         itemPath: join(audit.replicaDir, taskItemRel(task)),
+        agent: MAKER_AGENT,
       });
       const { result: dispatch, durationMs } = timed(() => dispatchSession(plan, base));
       quotaWall = quotaWall || dispatch.outcome === "inconclusive (quota wall)";

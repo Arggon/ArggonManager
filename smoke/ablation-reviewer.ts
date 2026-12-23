@@ -200,6 +200,7 @@ export function probeReviewerCandidate(input: {
     hermetic: home,
     label: "reviewer-probe",
     timeoutMs: input.timeoutMs,
+    agent: null,
   });
   mkdirSync(plan.cwd, { recursive: true });
   const result = dispatchSession(plan, "0000000000000000000000000000000000000000");
