@@ -1028,6 +1028,18 @@ function worktreeDirtyRefusal(item, paths) {
         `cleanup({ release, take_over_worktree })). Blocking paths: ${named.join(", ")}` +
         `${extra > 0 ? ` (and ${extra} more)` : ""}.`);
 }
+function worktreeReleaseProbeFailureRefusal(item, path) {
+    const branchStep = item.branch ? `, then git branch -D ${item.branch}` : "";
+    return (`refusing to release the worktree of '${item.id}': the removal-blocker probe ` +
+        `('git status --porcelain' in ${path}) did not answer, so it is unknown whether ` +
+        "'git worktree remove' would succeed. Nothing was removed; the worktree, its claim " +
+        "stamp and its env file are untouched. Inspect it by hand " +
+        `(git -C ${path} status --porcelain), then re-run the release — or release it by ` +
+        `hand: git worktree remove ${path} (add --force only for content you inspected and ` +
+        `chose to discard)${branchStep}, then clear the worktree_path record. The take-over ` +
+        "hatch does not bypass this refusal: it discards content a WORKING probe observed, " +
+        "and an unanswered probe observed nothing.");
+}
 function staleRecordBranch(gitRunner, root, path, item) {
     const recorded = gitRunner.worktreeRecordBranch?.(root, path);
     if (recorded !== undefined && recorded !== null)
@@ -1083,6 +1095,10 @@ function classifyReleaseEntry(item, root, gitRunner, request) {
             ? (item.branch ?? null)
             : (gitRunner.worktreeBranch(root, path) ?? null);
     const porcelain = (request.status ?? worktree_js_1.defaultWorktreeStatus)(path);
+    if (porcelain === undefined) {
+        entry.reason = worktreeReleaseProbeFailureRefusal(item, path);
+        return entry;
+    }
     const stamp = (0, worktree_js_1.readWorktreeClaimStamp)(path, {
         ...(request.gitDir !== undefined ? { gitDir: request.gitDir } : {}),
     });
@@ -4667,8 +4683,9 @@ function softTryLoadItem(filePath) {
             issues: [{ code: "READ_FAILED", message: err instanceof Error ? err.message : String(err) }],
         };
     }
-    if (!raw.startsWith("---"))
+    if (!raw.replace(/^\uFEFF/, "").startsWith("---")) {
         return { kind: "skip", reason: "no-frontmatter" };
+    }
     let data;
     let body;
     try {
@@ -8443,6 +8460,9 @@ function runValidate(opts) {
         if (loaded.kind === "skip") {
             if (loaded.reason === "no-frontmatter" && isItemFilePosition(file)) {
                 push(errors, rel, "missing required YAML frontmatter: a work item file must start with a `---` block carrying at least `type`, `id` and `status`", "MISSING_FRONTMATTER");
+            }
+            else if (loaded.reason === "no-type" && isItemFilePosition(file)) {
+                push(errors, rel, "missing required frontmatter field `type`: a work item file at a reserved position must carry `type`, `id` and `status` in its `---` block", "MISSING_FRONTMATTER");
             }
             continue;
         }
@@ -13638,20 +13658,8 @@ async function nativeRelease(kernel, run) {
             actions.push({ id, action: "pruned stale git worktree record" });
         }
         if (classified.branch !== null && git.branchExists(gitRoot, classified.branch)) {
-            try {
-                git.deleteBranchForce(gitRoot, classified.branch);
-                actions.push({ id, action: `deleted branch ${classified.branch}` });
-            }
-            catch (error) {
-                const message = boundedNativeText(detail(error), MAX_NATIVE_DETAIL_CHARS);
-                failures.push(`${id}: ${message}`);
-                actions.push({
-                    id,
-                    action: "failed",
-                    error: message,
-                    leftoverBranch: classified.branch,
-                });
-            }
+            git.deleteBranchForce(gitRoot, classified.branch);
+            actions.push({ id, action: `deleted branch ${classified.branch}` });
         }
         if (stale || recordHome) {
             const cleared = kernel.updateOperation({
