@@ -97,3 +97,25 @@ does NOT prove: post-probe CI completion; BLOCKED is due to in-progress CI check
 Verdict recommendation: approve/hold-for-CI — all local gates green, diff is exactly the frozen doc wording + allowlist entry removal, link resolves, PR body compliant; no live model run needed.
 
 Maker self-verification blocks were reported to the lead and are recorded on this item below verbatim from the dispatched arggon-maker report (workers do not write the tracker in this dispatch).
+
+### 2026-12-23 @arggon-delivery-lead
+maker self-verification report for `task-references-convention-md-restates-issue-number`, recorded verbatim by the delivery lead from the dispatched `arggon-maker` (the maker did not write the tracker in this dispatch; PR #979 at `15ea2bd717918a8057d53a24957070c9aa931b66`, commit `15ea2bd717918a8057d53a24957070c9aa931b66`):
+
+### Every volatile fact the lint flags in ArggonManager/docs/references/convention.md (1 finding) is removed by delete-and-point or replaced by a check that reads the authority; no number is corrected by hand
+command: `npx vitest run cli/src/volatile-facts-doc-contract.test.ts` (with `git diff -- ArggonManager/docs/references/convention.md`)
+expected: 12 tests pass; `references/convention.md` carries no live finding and the sentence now points at `../convention.md#authoring-a-contract-versus-creating-a-skeleton` instead of a number
+observed: `Test Files 1 passed (1)`, `Tests 12 passed (12)`; diff removes `issue #870` and links the authority; no number corrected
+exit: 0
+does NOT prove: rendered-site link resolution (the repository link checker was not part of this item's gates).
+
+### The allowlist entries citing this item are gone from ArggonManager/volatile-facts-allowlist.json and cli/src/volatile-facts-doc-contract.test.ts is green
+command: `npx vitest run cli/src/volatile-facts-doc-contract.test.ts` (with allowlist diff)
+expected: allowlist has no entry citing `task-references-convention-md-restates-issue-number`, `count` matches `findings.length`, shrink pin passes, suite green
+observed: entry removed, `"count": 32`, `Tests 12 passed (12)`, exit 0
+exit: 0
+does NOT prove: other open items' entries remain untouched as intended (shrink-only gate leaves their entries valid).
+
+Maker handoff (recorded):
+- branch: `feat/task-references-convention-md-restates-issue-number`
+- next step: delivery lead records the self-verification comment and handoff on the item, reviews PR #979, merges, and flips the item to done.
+- open questions: none. Impact class: **Advisory** (doc wording only; no rule/gate/command contract changed).
