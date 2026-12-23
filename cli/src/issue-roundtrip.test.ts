@@ -99,13 +99,21 @@ function issueCalls(execGh: ReturnType<typeof vi.fn>) {
   return execGh.mock.calls.filter(([, args]) => Array.isArray(args) && args[0] === "issue");
 }
 
+/**
+ * Deterministic gh stub for the done-flip PR guard (gh pr list -> []) plus the
+ * round-trip close: the fallback handler answers every other gh call.
+ */
+function ghStub(fallback: (...args: unknown[]) => string = () => "{}") {
+  return vi.fn((file: string, args: string[]) => (args[0] === "pr" ? "[]" : fallback(file, args)));
+}
+
 describe("issue round-trip on done flips", () => {
   it("closes the linked issue via gh when enabled and the item flips to done", () => {
     const dir = mkdtempSync(join(tmpdir(), "arggon-roundtrip-"));
     withGithubOrigin(dir);
     enableRoundtrip(dir, true);
     const { id } = importedTask(dir);
-    const execGh = vi.fn(() => "{}");
+    const execGh = ghStub();
     const result = runUpdate({
       cwd: dir,
       id,
@@ -129,7 +137,7 @@ describe("issue round-trip on done flips", () => {
     const dir = mkdtempSync(join(tmpdir(), "arggon-roundtrip-"));
     withGithubOrigin(dir);
     const { id } = importedTask(dir);
-    const execGh = vi.fn(() => "{}");
+    const execGh = ghStub();
     const result = runUpdate({
       cwd: dir,
       id,
@@ -148,7 +156,7 @@ describe("issue round-trip on done flips", () => {
     enableRoundtrip(dir, true);
     const { id } = importedTask(dir);
     const err = Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" });
-    const execGh = vi.fn(() => {
+    const execGh = ghStub(() => {
       throw err;
     });
     const warn = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -184,7 +192,7 @@ describe("issue round-trip on done flips", () => {
     const { id } = importedTask(dir);
     const hostile =
       "Command failed: gh issue close 12 --repo evil\nspoof/repo \u001b[31m\u0085\u007f\u2028\u2029";
-    const execGh = vi.fn(() => {
+    const execGh = ghStub(() => {
       throw Object.assign(new Error(hostile), { status: 1 });
     });
     const warn = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -234,7 +242,11 @@ describe("issue round-trip on done flips", () => {
     // A deterministic failing `gh` on PATH so the dynamic skip branch fires.
     const bin = join(dir, "bin");
     mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 1\n", "utf8");
+    writeFileSync(
+      join(bin, "gh"),
+      "#!/bin/sh\nif [ \"$1\" = \"pr\" ]; then printf '[]'; exit 0; fi\nexit 1\n",
+      "utf8",
+    );
     chmodSync(join(bin, "gh"), 0o755);
     const proc = runCli(["update", id, "--status", "done", "--no-commit"], dir, {
       PATH: `${bin}:${process.env.PATH ?? ""}`,
@@ -283,7 +295,7 @@ describe("issue round-trip on done flips", () => {
     });
     runUpdate({ cwd: dir, id: task.id, status: "in_progress", assignee: "arggon", now: NOW });
     satisfyAcceptance(dir, task.id);
-    const execGh = vi.fn(() => "{}");
+    const execGh = ghStub();
     const result = runUpdate({
       cwd: dir,
       id: task.id,
@@ -303,7 +315,7 @@ describe("issue round-trip on done flips", () => {
     });
     enableRoundtrip(dir, true);
     const { id } = importedTask(dir);
-    const execGh = vi.fn(() => "{}");
+    const execGh = ghStub();
     const result = runUpdate({
       cwd: dir,
       id,
@@ -326,9 +338,9 @@ describe("issue round-trip on done flips", () => {
       id,
       status: "done",
       now: LATER,
-      execGh: (() => "{}") as unknown as typeof execFileSync,
+      execGh: ghStub() as unknown as typeof execFileSync,
     });
-    const execGh = vi.fn(() => "{}");
+    const execGh = ghStub();
     const result = runUpdate({
       cwd: dir,
       id,

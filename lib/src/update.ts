@@ -36,7 +36,7 @@ import { closeLinkedIssue, type IssueRoundtripResult } from "./issue-roundtrip.j
 import { readConventionConfig } from "./convention.js";
 import { sanitizeHumanError } from "./sanitize.js";
 import { detectRepo } from "./detect-repo.js";
-import { getOpenPRs } from "./get-open-prs.js";
+import { getOpenPRsForRepo } from "./get-open-prs.js";
 import { branchReferencesItem } from "./sync-types.js";
 
 /**
@@ -96,7 +96,7 @@ export function prOpenForItem(
     };
   }
   try {
-    const prs = getOpenPRs(`${detected.owner}/${detected.repo}`, cwd, execGh);
+    const prs = getOpenPRsForRepo(detected.owner, detected.repo, execGh);
     const match = item.branch
       ? prs.find((pr) => pr.headRefName === item.branch)
       : prs.find((pr) => branchReferencesItem(pr.headRefName, item.id));

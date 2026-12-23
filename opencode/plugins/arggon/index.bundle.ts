@@ -7779,7 +7779,7 @@ function prOpenForItem(item, cwd, execGh) {
         };
     }
     try {
-        const prs = (0, get_open_prs_js_1.getOpenPRs)(`${detected.owner}/${detected.repo}`, cwd, execGh);
+        const prs = (0, get_open_prs_js_1.getOpenPRsForRepo)(detected.owner, detected.repo, execGh);
         const match = item.branch
             ? prs.find((pr) => pr.headRefName === item.branch)
             : prs.find((pr) => (0, sync_types_js_1.branchReferencesItem)(pr.headRefName, item.id));
