@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-ablation-maker-not-under-maker-contract
 title: "Paired-ablation harness dispatches the maker session under the default agent, not the arggon-maker contract, so the self-verification metric reads unprompted behaviour"
+assignee: arggon-delivery-lead
+branch: fix/bug-ablation-maker-not-under-maker-contract
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-23"
+claimed_at: "2026-12-23T12:06:48.736Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-maker-not-under-maker-contract
 ---
 ## Context
 
