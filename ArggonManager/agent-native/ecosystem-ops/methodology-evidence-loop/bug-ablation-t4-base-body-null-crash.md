@@ -26,10 +26,10 @@ The fault is an instrument defect of the T4 registration (PR #976), not a result
 
 ## Acceptance
 
-- [ ] The process-metrics path for a fixture item absent at the pinned base (a newly added item like T4) no longer crashes; a test fails on the old null crash and passes after the fix
-- [ ] A model-free test covers the T4 process-metrics path with the item absent at base, with the expected self-verification reading for a newly added item
-- [ ] Required gates pass (`arggon validate`, `arggon spec validate`, tests, lint, lint:structure, test:structure, build; plugin check when lib/cli/plugin sources change)
-- [ ] No live ablation session is run inside this fix; the pilot is rerun under `task-ablation-narrow-pilot`
+- [x] The process-metrics path for a fixture item absent at the pinned base (a newly added item like T4) no longer crashes; a test fails on the old null crash and passes after the fix
+- [x] A model-free test covers the T4 process-metrics path with the item absent at base, with the expected self-verification reading for a newly added item
+- [x] Required gates pass (`arggon validate`, `arggon spec validate`, tests, lint, lint:structure, test:structure, build; plugin check when lib/cli/plugin sources change)
+- [x] No live ablation session is run inside this fix; the pilot is rerun under `task-ablation-narrow-pilot`
 
 ### 2026-12-23 @arggon-delivery-lead
 verdict: approve (T4 new-item base-body null handled at the metrics boundary with regression tests; no live run)
