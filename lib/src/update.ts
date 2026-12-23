@@ -35,7 +35,8 @@ import {
 import { closeLinkedIssue, type IssueRoundtripResult } from "./issue-roundtrip.js";
 import { readConventionConfig } from "./convention.js";
 import { sanitizeHumanError } from "./sanitize.js";
-import { getOpenPRs } from "./get-open-prs.js";
+import { detectRepo } from "./detect-repo.js";
+import { getOpenPRsForRepo } from "./get-open-prs.js";
 import { branchReferencesItem } from "./sync-types.js";
 
 /**
@@ -54,38 +55,59 @@ const GATE_ALLOWS: AcceptanceGateVerdict = { gated: false };
  * still targets its branch — or, when no branch is recorded, if an open PR's
  * head branch names the item id (`branchReferencesItem`) — the flip and the
  * merge must not be two unlinked steps (the item could otherwise read `done`
- * with the change unmerged). Degrades gracefully: when `execGh` is not
- * injected, or `gh` is unavailable / unauthenticated / the repo is
- * undetectable, PR state cannot be determined, so the flip is not blocked by
- * this guard — the acceptance-checklist gate still applies. Mirrors the
- * issue-round-trip tolerance (gh failures degrade to a skip, never fail the
- * flip).
+ * with the change unmerged). Fails closed
+ * (bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or): on a
+ * GitHub repository, when `execGh` is not supplied or `gh` is unavailable /
+ * unauthenticated / errors / returns unparseable output, PR state is UNKNOWN,
+ * not permission to flip — the caller refuses the flip with an actionable
+ * error. A repository whose origin is not a GitHub remote is a known "no
+ * GitHub PR" state (local-only/hermetic repos still close items), and the
+ * acceptance-checklist gate remains a separate refusal path unchanged. The
+ * issue-round-trip close remains best-effort; only this merge-ownership guard
+ * fails closed.
  */
-export type PrOpenForBranchResult = {
-  /** True when an open PR matches the item's branch or, branchless, its id. */
-  open: boolean;
-  /** Human-readable reason when `open` is true. */
-  reason: string;
-};
+export type PrOpenForItemResult =
+  | {
+      state: "open";
+      /** Human-readable reason when an open PR matches the item's branch or id. */
+      reason: string;
+    }
+  | { state: "none" }
+  | {
+      state: "unknown";
+      /** Why PR state could not be determined (gh error, no executor, ...). */
+      reason: string;
+    };
 export function prOpenForItem(
   item: Pick<WorkItem, "id" | "branch">,
   cwd: string,
-  execGh: typeof import("node:child_process").execFileSync,
-): PrOpenForBranchResult | null {
+  execGh: typeof import("node:child_process").execFileSync | undefined,
+): PrOpenForItemResult {
+  const detected = detectRepo(cwd);
+  // Not a GitHub repository (no origin, local bare remote, non-GitHub host):
+  // no GitHub PR can target the branch, so this is a known "none", not a
+  // failed lookup. This keeps hermetic/local fixtures (smoke harnesses use a
+  // local bare origin) able to close items without a gh remote.
+  if (!detected) return { state: "none" };
+  if (execGh === undefined) {
+    return {
+      state: "unknown",
+      reason: `no gh executor was provided to query open pull requests for ${detected.owner}/${detected.repo}`,
+    };
+  }
   try {
-    const prs = getOpenPRs(null, cwd, execGh);
+    const prs = getOpenPRsForRepo(detected.owner, detected.repo, execGh);
     const match = item.branch
       ? prs.find((pr) => pr.headRefName === item.branch)
       : prs.find((pr) => branchReferencesItem(pr.headRefName, item.id));
-    if (!match) return null;
+    if (!match) return { state: "none" };
     return {
-      open: true,
+      state: "open",
       reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${match.headRefName}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
     };
-  } catch {
-    // gh not found, not authenticated, or repo undetectable: cannot determine
-    // PR state, so do not block the flip.
-    return null;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return { state: "unknown", reason: detail };
   }
 }
 
@@ -632,16 +654,22 @@ export function runUpdate(opts: UpdateOptions): UpdateResult {
     // flipping a leaf to `done` while an open PR still targets its branch —
     // or, when no branch is recorded, while an open PR's head branch names the
     // item id. Arming auto-merge is not ensuring merge, and the flip and the
-    // merge are not two unlinked steps. Degrades gracefully when PR state
-    // cannot be determined (no execGh, gh unavailable/unauthenticated).
-    const prGuard =
-      flippingToDone && gatedLeaf && opts.execGh !== undefined
-        ? prOpenForItem(item, opts.cwd, opts.execGh)
-        : null;
-    if (prGuard?.open) {
-      throw new Error(
-        `cannot mark '${id}' done: ${prGuard.reason} Merge the PR (or close it), then flip done; never leave a reviewed PR unmerged without a named blocker on its item.`,
-      );
+    // merge are not two unlinked steps. Fails closed: unknown PR state (no gh
+    // executor, gh unavailable/unauthenticated/erroring/unparseable) refuses
+    // the flip instead of letting it through
+    // (bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or).
+    if (flippingToDone && gatedLeaf) {
+      const prGuard = prOpenForItem(item, opts.cwd, opts.execGh);
+      if (prGuard.state === "unknown") {
+        throw new Error(
+          `cannot mark '${id}' done: cannot determine GitHub PR state for item '${item.id}' (${prGuard.reason}). Ensure the repo has a GitHub origin and \`gh\` is installed and authenticated (\`gh auth status\`), then retry; the merge-ownership guard fails closed so a done flip cannot bypass an open PR.`,
+        );
+      }
+      if (prGuard.state === "open") {
+        throw new Error(
+          `cannot mark '${id}' done: ${prGuard.reason} Merge the PR (or close it), then flip done; never leave a reviewed PR unmerged without a named blocker on its item.`,
+        );
+      }
     }
 
     // Assignee: explicit > unassign > unclaim default (in_progress -> todo) > keep.

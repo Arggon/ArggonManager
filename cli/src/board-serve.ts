@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { watch, type FSWatcher } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -496,6 +496,10 @@ export function startBoardServer(opts: BoardServeOptions): BoardServeHandle {
           assignee: typeof payload.assignee === "string" ? payload.assignee : undefined,
           blockedReason:
             typeof payload.blocked_reason === "string" ? payload.blocked_reason : undefined,
+          // Merge-ownership close-out: the done-gate PR guard needs a gh
+          // executor to detect an open PR on the item's branch (fails closed
+          // without one on a GitHub repository).
+          execGh: execFileSync,
         });
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, changed: result.changed }));

@@ -279,8 +279,9 @@ describe("update --issue", () => {
 // Merge-ownership close-out (bug-auto-merge-armed-not-merged): a done flip is
 // refused while an open PR targets the item's branch — arming auto-merge is
 // not ensuring merge, and the flip and the merge are not two unlinked steps.
-// Degrades gracefully when PR state cannot be determined (no execGh, gh
-// unavailable/unauthenticated), mirroring the issue-round-trip tolerance.
+// Fails closed when PR state cannot be determined on a GitHub repository
+// (no execGh, gh unavailable/unauthenticated/erroring): unknown PR state is
+// not permission to flip (bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or).
 describe("done flip merge-ownership guard", () => {
   function withGithubOrigin(dir: string): void {
     execFileSync("git", ["init", "-q"], { cwd: dir });
@@ -366,11 +367,13 @@ describe("done flip merge-ownership guard", () => {
     expect(result.item.status).toBe("done");
   });
 
-  it("allows the flip when execGh is not injected (graceful degradation)", () => {
+  it("refuses the flip when execGh is not injected (fail closed)", () => {
     const dir = mkdtempSync(join(tmpdir(), "arggon-merge-guard-"));
     const id = primed(dir);
-    const result = runUpdate({ cwd: dir, id, status: "done", now: LATER });
-    expect(result.item.status).toBe("done");
+    expect(() => runUpdate({ cwd: dir, id, status: "done", now: LATER })).toThrow(
+      /cannot determine GitHub PR state.*no gh executor/i,
+    );
+    expect(itemStatus(dir, id)).toBe("in_progress");
   });
 
   it("refuses the flip when the item has no branch and an open PR names the item id", () => {
@@ -411,11 +414,46 @@ describe("done flip merge-ownership guard", () => {
     expect(execGh).toHaveBeenCalled();
   });
 
-  it("allows the flip when gh fails (graceful degradation)", () => {
+  it("refuses the flip when gh fails (fail closed)", () => {
     const dir = mkdtempSync(join(tmpdir(), "arggon-merge-guard-"));
     const id = primed(dir);
     const execGh = vi.fn(() => {
       throw new Error("gh not found");
+    });
+    expect(() =>
+      runUpdate({
+        cwd: dir,
+        id,
+        status: "done",
+        now: LATER,
+        execGh: execGh as unknown as typeof execFileSync,
+      }),
+    ).toThrow(/cannot determine GitHub PR state.*gh not found/i);
+    expect(itemStatus(dir, id)).toBe("in_progress");
+  });
+
+  it("refuses the flip when gh returns unparseable output (fail closed)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "arggon-merge-guard-"));
+    const id = primed(dir);
+    const execGh = vi.fn(() => "not json");
+    expect(() =>
+      runUpdate({
+        cwd: dir,
+        id,
+        status: "done",
+        now: LATER,
+        execGh: execGh as unknown as typeof execFileSync,
+      }),
+    ).toThrow(/cannot determine GitHub PR state/i);
+    expect(itemStatus(dir, id)).toBe("in_progress");
+  });
+
+  it("allows the flip on a repository without a GitHub origin without consulting gh", () => {
+    const dir = mkdtempSync(join(tmpdir(), "arggon-merge-guard-"));
+    const id = primed(dir);
+    execFileSync("git", ["remote", "remove", "origin"], { cwd: dir });
+    const execGh = vi.fn(() => {
+      throw new Error("gh should not be called");
     });
     const result = runUpdate({
       cwd: dir,
@@ -425,5 +463,6 @@ describe("done flip merge-ownership guard", () => {
       execGh: execGh as unknown as typeof execFileSync,
     });
     expect(result.item.status).toBe("done");
+    expect(execGh).not.toHaveBeenCalled();
   });
 });

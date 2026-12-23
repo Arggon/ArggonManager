@@ -1126,7 +1126,7 @@ describe("mcp server additive update contract (task-native-kernel-lib-polish fin
     // Deterministic `gh` on PATH: the close succeeds without any GitHub traffic.
     shimDir = mkdtempSync(join(tmpdir(), "arggon-gh-shim-"));
     const gh = join(shimDir, "gh");
-    writeFileSync(gh, "#!/bin/sh\nexit 0\n");
+    writeFileSync(gh, "#!/bin/sh\nif [ \"$1\" = \"pr\" ]; then printf '[]'; exit 0; fi\nexit 0\n");
     chmodSync(gh, 0o755);
     pathBefore = process.env.PATH;
     process.env.PATH = `${shimDir}${pathBefore ? `:${pathBefore}` : ""}`;

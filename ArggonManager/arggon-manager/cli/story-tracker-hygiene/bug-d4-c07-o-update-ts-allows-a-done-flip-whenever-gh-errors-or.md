@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or
 title: "update.ts allows a done flip whenever gh errors or execGh is omitted, recreating the unlinked flip/merge hole. (d4 review finding c07-o)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or
 parent: story-tracker-hygiene
 labels: [review, d4, risk-security]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-22"
+claimed_at: "2026-12-22T20:10:32.323Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c07-o-update-ts-allows-a-done-flip-whenever-gh-errors-or
 ---
 ## Context
 
@@ -31,8 +35,8 @@ does NOT prove: that the acceptance-checklist gate also fails; it only shows the
 
 ## Acceptance
 
-- [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
-- [ ] The pull request names this item and the d4 finding `c07-o` in its body
+- [x] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
+- [x] The pull request names this item and the d4 finding `c07-o` in its body
 
 ### 2026-12-21 @arggon-delivery-lead
 second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:

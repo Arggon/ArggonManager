@@ -96,7 +96,7 @@
  * OpenCode dependency.
  */
 
-import { execFile } from "node:child_process"
+import { execFile, execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -2567,6 +2567,10 @@ const TOOL_SPECS: ArgonToolSpec[] = [
         // Native tools act for an agent: the playbook invariants apply (no
         // reopen, no steal) exactly as they do through the MCP server.
         agent: true,
+        // Merge-ownership close-out: the done-gate PR guard needs a gh
+        // executor to detect an open PR on the item's branch (fails closed
+        // without one on a GitHub repository).
+        execGh: execFileSync,
       }),
     mutates: true,
     itemScoped: true,

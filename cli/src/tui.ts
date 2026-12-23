@@ -30,6 +30,7 @@
  * the one kernel `runUpdate` call per finished action flow — never force,
  * never steal (spec-tui-actions-014).
  */
+import { execFileSync } from "node:child_process";
 import { watch } from "node:fs";
 import {
   STATUSES,
@@ -2203,6 +2204,10 @@ export function runTuiBoard(opts: TuiLoopOptions): Promise<void> {
               status: action.status,
               ...(action.assignee !== null ? { assignee: action.assignee } : {}),
               ...(action.blockedReason !== null ? { blockedReason: action.blockedReason } : {}),
+              // Merge-ownership close-out: the done-gate PR guard needs a gh
+              // executor to detect an open PR on the item's branch (fails
+              // closed without one on a GitHub repository).
+              execGh: execFileSync,
             });
             const assignee = action.assignee === null ? "" : ` (assignee ${action.assignee})`;
             const cascade =
