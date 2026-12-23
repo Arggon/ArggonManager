@@ -209,9 +209,9 @@ export type ClassifyCleanupDeps = {
   force?: boolean;
   /**
    * Porcelain probe (tests); defaults to a real `git status --porcelain`. A
-   * probe that does not answer degrades to "no blocker evidence" — the entry
-   * keeps the plain removal classification and `git worktree remove` decides
-   * at removal time, exactly as before this probe existed.
+   * probe that does not answer is refused with
+   * `worktreeProbeFailureRefusal` — never read as "no blockers"
+   * (task-cleanup-probe-degradation-honesty).
    */
   status?: WorktreeStatusRunner;
   /**
@@ -679,7 +679,9 @@ export type ReleaseRequest = {
   /**
    * Porcelain-probe override (tests); defaults to a real `git status`. Shared
    * by the live-writer detection and the removal-blocking check, so a run
-   * probes the worktree at most once.
+   * probes the worktree at most once. An unanswered probe refuses the release
+   * (the removal-blocking gate cannot be verified), and the take-over hatch
+   * does not bypass that refusal.
    */
   status?: WorktreeStatusRunner;
   /** Git-dir-probe override (tests); defaults to a real `git rev-parse`. */
@@ -928,6 +930,32 @@ export function worktreeDirtyRefusal(item: WorkItem, paths: string[]): string {
 }
 
 /**
+ * The refusal for a claimed worktree whose removal-blocker probe did not answer
+ * (bug-d4-c11-f4-when-the-status-probe-returns-undefined-the-dirty). The probe
+ * is the ONLY evidence that `git worktree remove` will succeed, so an
+ * unanswered probe is not "no blockers": classifying the entry releasable
+ * would let the surfaces unlink `.arggon.env` and the node_modules link before
+ * a possibly-failed removal, stripping a surviving worktree's footprint. The
+ * refusal happens during classification, before anything is reaped, and the
+ * take-over hatch does NOT bypass it — it discards content a WORKING probe
+ * observed, and an unanswered probe observed nothing.
+ */
+function worktreeReleaseProbeFailureRefusal(item: WorkItem, path: string): string {
+  const branchStep = item.branch ? `, then git branch -D ${item.branch}` : "";
+  return (
+    `refusing to release the worktree of '${item.id}': the removal-blocker probe ` +
+    `('git status --porcelain' in ${path}) did not answer, so it is unknown whether ` +
+    "'git worktree remove' would succeed. Nothing was removed; the worktree, its claim " +
+    "stamp and its env file are untouched. Inspect it by hand " +
+    `(git -C ${path} status --porcelain), then re-run the release — or release it by ` +
+    `hand: git worktree remove ${path} (add --force only for content you inspected and ` +
+    `chose to discard)${branchStep}, then clear the worktree_path record. The take-over ` +
+    "hatch does not bypass this refusal: it discards content a WORKING probe observed, " +
+    "and an unanswered probe observed nothing."
+  );
+}
+
+/**
  * The branch a STALE record still names (bug-cleanup-release-stale-record-wedge):
  * the worktree cannot be asked anymore (`git -C <path> rev-parse` fails — the
  * throw that used to wedge the whole release run), so the surviving sources are
@@ -983,8 +1011,15 @@ function staleRecordBranch(
  * after that stamp. Its bound is the documented one (one porcelain read plus one
  * `stat` per dirty path, no full-tree walk) and its degradation is the same — a
  * missing or corrupt stamp, or a probe that does not answer, yields no detection
- * and never a false accusation. An armed `takeOver` is the only sanctioned way
- * past a fired detection or a dirty worktree, exactly like `start`'s.
+ * and never a false accusation. The removal-blocking gate does NOT degrade on an
+ * unanswered probe: the probe is the only evidence that `git worktree remove`
+ * will succeed, so an unanswered probe refuses during classification, before
+ * anything is reaped — the release never strips `.arggon.env` or the
+ * node_modules link for a removal it cannot verify
+ * (bug-d4-c11-f4-when-the-status-probe-returns-undefined-the-dirty). An armed
+ * `takeOver` is the only sanctioned way past a fired detection or a dirty
+ * worktree, exactly like `start`'s, and it does not bypass the unanswered-probe
+ * refusal (an unanswered probe observed nothing to discard).
  */
 export function classifyReleaseEntry(
   item: WorkItem,
@@ -1079,9 +1114,19 @@ export function classifyReleaseEntry(
 
   // ONE porcelain probe, shared by both gates below: the F12 detection needs the
   // raw lines (status columns are positional) and the removal-blocking check
-  // needs the same read. A probe that does not answer degrades to "no evidence"
-  // for both — never to a refusal, and never to a false accusation.
+  // needs the same read. The live-writer gate degrades to "no detection" (never
+  // a false accusation), but an unanswered probe is NOT "no blockers": the probe
+  // is the only evidence that the removal will succeed, so it refuses before
+  // anything is reaped — otherwise the release would strip `.arggon.env` and
+  // the node_modules link before a removal it cannot verify
+  // (bug-d4-c11-f4-when-the-status-probe-returns-undefined-the-dirty). The
+  // take-over hatch does not bypass it: it discards content a WORKING probe
+  // observed, and an unanswered probe observed nothing.
   const porcelain = (request.status ?? defaultWorktreeStatus)(path);
+  if (porcelain === undefined) {
+    entry.reason = worktreeReleaseProbeFailureRefusal(item, path);
+    return entry;
+  }
 
   const stamp: WorktreeClaimStamp | null = readWorktreeClaimStamp(path, {
     ...(request.gitDir !== undefined ? { gitDir: request.gitDir } : {}),

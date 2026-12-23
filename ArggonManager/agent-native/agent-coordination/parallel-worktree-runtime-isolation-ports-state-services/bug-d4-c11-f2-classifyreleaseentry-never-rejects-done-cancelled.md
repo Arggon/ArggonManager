@@ -43,3 +43,55 @@ expected: if the claim is true, the release entry is releasable with a branch-de
 observed: `release(done, unmerged): {"status":"done",...,"releasable":true,"reason":null,"action":"remove the worktree, delete its branch and clear the worktree_path record"}` — `prune(done, unmerged): {"releasable":false,"reason":"branch 'feat/task-alpha' is not fully merged into 'main'","action":null}`
 exit: 0
 does NOT prove: that a real run has done this; the release path has no terminal-status gate from CLI wiring down to the classifier (`releaseClaimedWorktree`, `cli/src/cleanup.ts:617-680`, checks only existence/claim/liveness), so a real caller is `arggon cleanup --release <done-id>` (or native `cleanup({release})`) on a done item that still carries a worktree record. Note the type doc itself (`lib/src/cleanup.ts:655-656`) says "A terminal item is therefore NOT this path: its remedy is `--prune`" — the code does not enforce that sentence.
+
+### 2026-12-22 @arggon-delivery-lead
+verdict: approve (kernel release classifier refuses terminal items; tests, docs and bundle travel with it)
+reviewed: 65f2857c82e52af348838ad534fd39094b02ba65
+impact class: Behavioral (ADR 0016) — `ArggonManager/docs/references/convention.md` is a methodology carrier, and agents must re-learn that `cleanup --release` now refuses `done`/`cancelled` items with `--prune` (merge-gated) as the remedy. `npm run skills:sync` synced 8 bundled skill files byte-equal, `npm run workflow:sync` synced 0.
+risk triage: `risk-destructive` — T2 human gate. PR #935 is open and approved by the lead; it stops at the human gate awaiting the owner's acceptance and review before merge.
+No separate verifier ran for this verdict; the delivery lead executed the probe below at the reviewed head. The other evidence blocks are the maker's report carried verbatim.
+
+### the kernel refuses terminal items and the existing suite stays green
+command: `cd /mnt/datos/Projects/ArggonManager-bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled && ./node_modules/.bin/vitest run lib/src/cleanup.test.ts lib/src/cleanup-terminal-release.test.ts`
+expected: all tests pass at the reviewed head
+observed: `Test Files  2 passed (2)`, `Tests  16 passed (16)`
+exit: 0
+does NOT prove: a live CLI/native release run; the kernel rule is the single path both surfaces call
+
+### Red run — defect reproduced before fix
+command: `./node_modules/.bin/vitest run lib/src/cleanup-terminal-release.test.ts` (cwd `/mnt/datos/Projects/ArggonManager-bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled`)
+expected: terminal `done`/`cancelled` items refused with a reason naming `--prune`
+observed: `Tests 2 failed | 1 passed (3)` — both terminal cases returned `releasable: true`
+exit: 1
+does NOT prove: CLI/native end-to-end runs; the kernel rule is the single path both surfaces call.
+
+### Green run — fix + existing cleanup tests
+command: `./node_modules/.bin/vitest run lib/src/cleanup.test.ts lib/src/cleanup-terminal-release.test.ts` (same cwd)
+expected: all pass, including stale-path terminal refusal and non-terminal `todo` control
+observed: `Test Files 2 passed (2)`, `Tests 16 passed (16)`
+exit: 0
+does NOT prove: full-suite TUI behavior.
+
+### Gates — validate, lint, structure, build, bundle parity
+command: in worktree `npm run arggon -- validate`, `npm run lint`, `npm run lint:structure`, `npm run test:structure`, `npm run build`, `npm run check:plugin`
+expected: each exits 0
+observed: `validate: ok (0 warning(s), convention v5)`; eslint clean; ast-grep scan clean; structure tests `5 passed; 0 failed`; build + plugin bundle `52 modules inlined, 609840 bytes`; `check:plugin` diff clean
+exit: 0 (all)
+does NOT prove: unrelated existing lint debt; none reported.
+
+### Full npm test — gate result
+command: `npm test` (same cwd, before `npm run build` generated `dist` and the bundle)
+expected: only known local tui pty failures
+observed: `Test Files 4 failed | 186 passed (190)`, `Tests 9 failed | 4117 passed | 6 skipped`: 4 tui pty, 4 prose-format 30s timeout under parallel load, 1 stale bundle (`plugin-copy`), 1 missing `dist` (`headless-ci`). After `npm run build`, `plugin-copy`+`headless-ci` pass (`14 passed`) and `prose-format` passes alone (`7 passed`).
+exit: 1
+does NOT prove: post-build full-suite run; not rerun in full.
+
+### Base main TUI parity — known local failures
+command: `TMPDIR=/tmp/opencode/tui-base ./node_modules/.bin/vitest run cli/src/tui.test.ts` (cwd `/home/arggondev/Projects/ArggonManager`, main `d46239e7b`)
+expected: same 4 tui pty failures as this branch if pre-existing
+observed: `Tests 4 failed | 156 passed (160)` — identical count to branch run
+exit: 1
+does NOT prove: exact base commit parity (`main` advanced past worktree base `134a9e496`).
+
+- read: `lib/src/cleanup.ts` (terminal-status check before claim/stale gates), the new behavior test, the doc statements in `README.md`, `json-output.md`, `opencode2.md`, `references/convention.md`, `agent-recovery.md`, the regenerated plugin bundle, and the item-file tick diff (claim frontmatter plus two `- [ ]` → `- [x]` flips only after cleanup; the reviewed head removes three stray blank lines and changes one tracker path only).
+- PR #935 stays open; the item remains claimed in `in_progress` at the human gate.

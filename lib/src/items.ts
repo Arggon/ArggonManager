@@ -194,7 +194,9 @@ export function softTryLoadItem(filePath: string): SoftLoadResult {
       issues: [{ code: "READ_FAILED", message: err instanceof Error ? err.message : String(err) }],
     };
   }
-  if (!raw.startsWith("---")) return { kind: "skip", reason: "no-frontmatter" };
+  if (!raw.replace(/^\uFEFF/, "").startsWith("---")) {
+    return { kind: "skip", reason: "no-frontmatter" };
+  }
 
   let data: Frontmatter;
   let body: string;
