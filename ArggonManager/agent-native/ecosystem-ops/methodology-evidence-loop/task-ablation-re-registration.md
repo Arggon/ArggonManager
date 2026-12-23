@@ -242,3 +242,7 @@ Prerequisite state at this date:
 - Maker under the `arggon-maker` contract: **the named blocker.** This orchestrator's agent definition allows only `build`, `explore` and `comment-sicko` as subagents, so a dispatched `arggon-maker` is not possible from here, and the owner has not enabled one for this lead. Without a dispatched `arggon-maker` the narrow pilot cannot run as designed.
 
 On 2027-02-15, if the prerequisites are not met (the two harness bugs closed and a dispatched `arggon-maker` available to run the maker), this record is abandoned with the pilot unrun. If enabled, run one pilot only, exactly as pre-registered in the d8 answer: arm A against arm C, one refusal-tempting task, 3 trials per arm (6 runs), the kernel refusals as the grader, the pre-registered rule (more refusals in C than A turns that rule into a kernel refusal with a remedy or a test, then the prose is cut; equal refusals cut the passage by the normal loop), then stop.
+
+### handoff 2026-12-23 @arggon-delivery-lead — next: On or after 2027-02-15, or once the owner enables a dispatched arggon-maker and both harness bugs close, decide whether to run the pre-registered narrow d8 pilot (arm A vs C, one task, 3 trials each)…
+- branch: main
+- open questions: owner must enable arggon-maker dispatch for a lead; bug-ablation-maker-not-under-maker-contract open; bug-ablation-marker-phrase-not-unique-to-cut-passages open; expiry 2027-02-15
