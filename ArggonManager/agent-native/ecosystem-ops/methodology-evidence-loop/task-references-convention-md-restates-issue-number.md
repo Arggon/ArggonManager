@@ -27,8 +27,8 @@ Requested work: references/convention.md restates an issue number.
 
 ## Acceptance
 
-- [ ] Every volatile fact the lint flags in ArggonManager/docs/references/convention.md (1 finding) is removed by delete-and-point or replaced by a check that reads the authority; no number is corrected by hand
-- [ ] The allowlist entries citing this item are gone from ArggonManager/volatile-facts-allowlist.json and cli/src/volatile-facts-doc-contract.test.ts is green
+- [x] Every volatile fact the lint flags in ArggonManager/docs/references/convention.md (1 finding) is removed by delete-and-point or replaced by a check that reads the authority; no number is corrected by hand
+- [x] The allowlist entries citing this item are gone from ArggonManager/volatile-facts-allowlist.json and cli/src/volatile-facts-doc-contract.test.ts is green
 
 ## Notes
 
