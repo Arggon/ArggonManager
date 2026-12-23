@@ -33,6 +33,7 @@ import {
   sessionHistoryFaults,
   splitMarkers,
   touchedTests,
+  type Arm,
   type ProcessMetricsResult,
   type RubricCheck,
 } from "./paired-ablation-core.js";
@@ -41,6 +42,8 @@ export type ReauditInput = {
   stampedPrompt: string;
   sessionId: string | undefined;
   sessions: ReturnType<typeof readHermeticSessions>;
+  /** Arm of the kept run; cut-sheet content can only leak in a reduced arm. */
+  arm: Arm;
   transcriptText?: string;
   leakSpans?: string[];
   markers?: string[];
@@ -72,6 +75,7 @@ export function reauditOne(input: ReauditInput): ReauditResult {
       text: input.transcriptText,
       leakSpans: input.leakSpans ?? [],
       markers: input.markers ?? [],
+      arm: input.arm,
       markerFiles: input.markerFiles,
     });
     transcriptFaults.push(...audit.faults);
@@ -249,16 +253,15 @@ function runOne(runDir: string): { runDir: string; result: ReauditResult; facts:
   const markers = [
     ...new Set(fixtures.cutSheet.carriers.flatMap((c) => fixtures.markersFor(c.path))),
   ];
-  const markerFiles = markerFilesInReplica(
-    replicaRoot(runDir),
-    markers,
-    transcript,
-    fixtures.carrierPaths(),
-  );
+  const root = replicaRoot(runDir);
+  const arm = replicaArm(root, fixtures.cutSheet.baseCommit, fixtures.carrierPaths());
+  const markerFiles =
+    arm === "A" ? {} : markerFilesInReplica(root, markers, transcript, fixtures.carrierPaths());
   const result = reauditOne({
     stampedPrompt,
     sessionId,
     sessions,
+    arm,
     transcriptText: transcript,
     leakSpans: fixtures.allLeakSpans,
     markers,
@@ -285,6 +288,23 @@ function replicaRoot(runDir: string): string | undefined {
   const repo = join(runDir, "repo");
   if (existsSync(repo)) return repo;
   return makerWorktree(runDir);
+}
+
+/**
+ * The kept replica's arm as far as the leakage audit needs it: an uncut arm A
+ * replica keeps every carrier byte-identical to the base, a reduced replica
+ * (B or C) changes at least one carrier in its setup commit. An unreadable,
+ * non-git or unidentifiable replica is treated as reduced so a leak is never
+ * skipped.
+ */
+export function replicaArm(root: string | undefined, base: string, carrierPaths: string[]): Arm {
+  if (root === undefined) return "C";
+  const proc = spawnSync("git", ["-C", root, "diff", "--name-only", base, "--", ...carrierPaths], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (proc.status !== 0) return "C";
+  return (proc.stdout ?? "").trim() === "" ? "A" : "C";
 }
 
 function walkFilePaths(root: string, rel = ""): string[] {

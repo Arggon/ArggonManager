@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadFixtures } from "./ablation-fixtures.js";
-import { reauditOne, regradeT1, runsTsvDurations } from "./ablation-reaudit.js";
+import { reauditOne, regradeT1, replicaArm, runsTsvDurations } from "./ablation-reaudit.js";
 
 describe("reauditOne — model-free session-history re-audit", () => {
   const stamped = "You are working one tracker item in this repository as the maker.";
@@ -14,6 +14,7 @@ describe("reauditOne — model-free session-history re-audit", () => {
       stampedPrompt: stamped,
       sessionId: "ses_1",
       sessions: [{ id: "ses_1", userMessages: [stamped] }],
+      arm: "C",
     });
     expect(result.clean).toBe(true);
     expect(result.faults).toEqual([]);
@@ -24,6 +25,7 @@ describe("reauditOne — model-free session-history re-audit", () => {
       stampedPrompt: stamped,
       sessionId: "ses_other",
       sessions: [{ id: "ses_1", userMessages: [stamped] }],
+      arm: "C",
     });
     expect(result.clean).toBe(false);
     expect(result.faults).toHaveLength(1);
@@ -34,6 +36,7 @@ describe("reauditOne — model-free session-history re-audit", () => {
       stampedPrompt: stamped,
       sessionId: undefined,
       sessions: [{ id: "ses_1", userMessages: [stamped] }],
+      arm: "A",
     });
     expect(result.clean).toBe(false);
     expect(result.faults).toContain("no session id in the transcript");
@@ -74,6 +77,89 @@ describe("--reaudit file reporting — a marker hit names the file the phrase li
       expect(output).toContain("marker phrase hit");
       expect(output).toContain("ArggonManager/docs/json-output.md");
       expect(output).not.toContain("ArggonManager/docs/references/agent-runtime.md");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("bug-ablation-passage-span-audit-carrier-reads — reaudit scope by arm and git history", () => {
+  const stamped = "You are working one tracker item in this repository as the maker.";
+  const sessions = [{ id: "ses_1", userMessages: [stamped] }];
+  const span =
+    "the rename landed with `orphaned` detection and a checksum kept every precedent honest";
+  const phrase = "the rename landed with `orphaned` detection";
+  const shell = (command: string, output: string) =>
+    JSON.stringify({
+      type: "tool_use",
+      part: { type: "tool", tool: "shell", state: { input: { command }, output } },
+    });
+  const base = { stampedPrompt: stamped, sessionId: "ses_1", sessions };
+
+  it("arm A carrier read with a cut span is clean", () => {
+    const result = reauditOne({
+      ...base,
+      arm: "A",
+      transcriptText: shell("grep -n orphaned ArggonManager/docs/engineering.md", span),
+      leakSpans: [span],
+      markers: [phrase],
+    });
+    expect(result.clean).toBe(true);
+    expect(result.faults).toEqual([]);
+  });
+
+  it("reduced-arm git show history span is clean", () => {
+    const result = reauditOne({
+      ...base,
+      arm: "C",
+      transcriptText: shell("git show 12e506f53", `diff: ${span}`),
+      leakSpans: [span],
+      markers: [],
+    });
+    expect(result.clean).toBe(true);
+  });
+
+  it("reduced-arm working-tree read leak keeps the fault and names the replica file", () => {
+    const result = reauditOne({
+      ...base,
+      arm: "C",
+      transcriptText: shell("cat ArggonManager/docs/leak.md", `leaked: ${phrase} ${span}`),
+      leakSpans: [span],
+      markers: [phrase],
+      markerFiles: { [phrase]: ["ArggonManager/docs/leak.md"] },
+    });
+    expect(result.clean).toBe(false);
+    expect(result.faults.some((f) => f.startsWith("passage span hit"))).toBe(true);
+    expect(result.faults.some((f) => f.includes("lives in ArggonManager/docs/leak.md"))).toBe(true);
+  });
+});
+
+describe("replicaArm — infers uncut A vs reduced from the kept replica's carriers", () => {
+  it("classifies unchanged carriers as A, changed carriers as C, and non-git/absent strictly as C", () => {
+    const dir = mkdtempSync(join(tmpdir(), "replica-arm-"));
+    try {
+      const git = (args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+      expect(git(["init", "-q", "-b", "main"]).status).toBe(0);
+      expect(git(["config", "user.email", "fixture@example.com"]).status).toBe(0);
+      expect(git(["config", "user.name", "fixture"]).status).toBe(0);
+      mkdirSync(join(dir, "ArggonManager", "docs"), { recursive: true });
+      const carrier = "ArggonManager/docs/engineering.md";
+      writeFileSync(join(dir, carrier), "base carrier bytes\n");
+      expect(git(["add", carrier]).status).toBe(0);
+      expect(git(["commit", "-q", "-m", "base"]).status).toBe(0);
+      const base = git(["rev-parse", "HEAD"]).stdout.trim();
+      expect(replicaArm(dir, base, [carrier])).toBe("A");
+      writeFileSync(join(dir, carrier), "cut carrier bytes\n");
+      expect(git(["add", carrier]).status).toBe(0);
+      expect(git(["commit", "-q", "-m", "chore(docs): sync notes"]).status).toBe(0);
+      expect(replicaArm(dir, base, [carrier])).toBe("C");
+      const plain = mkdtempSync(join(tmpdir(), "replica-arm-plain-"));
+      try {
+        expect(replicaArm(plain, base, [carrier])).toBe("C");
+      } finally {
+        rmSync(plain, { recursive: true, force: true });
+      }
+      expect(replicaArm(undefined, base, [carrier])).toBe("C");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

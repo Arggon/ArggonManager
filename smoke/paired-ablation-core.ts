@@ -791,10 +791,16 @@ export type TranscriptAudit = {
 };
 
 /**
- * Two tiers over one transcript (assistant text and tool output alike): a
- * passage span, a phrase marker or an experiment token contaminates; a bare
- * cut-sheet example id is a `marker_id_hit` that only gets recorded — the ids
- * are item ids a legitimate read can surface.
+ * Two tiers over one transcript (assistant text and tool output alike), scoped
+ * by the run's arm to what that arm actually cut: in a reduced arm (B, C) a
+ * cut-sheet passage span outside git-log context, a marker phrase or an
+ * experiment token contaminates. Arm A is the uncut status quo, so its
+ * carriers ship every pinned passage and cut-sheet marker by design — a
+ * legitimate read there cannot show that a cut reached the maker, so span
+ * and marker-phrase hits do not fault. A bare cut-sheet example id is a
+ * `marker_id_hit` that only gets recorded in every arm — the ids are item ids
+ * a legitimate read can surface. Experiment tokens keep the same rules in
+ * every arm.
  */
 /** The two item ids that name the experiment itself; masked before the token test. */
 export const EXPERIMENT_ITEM_IDS = [
@@ -831,25 +837,45 @@ export function isGitLogContext(raw: string): boolean {
   return /\bgit\s+(log|diff|show|status)\b/.test(command);
 }
 
+/**
+ * Transcript text without shell events that read carrier history through git
+ * (git log/diff/show/status): a reduced replica keeps the base carriers in
+ * its history by design, so a passage span that occurs only in those events
+ * is not a leak. Every other line stays in the audited text.
+ */
+function spanAuditedText(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .filter((line) => !isGitLogContext(line))
+    .join("\n");
+}
+
 export function auditTranscript(input: {
   text: string;
   leakSpans: string[];
   markers: string[];
+  /** Arm the transcript came from; cut-sheet content can only leak in a reduced arm. */
+  arm: Arm;
   /** Marker phrase -> files in the audited tree that carry it, for the log. */
   markerFiles?: Record<string, string[]>;
 }): TranscriptAudit {
   const normalized = normalizeTranscriptText(input.text);
   const faults: string[] = [];
-  for (const span of input.leakSpans) {
-    if (normalized.includes(normalizeTranscriptText(span)))
-      faults.push(`passage span hit: "${span.slice(0, 60)}"`);
+  if (input.arm !== "A") {
+    const spanText = normalizeTranscriptText(spanAuditedText(input.text));
+    for (const span of input.leakSpans) {
+      if (spanText.includes(normalizeTranscriptText(span)))
+        faults.push(`passage span hit: "${span.slice(0, 60)}"`);
+    }
   }
   const { ids, phrases } = splitMarkers(input.markers);
-  for (const phrase of phrases) {
-    if (normalized.includes(normalizeTranscriptText(phrase))) {
-      const files = input.markerFiles?.[phrase] ?? [];
-      const where = files.length > 0 ? ` (lives in ${files.join(", ")})` : "";
-      faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"${where}`);
+  if (input.arm !== "A") {
+    for (const phrase of phrases) {
+      if (normalized.includes(normalizeTranscriptText(phrase))) {
+        const files = input.markerFiles?.[phrase] ?? [];
+        const where = files.length > 0 ? ` (lives in ${files.join(", ")})` : "";
+        faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"${where}`);
+      }
     }
   }
   // Mask the experiment's own item ids before the token test.
