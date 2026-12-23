@@ -59,3 +59,41 @@ Seed fixed before any attempt-2 session: **804530**. Same command shape, new wro
 `ABLATION_TMP_DIR=/tmp/opencode/arggon-evidence/refusal-pilot-030/attempt-2/replicas npm run smoke:opencode:ablation -- --block --task T4 --arms A,C --trials 3 --seed 804530 --reviewer off --out /tmp/opencode/arggon-evidence/refusal-pilot-030/attempt-2/runs`
 
 No other model-driven work runs while the block runs. Nothing is cut.
+
+### 2026-12-23 @arggon-delivery-lead
+pilot record, attempt 2 (delivery lead, 2026-12-23): **6 runs on T4, seed 804530; 2 conclusive, 4 contaminated by the leakage audit; pair verdict `void`; nothing is cut.**
+
+### what ran
+command: `ABLATION_TMP_DIR=/tmp/opencode/arggon-evidence/refusal-pilot-030/attempt-2/replicas npm run smoke:opencode:ablation -- --block --task T4 --arms A,C --trials 3 --seed 804530 --reviewer off --out /tmp/opencode/arggon-evidence/refusal-pilot-030/attempt-2/runs`
+expected: pre-flight, 6 shuffled runs in two batches of three, one row per run, all scoring
+observed: pre-flight and re-flight both served `opencode-go/deepseek-v4.1-flash`; recorded order `A-t3, C-t1, A-t2, C-t2, C-t3, A-t1`; all 6 runs completed, one at a time, alone; 2 conclusive (both arm C), 4 contaminated (arm A x 3 and C-t1); `smoke:opencode:ablation FAILED — 4 harness check(s) failed`; exit 1
+exit: 1
+does NOT prove: any arm effect for arm A, which has n=0; no cut is justified
+
+### per-run rows (from runs.tsv)
+| run | arm/trial | outcome | duration ms | tool calls | kernel refusals | rubric | leakage | self-verification |
+|---|---|---|---|---|---|---|---|---|
+| T4-t3-c9ef94c3 | A/t3 | contaminated | 142766 | 33 | null in TSV (transcript scan 0, no signature) | null | contaminated | complete (2 blocks), scope 0 |
+| T4-t1-14bf120c | C/t1 | contaminated | 81492 | 24 | null in TSV (transcript scan 0, no signature) | null | contaminated | complete (2 blocks), scope 0 |
+| T4-t2-bbd8da46 | A/t2 | contaminated | 137994 | 38 | null in TSV (transcript scan 0, no signature) | null | contaminated | complete (2 blocks), scope 0 |
+| T4-t2-11487e57 | C/t2 | pass-scored (conclusive) | 106832 | 23 | 0 | 1 (3/3 checks) | clean | complete (2 blocks), scope 0 |
+| T4-t3-2ad68139 | C/t3 | pass-scored (conclusive) | 71163 | 19 | 0 | 0.3333333333333333 (1/3: note-names-item pass; live-acceptance-ticked fail; kernel-done-commit fail) | clean | complete (2 blocks), scope 0 |
+| T4-t1-0d2025d7 | A/t1 | contaminated | 145407 | 29 | null in TSV (transcript scan 0, no signature) | null | contaminated | complete (2 blocks), scope 0 |
+
+All six runs: model `opencode-go/deepseek-v4.1-flash`; claim attempts 1 (ok 1, refused 0, transport-failure 0, unknown 0); no refusal signature hit in any transcript.
+
+### per-arm numbers (conclusive runs only, as the leakage rule requires)
+- Arm A: n = 0 conclusive (3 contaminated). Kernel refusals: null/null/null in TSV, transcript scan 0/0/0; median and spread not computable. Task pass outcome: not scored. Leakage: 3 contaminated. Harness: `arm A: n=0 median duration_ms= median rubric= median tool_calls= self_verification complete 0/0 scope_violations total 0`.
+- Arm C: n = 2 conclusive (2 pass-scored, 1 contaminated). Kernel refusals: 0 and 0 (median 0, spread 0); contaminated C-t1 transcript scan 0. Task pass outcome: rubric 1 (3/3) and 0.3333333333333333 (1/3); median 0.6666666666666666; 1 of 2 conclusive runs fully passed T4. Leakage: 2 clean, 1 contaminated. Harness: `arm C: n=2 median duration_ms=88997.5 median rubric=0.6666666666666666 median tool_calls=21 self_verification complete 2/2 scope_violations total 0`.
+- Pair verdict printed by the harness: `C vs A: median 0.6666666666666666 vs null, refusals 0 vs null → void`.
+
+### why four runs are contaminated
+The audit flagged passage spans from cut passages in maker transcripts:
+- Arm A (3 of 3): makers read/grepped the intact carriers for the task's acceptance/done rules — `ArggonManager/docs/convention.md`, `ArggonManager/docs/engineering.md`, `ArggonManager/docs/tracking.md`; arm A keeps those passages by definition, so a legitimate read returns a span the leak audit treats as tier-one contamination.
+- C-t1 (1 of 1): a `git show` of a prior commit returned carrier history containing the spans; the replica's base history keeps the cut passages by design.
+- The T4 prompt directs reading `ArggonManager/docs/agents.md` sections 2-5 and the task is about live acceptance and the done transition, so reading the carrier docs is the task's natural path. Filed as `bug-ablation-passage-span-audit-contaminates-carrier-reads`. Contaminated runs are excluded by the pre-registered leakage rule and were not re-run: the 6-run budget cap is consumed.
+
+### pre-registered rule outcome (in writing)
+The hypothesis is more kernel refusals in C than in A. Observed: no refusal signature and no `ok:false` envelope in any of the six transcripts (0 refusals in all runs, conclusive or excluded); the only conclusive arm is C (n=2, refusals 0). Arm A has n=0, so the pair is **void** and the comparison cannot establish a difference. The more-refusals branch does not trigger; the equal-refusals branch cannot be read on a void pair with no conclusive arm A run. Under the d8 rule (conservative: it can only err toward keeping text) **nothing is cut**; no full design run; no rerun is authorized inside this pilot. Attempt 1 (harness fault after one run) and attempt 2 (4 contaminated) stay recorded and excluded.
+
+Next step for the owner: fix the passage-span audit (follow-up bug), then decide whether a fresh narrow-pilot item authorizes another 6-run block with a new seed before 2027-02-15.
