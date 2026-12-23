@@ -286,3 +286,6 @@ decide: d9, after the void d8 narrow pilot, authorize one fresh 6-run T4 block o
 **The strongest argument against.** Re-running a task whose block tripped the audit at cap risks looking like chasing a positive after a null run; the result can only justify keeping text, never cutting it on thin evidence.
 
 **The default.** No new run without the answer; on 2027-02-15 the expiry applies and nothing is cut.
+
+### 2026-12-23 @arggon-delivery-lead
+audit fix merged (PR #980, squash `7bf2af36ad50896b555c818e1d69e997ba1e9514`); d9 still open.
