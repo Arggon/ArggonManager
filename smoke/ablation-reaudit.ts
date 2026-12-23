@@ -27,9 +27,11 @@ import {
   auditTranscript,
   claimAttempts,
   mapRubricT1,
+  normalizeTranscriptText,
   pinningTestCoversCancel,
   processMetrics,
   sessionHistoryFaults,
+  splitMarkers,
   touchedTests,
   type ProcessMetricsResult,
   type RubricCheck,
@@ -42,6 +44,7 @@ export type ReauditInput = {
   transcriptText?: string;
   leakSpans?: string[];
   markers?: string[];
+  markerFiles?: Record<string, string[]>;
 };
 
 export type ReauditResult = {
@@ -69,6 +72,7 @@ export function reauditOne(input: ReauditInput): ReauditResult {
       text: input.transcriptText,
       leakSpans: input.leakSpans ?? [],
       markers: input.markers ?? [],
+      markerFiles: input.markerFiles,
     });
     transcriptFaults.push(...audit.faults);
     tierTwoNotes.push(...audit.tierTwoNotes);
@@ -245,6 +249,12 @@ function runOne(runDir: string): { runDir: string; result: ReauditResult; facts:
   const markers = [
     ...new Set(fixtures.cutSheet.carriers.flatMap((c) => fixtures.markersFor(c.path))),
   ];
+  const markerFiles = markerFilesInReplica(
+    replicaRoot(runDir),
+    markers,
+    transcript,
+    fixtures.carrierPaths(),
+  );
   const result = reauditOne({
     stampedPrompt,
     sessionId,
@@ -252,6 +262,7 @@ function runOne(runDir: string): { runDir: string; result: ReauditResult; facts:
     transcriptText: transcript,
     leakSpans: fixtures.allLeakSpans,
     markers,
+    markerFiles,
   });
   const attempts = claimAttempts(transcript);
   const attemptCounts = { ok: 0, "transport-failure": 0, refused: 0, unknown: 0 };
@@ -268,6 +279,70 @@ function makerWorktree(runDir: string): string | undefined {
     .map((entry) => entry.name)
     .sort();
   return names[0] === undefined ? undefined : join(runDir, names[0]);
+}
+
+function replicaRoot(runDir: string): string | undefined {
+  const repo = join(runDir, "repo");
+  if (existsSync(repo)) return repo;
+  return makerWorktree(runDir);
+}
+
+function walkFilePaths(root: string, rel = ""): string[] {
+  const dir = rel === "" ? root : join(root, rel);
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === ".git" || entry.name === "node_modules") continue;
+    const next = rel === "" ? entry.name : `${rel}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...walkFilePaths(root, next));
+    else if (entry.isFile()) out.push(next);
+  }
+  return out;
+}
+
+function treeFilePaths(root: string): string[] {
+  const listed = spawnSync("git", ["-C", root, "ls-files"], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (listed.status === 0) {
+    return (listed.stdout ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
+  }
+  return walkFilePaths(root);
+}
+
+function markerFilesInReplica(
+  root: string | undefined,
+  markers: string[],
+  transcript: string,
+  carrierPaths: string[],
+): Record<string, string[]> {
+  if (root === undefined) return {};
+  const normalized = normalizeTranscriptText(transcript);
+  const hitPhrases = splitMarkers(markers).phrases.filter((phrase) =>
+    normalized.includes(normalizeTranscriptText(phrase)),
+  );
+  if (hitPhrases.length === 0) return {};
+  const excluded = new Set(carrierPaths);
+  const located: Record<string, string[]> = {};
+  for (const rel of treeFilePaths(root)) {
+    if (excluded.has(rel)) continue;
+    let text: string;
+    try {
+      text = readFileSync(join(root, rel), "utf8");
+    } catch {
+      continue;
+    }
+    const haystack = normalizeTranscriptText(text);
+    for (const phrase of hitPhrases) {
+      if (haystack.includes(normalizeTranscriptText(phrase))) {
+        (located[phrase] ??= []).push(rel);
+      }
+    }
+  }
+  return located;
 }
 
 /** The kept replica's item body at the maker tip, through the kernel's own reader. */
