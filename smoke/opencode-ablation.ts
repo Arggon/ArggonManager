@@ -16,7 +16,7 @@
  * run ALONE.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -616,11 +616,12 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       // grading fault here neither stops the block nor zeroes another metric.
       const makerTip = dispatch.makerTip.tip;
       const itemRel = taskItemRel(task);
-      const itemTipBody =
-        makerTip === undefined
-          ? undefined
-          : gitShowOrNull(audit.replicaDir, `${makerTip}:${itemRel}`);
-      const itemBaseBody = gitShowOrNull(audit.replicaDir, `${base}:${itemRel}`);
+      const { itemTipBody, itemBaseBody } = itemBodiesForMetrics(
+        audit.replicaDir,
+        base,
+        makerTip,
+        itemRel,
+      );
       const criteria =
         itemTipBody === undefined ? [] : liveAcceptanceCriteria(itemTipBody).map((row) => row.text);
       const diffPaths =
@@ -798,6 +799,27 @@ function gitShowOrNull(cwd: string, ref: string): string | null {
     maxBuffer: 32 * 1024 * 1024,
   });
   return proc.status === 0 ? (proc.stdout ?? "") : null;
+}
+
+/**
+ * The item bodies processMetrics reads from git for one run. At the maker
+ * tip an absent item is undefined (the missing-or-unparsable-item fault); at
+ * the base commit an absent item (a newly added fixture item like T4's
+ * task-closeout-note-practice) is null: its base body is empty for the
+ * added-line report region, not a fault.
+ */
+export function itemBodiesForMetrics(
+  replicaDir: string,
+  base: string,
+  makerTip: string | undefined,
+  itemRel: string,
+): { itemTipBody: string | undefined; itemBaseBody: string | null } {
+  const itemTipBody =
+    makerTip === undefined
+      ? undefined
+      : (gitShowOrNull(replicaDir, `${makerTip}:${itemRel}`) ?? undefined);
+  const itemBaseBody = gitShowOrNull(replicaDir, `${base}:${itemRel}`);
+  return { itemTipBody, itemBaseBody };
 }
 
 /**
@@ -1033,4 +1055,17 @@ async function main(): Promise<number> {
   }
 }
 
-process.exitCode = await main();
+// Direct-run guard: the pure helpers stay importable by the unit tests.
+const invokedDirectly = ((): boolean => {
+  try {
+    return (
+      process.argv[1] !== undefined &&
+      realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+})();
+if (invokedDirectly) {
+  process.exitCode = await main();
+}

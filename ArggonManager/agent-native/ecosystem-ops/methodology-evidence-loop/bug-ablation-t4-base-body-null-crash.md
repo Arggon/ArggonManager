@@ -1,12 +1,16 @@
 ---
 type: bug
-status: todo
+status: in_progress
 id: bug-ablation-t4-base-body-null-crash
 title: Ablation block crashes in processMetrics when the task item is absent at the pinned base (T4)
+assignee: arggon-delivery-lead
+branch: fix/bug-ablation-t4-base-body-null-crash
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-23"
 updated: "2026-12-23"
+claimed_at: "2026-12-23T18:06:58.789Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-ablation-t4-base-body-null-crash
 ---
 # Ablation block crashes in processMetrics when the task item is absent at the pinned base (T4)
 

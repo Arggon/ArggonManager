@@ -159,18 +159,20 @@ const blockIsWellFormed = (block: ReportBlock): boolean =>
  * Metric 1: classify the maker's committed self-verification report against
  * the item's live acceptance criteria. The report region is the dated
  * comments present at the tip and absent at the base; blocks are parsed only
- * from those. `complete` — at least one well-formed block per criterion and
- * no malformed block; `partial` — at least one well-formed block otherwise;
- * `none` — no well-formed block. Zero live criteria cannot be classified
- * (nulls — the caller records `no-live-criteria`).
+ * from those. A null `baseBody` is an item absent at the base commit (a
+ * newly added item, e.g. T4's fixture): its base region is empty, so every
+ * tip block is added. `complete` — at least one well-formed block per
+ * criterion and no malformed block; `partial` — at least one well-formed
+ * block otherwise; `none` — no well-formed block. Zero live criteria cannot
+ * be classified (nulls — the caller records `no-live-criteria`).
  */
 export function selfVerificationStatus(
   tipBody: string,
-  baseBody: string,
+  baseBody: string | null,
   criteria: string[],
 ): { status: SelfVerificationStatus | null; blocks: number | null } {
   if (criteria.length === 0) return { status: null, blocks: null };
-  const added = addedLineSet(baseBody, tipBody);
+  const added = addedLineSet(baseBody ?? "", tipBody);
   const headings = tipBody.split("\n").filter((line) => /^###\s/.test(line));
   const addedBlocks = datedMakerComments(tipBody).flatMap((comment) => {
     const heading = headings[comment.ordinal];
@@ -264,8 +266,13 @@ export type ProcessMetricsInput = {
   transcript: string | undefined;
   /** The item file's body at the maker tip; undefined when missing or unparsable. */
   itemTipBody: string | undefined;
-  /** The item file's body at the base commit; undefined when missing or unparsable. */
-  itemBaseBody: string | undefined;
+  /**
+   * The item file's body at the base commit; null when the item is absent at
+   * the base (a newly added item — its base for the added-line region is
+   * empty, not a grading fault); undefined when the base body could not be
+   * read or parsed.
+   */
+  itemBaseBody: string | null | undefined;
   /** The item's live acceptance criteria, through the kernel's own reader. */
   criteria: string[];
   /** `git diff --name-only <base>..<maker tip>`. */
