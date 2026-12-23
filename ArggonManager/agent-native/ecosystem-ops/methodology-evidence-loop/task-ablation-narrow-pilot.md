@@ -1,6 +1,6 @@
 ---
 type: task
-status: in_progress
+status: done
 id: task-ablation-narrow-pilot
 title: "Run the pre-registered d8 narrow ablation pilot (arm A vs C, refusal-tempting task, 6 runs) and record its rule outcome"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-23"
 updated: "2026-12-23"
-claimed_at: "2026-12-23T18:00:14.676Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-narrow-pilot
 ---
 # Run the pre-registered d8 narrow ablation pilot (arm A vs C, refusal-tempting task, 6 runs) and record its rule outcome
