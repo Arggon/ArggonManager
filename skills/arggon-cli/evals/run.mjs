@@ -32,6 +32,7 @@ import {
   aggregate,
   parseArgs,
   parseVerdicts,
+  captureEvalFailures,
   planSessions,
   quotaReason,
   renderEvalsTable,
@@ -612,6 +613,21 @@ function runPaired(rawArgv) {
       continue;
     }
     const verdicts = parseVerdicts(transcriptText(result.stdout));
+    // Eval producer (friction-machine-producer): one capture per failed case,
+    // through the ambient state dir (the isolated ARGGON_STATE_DIR is removed
+    // for this one spawn so the record reaches the user's log).
+    const ambientEnv = { ...process.env };
+    delete ambientEnv.ARGGON_STATE_DIR;
+    try {
+      captureEvalFailures(verdicts, {
+        env: ambientEnv,
+        cwd: fixture.dir,
+        exec: execFileSync,
+        cli,
+      });
+    } catch {
+      // best-effort: a failed capture must not fail the eval run
+    }
     rows.push({ ...plan, dir: fixture.dir, walled: false, verdicts });
     const scored = CASES.filter((c) => verdicts[c.id] !== undefined).length;
     console.log(`  conclusive — ${scored}/${plan.cases} cases scored`);

@@ -24,7 +24,7 @@ x-generated:
     generatedAt: "2026-12-23T00:05:25.046Z"
   .agents/skills/arggon-cli/references/friction.md:
     template: "skills/arggon-cli/references/friction.md"
-    checksum: "sha256:6dafb82b5ac77dbb644bdc4a2be850d8171f939e6cfe71e4cfd20ec49e9a434a"
+    checksum: "sha256:9b78d39653a2a15369120502c2c63631cfc62ea37e2ff7267e4946a5c037330e"
     arggonVersion: "0.12.0"
     generatedAt: "2026-12-23T00:05:25.046Z"
   .agents/skills/arggon-cli/references/json-contract.md:

@@ -22,6 +22,9 @@ import { homedir } from "node:os";
 import { classifyAcceptance, type AcceptanceState } from "./acceptance.js";
 import { classifyDecisionBrief, type DecisionBriefState } from "./brief.js";
 import { readConventionVersion } from "./convention.js";
+import { isRefusalError } from "./rules.js";
+import { currentFrictionContext } from "./friction-session.js";
+import { produceFrictionRecord } from "./friction-producer.js";
 import { toContractWorkItem } from "./contract.js";
 import { runCreate, type CreateOptions } from "./create.js";
 import { runComment, type CommentOptions, type CommentResult } from "./comment.js";
@@ -118,6 +121,17 @@ function fail<P extends EnvelopePayload = EnvelopePayload>(
   err: unknown,
 ): CommandOutcome<P> {
   const error = err instanceof Error ? err : new Error(String(err));
+  const ctx = currentFrictionContext();
+  produceFrictionRecord(
+    {
+      observation: "kernel refused",
+      command,
+      error: code,
+      kind: "refusal",
+      refusalClass: isRefusalError(error) ? error.refusalClass : "uncategorized",
+    },
+    { cwd, version: ctx.version },
+  );
   return {
     ok: false,
     envelope: failEnvelope({
