@@ -8,7 +8,7 @@ branch: feat/task-ablation-re-registration
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-23"
 claimed_at: "2026-12-21T14:49:51.335Z"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-re-registration
 ---
