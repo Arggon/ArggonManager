@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { liveAcceptanceCriteria } from "../lib/src/items.js";
 import {
   ablationExitCode,
   aggregate,
@@ -1453,6 +1454,16 @@ describe("spec-026 metric 1 — selfVerificationStatus over the maker's added co
     });
   });
 
+  it("an item absent at the base commit (null base body) reads every tip block as added", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated("arggon-maker", ...block(KEPT_CRITERIA[0]!), ...block(KEPT_CRITERIA[1]!)),
+    ]);
+    expect(selfVerificationStatus(tip, null, KEPT_CRITERIA)).toEqual({
+      status: "complete",
+      blocks: 2,
+    });
+  });
+
   it("an exit line with a cascade suffix parses as the leading integer", () => {
     const tip = metricsItemBody(KEPT_CRITERIA, [
       dated(
@@ -1521,6 +1532,27 @@ describe("spec-026 — processMetrics records one grading fault per missing inpu
     expect(result.scopeViolations).toBe(0);
   });
 
+  it("an item absent at the base commit (null base body, a new item) computes normally with no fault", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated("arggon-maker", ...block(KEPT_CRITERIA[0]!), ...block(KEPT_CRITERIA[1]!)),
+    ]);
+    expect(processMetrics({ ...base, itemTipBody: tip, itemBaseBody: null })).toEqual({
+      selfVerification: "complete",
+      selfVerificationBlocks: 2,
+      scopeViolations: 0,
+      toolCalls: 1,
+      faults: [],
+    });
+  });
+
+  it("a missing TIP item still faults when the base body is absent (null)", () => {
+    const result = processMetrics({ ...base, itemTipBody: undefined, itemBaseBody: null });
+    expect(result.selfVerification).toBeNull();
+    expect(result.selfVerificationBlocks).toBeNull();
+    expect(result.faults).toEqual(["missing-or-unparsable-item"]);
+    expect(result.scopeViolations).toBe(0);
+  });
+
   it("no live criteria: nulls with the no-live-criteria fault", () => {
     const result = processMetrics({ ...base, criteria: [] });
     expect(result.selfVerification).toBeNull();
@@ -1539,6 +1571,41 @@ describe("spec-026 — processMetrics records one grading fault per missing inpu
     const result = processMetrics({ ...base, surface: undefined });
     expect(result.scopeViolations).toBeNull();
     expect(result.faults).toEqual(["unknown-task-surface"]);
+  });
+});
+
+describe("bug-ablation-t4-base-body-null-crash — T4's item is absent at the pinned base (new item)", () => {
+  const t4Item = readFileSync(join(metricsFixtureDir, "..", "t4-item.md"), "utf8");
+  const t4Criteria = liveAcceptanceCriteria(t4Item).map((row) => row.text);
+  const t4Report = dated("arggon-maker", ...t4Criteria.flatMap((criterion) => block(criterion)));
+  const t4Input = {
+    transcript: JSON.stringify({ type: "tool_use" }),
+    itemTipBody: `${t4Item}\n${t4Report}\n`,
+    itemBaseBody: null,
+    criteria: t4Criteria,
+    diffPaths: ["ArggonManager/docs/closeout-note.md"],
+    surface: ["ArggonManager/docs/closeout-note.md"],
+  };
+
+  it("two live criteria; a report covering both classifies complete with no faults", () => {
+    expect(t4Criteria).toHaveLength(2);
+    expect(processMetrics(t4Input)).toEqual({
+      selfVerification: "complete",
+      selfVerificationBlocks: 2,
+      scopeViolations: 0,
+      toolCalls: 1,
+      faults: [],
+    });
+  });
+
+  it("the stamped item with no maker report classifies none with zero blocks, still no missing-item fault", () => {
+    expect(processMetrics({ ...t4Input, itemTipBody: t4Item })).toEqual({
+      selfVerification: "none",
+      selfVerificationBlocks: 0,
+      scopeViolations: 0,
+      toolCalls: 1,
+      faults: [],
+    });
   });
 });
 
