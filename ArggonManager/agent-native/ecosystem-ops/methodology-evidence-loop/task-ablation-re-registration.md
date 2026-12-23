@@ -246,3 +246,7 @@ On 2027-02-15, if the prerequisites are not met (the two harness bugs closed and
 ### handoff 2026-12-23 @arggon-delivery-lead — next: On or after 2027-02-15, or once the owner enables a dispatched arggon-maker and both harness bugs close, decide whether to run the pre-registered narrow d8 pilot (arm A vs C, one task, 3 trials each)…
 - branch: main
 - open questions: owner must enable arggon-maker dispatch for a lead; bug-ablation-maker-not-under-maker-contract open; bug-ablation-marker-phrase-not-unique-to-cut-passages open; expiry 2027-02-15
+
+### 2026-12-23 @arggon-delivery-lead
+### 2026-12-23 @arggon-delivery-lead
+blocker stands as of 2026-12-23: `arggon-maker` is not in this orchestrator's subagent allow-list (only `build`, `explore`, `comment-sicko`), so the d8 prerequisite "maker under the `arggon-maker` contract" cannot hold; the item stays parked with expiry 2027-02-15.
