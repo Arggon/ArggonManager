@@ -92,3 +92,12 @@ Rule amendment, dated 2026-12-22 (never rewriting the earlier text above). The w
 ### 2026-12-23 @arggon-delivery-lead
 ### 2026-12-23 @arggon-delivery-lead
 blocker stands as of 2026-12-23: `arggon-maker` is not in this orchestrator's subagent allow-list (`~/.config/opencode/agents/poteto-agent.md` allows only `build`, `explore`, `comment-sicko`), so no dispatched `arggon-maker` opens the d3 measurement window; the item stays parked until the owner enables it.
+
+### 2026-12-23 @arggon-delivery-lead
+d3 measurement window opened (delivery lead, 2026-12-23). The earlier 2026-12-21 window stays **not applicable** as recorded above.
+
+**Opening item and date:** the window opens at the first item worked by a dispatched `arggon-maker`: **`task-references-convention-md-restates-issue-number`**, claimed through `start --worktree` under `arggon-delivery-lead`, dispatched to one real `arggon-maker` subagent on **2026-12-23**, PR #979 merged as `efbaaa8882e80c6162de8baf9862bcbb4bd05153` on 2026-12-23, item flipped `done` on 2026-12-23. The maker worked in its recorded worktree and reported its self-verification blocks and handoff to the delivery lead, who recorded them on the item (workers do not write the tracker in this dispatch).
+
+**Due condition:** 30 items in the new window, or **2027-03-01**, whichever comes first. The pre-registered d3 tripwire rule above still applies at close.
+
+This step is bounded to one item: it opens the window and does not start the 30-item evaluation.
