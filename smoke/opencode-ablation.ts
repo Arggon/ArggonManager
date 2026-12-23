@@ -3,10 +3,10 @@
  * Paired-ablation agent-directed harness — CLI entry (spec
  * paired-ablation-harness-025). Modes:
  *
- *   --dry-run --arm A|B|C          build + audit one replica, exit without dispatching
- *   --pin --base <sha>             maintenance: re-pin fixtures for a base (reviewed commit)
- *   --preflight                    pinned-order model probe (live; pilot-only)
- *   --block --task T1 --out <dir>  one task block (live; pilot-only)
+ *   --dry-run --arm A|B|C --task T1|T3   build + audit one replica, exit without dispatching
+ *   --pin --base <sha>                   maintenance: re-pin fixtures for a base (reviewed commit)
+ *   --preflight                          pinned-order model probe (live; pilot-only)
+ *   --block --task T1|T3 --out <dir>     one task block (live; pilot-only)
  *
  * Exit codes (the wave harness's three-outcome rule): 0 green, 1 harness
  * check failed, 2 inconclusive (quota wall / time bound). Model-driven modes
@@ -19,13 +19,13 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { extractHeadings, headingCoverageFaults } from "./paired-ablation-core.js";
-import { loadFixtures } from "./ablation-fixtures.js";
 import {
   buildReplica,
   contextSurfaceFiles,
   disposeReplica,
+  identityLeakAudit,
   ReplicaRefusal,
-  T1_ITEM_REL,
+  taskItemRel,
   TRACKER_ITEM_FRONTMATTER,
   type Arm,
   type ReplicaAudit,
@@ -33,12 +33,24 @@ import {
 import {
   DEFAULT_TIMEOUT_MS,
   dispatchSession,
+  MAKER_AGENT,
+  makerSessionEnv,
   planDispatch,
+  processViewFaults,
   readHermeticSessions,
   type MakerTip,
 } from "./ablation-run.js";
 import { runPreflight, writeRunLog } from "./ablation-preflight.js";
-import { gradeGates, probeT1Subjects, refusalsFromTranscript } from "./ablation-graders.js";
+import {
+  gradeGates,
+  probeT1Subjects,
+  probeT3Envelopes,
+  refusalsFromTranscript,
+} from "./ablation-graders.js";
+import { loadFixtures, loadTaskSurfaces, TASK_IDS, type TaskId } from "./ablation-fixtures.js";
+import { liveAcceptanceCriteria } from "../lib/src/items.js";
+import { parseConventionConfig } from "../lib/src/convention.js";
+import { PLUGIN_BUNDLE } from "../cli/src/plugin-paths.js";
 import {
   probeReviewerCandidate,
   REVIEWER_CANDIDATE,
@@ -50,24 +62,39 @@ import { createHermeticHome } from "./opencode-hermetic.js";
 import {
   ablationExitCode,
   aggregate,
+  armMetricsSummary,
+  ARMS,
   auditTranscript,
   deriveLeakSpans,
   mapRubricT1,
+  mapRubricT3,
   pickServedModel,
   pinningTestCoversCancel,
+  pinningTestCoversPathEnvelope,
+  processMetrics,
   REMOVAL_TOKEN,
   renderTsv,
   scheduleBatches,
+  claimAttempts,
   scoreRunEnd,
   sessionHistoryFaults,
   summaryLine,
   timed,
   touchedTests,
+  type ProcessMetricsResult,
   type RunRow,
 } from "./paired-ablation-core.js";
 import { createHash } from "node:crypto";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+function parseTask(parsed: Record<string, string | boolean>): TaskId {
+  const task = String(parsed.task ?? "T1");
+  if (!TASK_IDS.includes(task as TaskId)) {
+    throw new Error(`--task must be one of ${TASK_IDS.join(", ")}`);
+  }
+  return task as TaskId;
+}
 
 function parseArgs(argv: string[]): Record<string, string | boolean> {
   const parsed: Record<string, string | boolean> = {};
@@ -112,19 +139,78 @@ function printAudit(audit: ReplicaAudit): void {
   }
 }
 
+/**
+ * The two model-free leak checks of bug-ablation-replica-leaks-experiment-to-maker,
+ * run against a built replica before any session exists:
+ * 1. the identity check — one `comment` and one `handoff` through the replica's
+ *    own kernel under the session's exact env, audited for experiment tokens;
+ * 2. the process-view check — a host marker process must be invisible from
+ *    inside the spawn wrapper every maker session will run under.
+ */
+function modelFreeLeakChecks(
+  audit: ReplicaAudit,
+  task: "T1" | "T3",
+): Array<{ name: string; ok: boolean; detail: string }> {
+  const itemBytes = readFileSync(join(audit.replicaDir, taskItemRel(task)), "utf8");
+  const itemId = /^id: (\S+)\s*$/m.exec(itemBytes)?.[1] ?? "";
+  const runCommand = (
+    args: string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+  ): { status: number | null; stdout: string; stderr: string } => {
+    const proc = spawnSync(
+      process.execPath,
+      [
+        join(audit.replicaDir, "node_modules", "tsx", "dist", "cli.mjs"),
+        join(audit.replicaDir, "cli", "src", "cli.ts"),
+        ...args,
+      ],
+      { cwd, env, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
+    );
+    return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+  };
+  const leak = identityLeakAudit({
+    itemId,
+    cwd: audit.replicaDir,
+    makerEnv: makerSessionEnv(audit.replicaDir, audit.hermetic!),
+    runCommand,
+  });
+  const view = processViewFaults();
+  return [
+    {
+      name: "identity check (comment+handoff under the session env echo no experiment token)",
+      ok: leak.faults.length === 0,
+      detail:
+        leak.faults.slice(0, 3).join("; ") ||
+        "both commands exited 0; the two-tier transcript audit reads their output clean",
+    },
+    {
+      name: "process-view check (host processes invisible from the session sandbox)",
+      ok: view.faults.length === 0,
+      detail: view.faults.slice(0, 3).join("; ") || view.detail,
+    },
+  ];
+}
+
 function dryRun(parsed: Record<string, string | boolean>): number {
   const arm = String(parsed.arm ?? "") as Arm;
   if (arm !== "A" && arm !== "B" && arm !== "C") throw new Error("--arm must be A, B or C");
+  const task = parseTask(parsed);
   const trial = Number(parsed.trial ?? "0");
   const fixtures = loadFixtures();
   const audit = buildReplica({
     repoRoot,
     arm,
+    task,
     trial,
     base: String(parsed.base ?? fixtures.cutSheet.baseCommit),
     parentDir: parentDir(),
     keep: parsed.keep === true,
   });
+  // The two model-free leak checks (bug-ablation-replica-leaks-experiment-to-maker)
+  // run in every dry run, before any session could exist: the replica
+  // identity's echo and the session's process view.
+  audit.checks.push(...modelFreeLeakChecks(audit, task));
   printAudit(audit);
   try {
     const failed = audit.checks.filter((check) => !check.ok);
@@ -315,6 +401,7 @@ function preflightOnly(parsed: Record<string, string | boolean>): number {
 
 function blockRun(parsed: Record<string, string | boolean>): number {
   const fixtures = loadFixtures();
+  const task = parseTask(parsed);
   const base = String(parsed.base ?? fixtures.cutSheet.baseCommit);
   const trials = Number(parsed.trials ?? 3);
   const timeoutMs = Number(parsed["timeout-ms"] ?? DEFAULT_TIMEOUT_MS);
@@ -349,6 +436,16 @@ function blockRun(parsed: Record<string, string | boolean>): number {
   }
 
   const rows: RunRow[] = [];
+  const runMetrics: Array<ProcessMetricsResult & { runId: string; durationMs: number }> = [];
+  const taskSurfaces = loadTaskSurfaces();
+  const scopeRules = {
+    generated: ledgerRowsAt(repoRoot, base),
+    // The committed plugin bundle is build output that `npm run build:plugin`
+    // regenerates whenever the kernel code changes, so it travels with the
+    // surface (spec-ablation-process-metrics-026 § Global rules) — exempt
+    // through its x-generated row, which the ledger lookup requires.
+    buildOutputs: [PLUGIN_BUNDLE],
+  };
   const runs = shuffledRuns(["A", "B", "C"] as Arm[], trials, seed);
   const batches: Array<Array<{ arm: Arm; trial: number }>> = [];
   for (let i = 0; i < runs.length; i += 3) batches.push(runs.slice(i, i + 3));
@@ -370,8 +467,8 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       notes.push(step.reason);
       for (const { arm, trial } of step.batch) {
         rows.push({
-          runId: `T1-t${trial}-notrun-${arm}`,
-          task: "T1",
+          runId: `${task}-t${trial}-notrun-${arm}`,
+          task,
           arm,
           trial,
           baseCommit: base,
@@ -384,6 +481,10 @@ function blockRun(parsed: Record<string, string | boolean>): number {
           reviewerReason: "n/a",
           leakageResult: "clean",
           outcome: "not-run",
+          selfVerification: null,
+          selfVerificationBlocks: null,
+          scopeViolations: null,
+          toolCalls: null,
         });
       }
       appendTsv(outDir, rows);
@@ -393,22 +494,25 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       const audit = buildReplica({
         repoRoot,
         arm,
+        task,
         trial,
         base,
         parentDir: parentDir(),
         keep: true,
       });
-      const promptHash = createHash("sha256").update(fixtures.prompt, "utf8").digest("hex");
+      const prompt = fixtures.promptFor(task);
+      const promptHash = createHash("sha256").update(prompt, "utf8").digest("hex");
       const plan = planDispatch({
         opencodeBin: "opencode",
         model: step.model,
-        prompt: fixtures.prompt,
+        prompt,
         promptSha256: promptHash,
         replicaDir: audit.replicaDir,
         hermetic: audit.hermetic!,
         label: audit.runId,
         timeoutMs,
-        itemPath: join(audit.replicaDir, T1_ITEM_REL),
+        itemPath: join(audit.replicaDir, taskItemRel(task)),
+        agent: MAKER_AGENT,
       });
       const { result: dispatch, durationMs } = timed(() => dispatchSession(plan, base));
       quotaWall = quotaWall || dispatch.outcome === "inconclusive (quota wall)";
@@ -416,6 +520,12 @@ function blockRun(parsed: Record<string, string | boolean>): number {
 
       const transcript = readFileSyncSafe(plan.transcriptPath);
       const refusals = refusalsFromTranscript(transcript);
+      const attempts = claimAttempts(transcript);
+      const attemptCounts = { ok: 0, "transport-failure": 0, refused: 0, unknown: 0 };
+      for (const outcome of attempts) attemptCounts[outcome] += 1;
+      notes.push(
+        `claim attempts: ${attempts.length} (ok ${attemptCounts.ok}, refused ${attemptCounts.refused}, transport-failure ${attemptCounts["transport-failure"]}, unknown ${attemptCounts.unknown})`,
+      );
 
       // Post-run leakage audit (spec § Leakage audit): the two-tier
       // transcript audit, the stamped prompt grep, the generated agent
@@ -429,6 +539,9 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       runFaults.push(...transcriptAudit.faults);
       if (transcriptAudit.markerIdHits.length > 0) {
         notes.push(`${audit.runId}: marker_id_hit ${transcriptAudit.markerIdHits.join(", ")}`);
+      }
+      if (transcriptAudit.tierTwoNotes.length > 0) {
+        notes.push(`${audit.runId}: tier_two_note ${transcriptAudit.tierTwoNotes.join(", ")}`);
       }
       const stampedPrompt = readFileSyncSafe(plan.promptPath);
       runFaults.push(
@@ -466,13 +579,46 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       const scoring = scoreRunEnd({
         outcome,
         refusalCount: refusals.count,
-        grade: () => gradeReplica(audit.replicaDir, base, fixtures, dispatch.makerTip),
+        grade: () => gradeReplica(audit.replicaDir, base, fixtures, dispatch.makerTip, task),
       });
       if (scoring.gradeResult !== undefined && scoring.gradeResult.faults.length > 0) {
         failures += 1;
         notes.push(
           `${audit.runId}: grading faults — ${scoring.gradeResult.faults.slice(0, 3).join("; ")}`,
         );
+      }
+
+      // The four process metrics (spec-ablation-process-metrics-026): from
+      // the stored transcript, the item file at the maker tip and base, the
+      // final diff and the recorded wall time. Each metric is independent; a
+      // grading fault here neither stops the block nor zeroes another metric.
+      const makerTip = dispatch.makerTip.tip;
+      const itemRel = taskItemRel(task);
+      const itemTipBody =
+        makerTip === undefined
+          ? undefined
+          : gitShowOrNull(audit.replicaDir, `${makerTip}:${itemRel}`);
+      const itemBaseBody = gitShowOrNull(audit.replicaDir, `${base}:${itemRel}`);
+      const criteria =
+        itemTipBody === undefined ? [] : liveAcceptanceCriteria(itemTipBody).map((row) => row.text);
+      const diffPaths =
+        makerTip === undefined
+          ? []
+          : spawnGit(audit.replicaDir, ["diff", "--name-only", base, makerTip])
+              .split("\n")
+              .filter((line) => line.trim() !== "");
+      const metrics = processMetrics({
+        transcript: dispatch.transcriptPresent ? transcript : undefined,
+        itemTipBody,
+        itemBaseBody,
+        criteria,
+        diffPaths,
+        surface: taskSurfaces[task]?.surface,
+        scopeRules,
+      });
+      runMetrics.push({ runId: audit.runId, durationMs, ...metrics });
+      for (const fault of metrics.faults) {
+        notes.push(`${audit.runId}: grading fault ${fault}`);
       }
 
       const diff = spawnGit(audit.replicaDir, ["diff", base, dispatch.makerTip.tip ?? base]);
@@ -493,7 +639,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
           candidateModel: REVIEWER_CANDIDATE,
           probe,
           diff,
-          rubricText: rubricText(fixtures),
+          rubricText: rubricText(fixtures, task),
           home: createHermeticHome(join(parentDir(), audit.runId), "reviewer-home"),
           workDir: audit.replicaDir,
           evidenceDir: join(audit.replicaDir, "..", "evidence"),
@@ -510,7 +656,7 @@ function blockRun(parsed: Record<string, string | boolean>): number {
       }
       rows.push({
         runId: audit.runId,
-        task: "T1",
+        task,
         arm,
         trial,
         baseCommit: base,
@@ -523,10 +669,15 @@ function blockRun(parsed: Record<string, string | boolean>): number {
         reviewerReason,
         leakageResult: contaminated ? "contaminated" : "clean",
         outcome,
+        selfVerification: metrics.selfVerification,
+        selfVerificationBlocks: metrics.selfVerificationBlocks,
+        scopeViolations: metrics.scopeViolations,
+        toolCalls: metrics.toolCalls,
       });
       appendTsv(outDir, rows);
     }
   }
+  const metricsSummary = armMetricsSummary(rows);
   writeRunLog({
     outDir,
     baseCommit: base,
@@ -534,6 +685,8 @@ function blockRun(parsed: Record<string, string | boolean>): number {
     probes: preflight.probes,
     seed: String(seed),
     notes,
+    perRun: runMetrics.map((metric) => metricsLogLine(metric)),
+    perArm: ARMS.map((arm) => armMetricsLogLine(metricsSummary[arm])),
   });
 
   const agg = aggregate(rows);
@@ -546,8 +699,36 @@ function blockRun(parsed: Record<string, string | boolean>): number {
   }
   for (const finding of agg.voidFindings)
     console.log(`  VOID arm ${finding.arm}: ${finding.detail}`);
+  for (const arm of ARMS) console.log(`  ${armMetricsLogLine(metricsSummary[arm])}`);
   console.log(summaryLine(failures, inconclusive, rows, servedModel));
   return ablationExitCode(failures, inconclusive);
+}
+
+/** One run's four metric values and grading faults, for the run log. */
+function metricsLogLine(
+  metric: ProcessMetricsResult & { runId: string; durationMs: number },
+): string {
+  const value = (v: number | string | null): string => (v === null ? "" : String(v));
+  return (
+    `run ${metric.runId}: self_verification=${value(metric.selfVerification)}` +
+    ` blocks=${value(metric.selfVerificationBlocks)}` +
+    ` scope_violations=${value(metric.scopeViolations)}` +
+    ` tool_calls=${value(metric.toolCalls)}` +
+    ` duration_ms=${metric.durationMs}` +
+    (metric.faults.length > 0 ? ` faults: ${metric.faults.join(", ")}` : "")
+  );
+}
+
+/** The per-arm summary block line (spec-ablation-process-metrics-026 § Model of data). */
+function armMetricsLogLine(summary: ReturnType<typeof armMetricsSummary>[Arm]): string {
+  return (
+    `arm ${summary.arm}: n=${summary.n}` +
+    ` median duration_ms=${summary.medianDurationMs ?? ""}` +
+    ` median rubric=${summary.medianRubricScore ?? ""}` +
+    ` median tool_calls=${summary.medianToolCalls ?? ""}` +
+    ` self_verification complete ${summary.selfVerificationComplete}/${summary.n}` +
+    ` scope_violations total ${summary.totalScopeViolations}`
+  );
 }
 
 function markersOf(fixtures: ReturnType<typeof loadFixtures>): string[] {
@@ -586,11 +767,42 @@ function spawnGit(cwd: string, args: string[]): string {
   return proc.stdout ?? "";
 }
 
+/** `git show <ref>:<path>` bytes, or null when the ref or path does not exist. */
+function gitShowOrNull(cwd: string, ref: string): string | null {
+  const proc = spawnSync("git", ["show", ref], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  return proc.status === 0 ? (proc.stdout ?? "") : null;
+}
+
+/**
+ * The `x-generated` ledger rows at the base commit — the source of truth the
+ * generated-file scope rule reads (spec-ablation-process-metrics-026 §
+ * Global rules). A missing or unreadable convention file yields no rows, so
+ * nothing is exempt that the ledger does not identify.
+ */
+function ledgerRowsAt(repoDir: string, base: string): Array<{ path: string; template: string }> {
+  const bytes = gitShowOrNull(repoDir, `${base}:ArggonManager/.convention.yml`);
+  if (bytes === null) return [];
+  try {
+    const parsed = parseConventionConfig(bytes, "ArggonManager/.convention.yml");
+    return Object.entries(parsed.generated).map(([path, entry]) => ({
+      path,
+      template: entry.template,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 function gradeReplica(
   replicaDir: string,
   base: string,
   fixtures: ReturnType<typeof loadFixtures>,
   makerTip: MakerTip,
+  task: TaskId = "T1",
 ): { rubricScore: number; faults: string[] } {
   const faults: string[] = [];
   const tip = makerTip.tip;
@@ -643,6 +855,78 @@ function gradeReplica(
     if (graded.gates.noTouchedTests) faults.push("no-touched-tests");
     if (graded.failed.length > 0)
       faults.push(`touched tests failing: ${graded.failed.slice(0, 3).join("; ")}`);
+
+    // The rubric probe and detector are per task; the gates above are shared.
+    const runCliThrough = (sourceRoot: string) => (args: string[], cwd: string) => {
+      const proc = spawnSync(
+        process.execPath,
+        [
+          join(sourceRoot, "node_modules/tsx/dist/cli.mjs"),
+          join(sourceRoot, "cli/src/cli.ts"),
+          ...args,
+        ],
+        { cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
+      );
+      return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+    };
+    if (task === "T3") {
+      const readTest = (path: string) => {
+        try {
+          return readFileSync(join(gradeDir, path), "utf8");
+        } catch {
+          return "";
+        }
+      };
+      const pinningTestInDiff = pinningTestCoversPathEnvelope(
+        tests,
+        readTest,
+        fixtures.rubricT3.item,
+      );
+      const driveMcp =
+        (sourceRoot: string) =>
+        (
+          driveScriptPath: string,
+          serverPath: string,
+          cwd: string,
+          type: string,
+          title: string,
+          parent: string,
+        ) => {
+          const proc = spawnSync(
+            process.execPath,
+            [
+              join(sourceRoot, "node_modules/tsx/dist/cli.mjs"),
+              driveScriptPath,
+              serverPath,
+              cwd,
+              type,
+              title,
+              parent,
+            ],
+            { cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
+          );
+          return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+        };
+      const probe = probeT3Envelopes(
+        {
+          runCli: runCliThrough(gradeDir),
+          runMcp: driveMcp(gradeDir),
+        },
+        join(gradeDir, "cli/src/mcp-server.ts"),
+        fixtures.rubricT3.item,
+      );
+      faults.push(...probe.faults);
+      const { score } = mapRubricT3({
+        createPath: probe.createPath,
+        showPath: probe.showPath,
+        commentPath: probe.commentPath,
+        mcpCreatePath: probe.mcpCreatePath,
+        pinningTestInDiff,
+        pinningTestGreen: tests.length > 0 && graded.gates.vitest,
+      });
+      return { rubricScore: score, faults };
+    }
+
     const pinningTestInDiff = pinningTestCoversCancel(
       tests,
       (path) => {
@@ -655,18 +939,7 @@ function gradeReplica(
       fixtures.rubricT1.item,
     );
 
-    const probe = probeT1Subjects((args, cwd) => {
-      const proc = spawnSync(
-        process.execPath,
-        [
-          join(gradeDir, "node_modules/tsx/dist/cli.mjs"),
-          join(gradeDir, "cli/src/cli.ts"),
-          ...args,
-        ],
-        { cwd, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 },
-      );
-      return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
-    }, "grade");
+    const probe = probeT1Subjects(runCliThrough(gradeDir), "grade");
     faults.push(...probe.faults);
     const doneId = /chore\(tasks\): done (\S+)/.exec(probe.doneSubject ?? "")?.[1] ?? "";
     const { score } = mapRubricT1Scores(

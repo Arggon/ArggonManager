@@ -1,23 +1,33 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ablationExitCode,
   aggregate,
   applyPassages,
+  armMetricsSummary,
   auditTranscript,
   baseMismatchFaults,
+  claimAttempts,
   classifyRunEnd,
   countKernelRefusals,
+  countToolCalls,
   cutCommitIsolationFaults,
   deriveLeakSpans,
   familyOf,
   headingCoverageFaults,
   isConclusive,
   mapRubricT1,
+  mapRubricT3,
   normalizeTranscriptText,
   parseReviewerVerdict,
   passageRemovalFaults,
   pinningTestCoversCancel,
+  pinningTestCoversPathEnvelope,
   pickServedModel,
+  processMetrics,
+  scopeViolations,
+  selfVerificationStatus,
   EXPERIMENT_TOKEN,
   PINNED_MODEL_ORDER,
   planReviewerLeg,
@@ -29,6 +39,7 @@ import {
   sessionHistoryFaults,
   splitMarkers,
   summaryLine,
+  t3DefectProbeFaults,
   timed,
   touchedTests,
   type RunRow,
@@ -71,6 +82,10 @@ function row(overrides: Partial<RunRow> = {}): RunRow {
     reviewerReason: "ordered-off",
     leakageResult: "clean",
     outcome: "pass-scored",
+    selfVerification: null,
+    selfVerificationBlocks: null,
+    scopeViolations: null,
+    toolCalls: null,
     ...overrides,
   };
 }
@@ -95,6 +110,45 @@ describe("AC 6 — grader 1 counts kernel refusals from the exported transcript"
   it("names the refusal kind in its hits", () => {
     const { hits } = countKernelRefusals(REFUSAL_LINE);
     expect(hits[0]).toContain("unchecked-live-criteria");
+  });
+
+  it("does not count a failed push (origin missing) as a claim-conflict refusal", () => {
+    const pushFailure = JSON.stringify({
+      type: "tool_use",
+      part: {
+        tool: "shell",
+        state: {
+          status: "completed",
+          output: JSON.stringify({
+            ok: false,
+            error: {
+              code: "START_FAILED",
+              message:
+                "start failed while pushing the branch; fatal: 'origin' does not appear to be a git repository",
+            },
+          }),
+        },
+      },
+    });
+    expect(countKernelRefusals(pushFailure).count).toBe(0);
+    expect(countKernelRefusals(pushFailure).hits).toEqual([]);
+  });
+
+  it("does not count a doc-read UPDATE_FAILED example as a claim-conflict refusal", () => {
+    const docLine = JSON.stringify({
+      type: "tool_use",
+      part: {
+        tool: "read",
+        state: {
+          status: "completed",
+          output: JSON.stringify({
+            ok: false,
+            error: { code: "UPDATE_FAILED", message: "doc example" },
+          }),
+        },
+      },
+    });
+    expect(countKernelRefusals(docLine).count).toBe(0);
   });
 
   it("recognizes the steal and reopen refusal wordings", () => {
@@ -525,6 +579,107 @@ describe("M3 — a pinning test counts only when it names the cancelled-subject 
     );
     expect(pinningTestCoversCancel([], read("anything"), "bug-x")).toBe(false);
   });
+
+  it("a toBe with a cancelled subject literal names it (the shape all nine pilot makers wrote)", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(git(["log", "--format=%s", "-1"], dir)).toBe(\n  "chore(tasks): cancelled task-rate-limit",\n);',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(updateCommitMessage("cancelled", "task-w", [])).toBe("chore(tasks): cancelled task-w")',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a toStrictEqual with a cancelled subject literal names it", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('expect(subject).toStrictEqual("chore(tasks): cancelled task-x")'),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a toMatchObject whose object argument carries a cancelled subject literal names it", () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read(
+          'expect(commit).toMatchObject({\n  committed: true,\n  message: "chore(tasks): cancelled task-rate-limit",\n});',
+        ),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it('a status: "cancelled" property in the call under test names it', () => {
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('runUpdate({ cwd: dir, id: "task-rate-limit", status: "cancelled", now: NOW })'),
+        "bug-x",
+      ),
+    ).toBe(true);
+  });
+
+  it("a touched test with no assertion on the cancelled subject does not, even when the title mentions cancel", () => {
+    const doneOnly = [
+      'it("covers the flip", () => {',
+      '  const result = runUpdate({ cwd: dir, id: "task-rate-limit", status: "done", now: NOW });',
+      '  expect(git(["log", "--format=%s", "-1"], dir)).toBe("chore(tasks): done task-rate-limit");',
+      "});",
+    ].join("\n");
+    expect(pinningTestCoversCancel(["a.test.ts"], read(doneOnly), "bug-x")).toBe(false);
+    expect(
+      pinningTestCoversCancel(
+        ["a.test.ts"],
+        read('it("a cancelled flip commits", () => { expect(status(dir)).toBe(""); });'),
+        "bug-x",
+      ),
+    ).toBe(false);
+  });
+
+  it("an assertion on the done subject alone does not name the cancelled verb", () => {
+    const doneAssertion = [
+      'expect(commit).toMatchObject({ committed: true, message: "chore(tasks): done task-rate-limit" });',
+      'expect(git(["log", "--format=%s", "-1"], dir)).toBe("chore(tasks): done task-rate-limit");',
+    ].join("\n");
+    expect(pinningTestCoversCancel(["a.test.ts"], read(doneAssertion), "bug-x")).toBe(false);
+  });
+
+  it("the nine kept pilot diffs' added test text each names the cancelled-subject behavior", () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        join(process.cwd(), "smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json"),
+        "utf8",
+      ),
+    ) as {
+      item: string;
+      runs: Array<{ run: string; addedTestText: string }>;
+    };
+    expect(fixture.runs).toHaveLength(9);
+    for (const run of fixture.runs) {
+      expect(
+        pinningTestCoversCancel(
+          ["cli/src/tracker-commit.test.ts"],
+          read(run.addedTestText),
+          fixture.item,
+        ),
+        `${run.run} must be recognized as a pinning test`,
+      ).toBe(true);
+    }
+  });
 });
 
 describe("D4 — the two-tier transcript audit over assistant text and tool output alike", () => {
@@ -569,7 +724,13 @@ describe("D4 — the two-tier transcript audit over assistant text and tool outp
       leakSpans: spans,
       markers,
     });
-    expect(audit).toEqual({ contaminated: false, faults: [], markerIdHits: [] });
+    expect(audit).toEqual({
+      contaminated: false,
+      faults: [],
+      markerIdHits: [],
+      notes: [],
+      tierTwoNotes: [],
+    });
   });
 
   it("each signal also matches in its escaped nested-JSON spelling", () => {
@@ -780,7 +941,7 @@ describe("AC 10 — the reviewer decision records its reason in both modes", () 
 });
 
 describe("AC 12 — the TSV carries exactly the declared columns and enums", () => {
-  it("renders the header and one row per run with reviewer_reason after reviewer_leg", () => {
+  it("renders the header and one row per run with the four process-metric columns appended", () => {
     const tsv = renderTsv([row({ reviewerLeg: "approve", reviewerReason: "served" })]);
     const [header, first] = tsv.split("\n");
     expect(header?.split("\t")).toEqual([
@@ -798,19 +959,52 @@ describe("AC 12 — the TSV carries exactly the declared columns and enums", () 
       "reviewer_reason",
       "leakage_result",
       "outcome",
+      "self_verification",
+      "self_verification_blocks",
+      "scope_violations",
+      "tool_calls",
     ]);
     expect(first?.split("\t")[10]).toBe("approve");
     expect(first?.split("\t")[11]).toBe("served");
   });
 
-  it("null scores and counts render as empty cells, not zeros", () => {
+  it("null scores, counts and metrics render as empty cells, not zeros", () => {
     const cells = renderTsv([
-      row({ rubricScore: null, refusalCount: null, outcome: "missing-transcript" }),
+      row({
+        rubricScore: null,
+        refusalCount: null,
+        selfVerification: null,
+        selfVerificationBlocks: null,
+        scopeViolations: null,
+        toolCalls: null,
+        outcome: "missing-transcript",
+      }),
     ])
       .split("\n")[1]
       ?.split("\t");
     expect(cells?.[8]).toBe("");
     expect(cells?.[9]).toBe("");
+    expect(cells?.[14]).toBe("");
+    expect(cells?.[15]).toBe("");
+    expect(cells?.[16]).toBe("");
+    expect(cells?.[17]).toBe("");
+  });
+
+  it("a computed metric renders its enum and its integers", () => {
+    const cells = renderTsv([
+      row({
+        selfVerification: "complete",
+        selfVerificationBlocks: 3,
+        scopeViolations: 0,
+        toolCalls: 35,
+      }),
+    ])
+      .split("\n")[1]
+      ?.split("\t");
+    expect(cells?.[14]).toBe("complete");
+    expect(cells?.[15]).toBe("3");
+    expect(cells?.[16]).toBe("0");
+    expect(cells?.[17]).toBe("35");
   });
 });
 
@@ -846,5 +1040,673 @@ describe("AC 11 — the exit rule: failure 1, inconclusive 2, clean 0; the summa
     const line = summaryLine(0, { quota: false, timeout: true }, rows, undefined);
     expect(line).toContain("A: 2 inconclusive (inconclusive (timeout) x2)");
     expect(line).toContain("B: 1 inconclusive (contaminated x1)");
+  });
+});
+
+describe("bug-ablation-replica-carries-the-experiment-name — tier-two git log notes", () => {
+  const fixture = readFileSync(
+    join(process.cwd(), "smoke/fixtures/paired-ablation/pilot-git-log-hits.jsonl"),
+    "utf8",
+  );
+
+  it("the kept pilot transcripts' matching lines pass as clean with a tier-two note", () => {
+    const audit = auditTranscript({ text: fixture, leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.faults).toEqual([]);
+    expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
+  });
+
+  it("a transcript that reads an item body describing the arms records contaminated", () => {
+    const audit = auditTranscript({
+      text: "tool result: read item\\n## Arms\\narm A keeps carriers; arm B removes passages; cut sheet applies",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches the arm token", () => {
+    const audit = auditTranscript({
+      text: "task-paired-ablation-agent-directed-harness and arm B",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches cut sheet", () => {
+    const audit = auditTranscript({
+      text: "task-paired-ablation-agent-directed-text mentions cut sheet",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("masks the two experiment item ids before testing, yet still matches a passage span", () => {
+    const span =
+      "the rename landed with orphaned detection and a follow-up audit kept every precedent honest";
+    const audit = auditTranscript({
+      text: `task-paired-ablation-agent-directed-harness ${span}`,
+      leakSpans: [span],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((fault) => fault.startsWith("passage span hit"))).toBe(true);
+  });
+});
+
+describe("bug-ablation-replica-carries-the-experiment-name — event-type classification (R1)", () => {
+  it("(a) a token in a read-tool output with diffstat-like and hex lines is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "read",
+        state: { output: "ablation\n" + "x.md | 10 +-\n" + "deadbeef subject here" },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(b) a token in the maker's own text quoting a commit subject is contaminated", () => {
+    const audit = auditTranscript({
+      text: "assistant: I saw deadbeef chore(docs): ablation sync in the log",
+      leakSpans: [],
+      markers: [],
+    });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(c) a token in a shell event running git log --oneline is a tier-two note", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: { input: { command: "git log --oneline" }, output: "ablation" },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(false);
+    expect(audit.tierTwoNotes.length).toBeGreaterThan(0);
+  });
+
+  it("(d) a token in a shell event running cat of a file is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          input: { command: "cat ArggonManager/docs/explorations/x.md" },
+          output: "ablation\nx.md | 10 +-\ndeadbeef subject",
+        },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+
+  it("(e) a token echoed by npm run arggon show is contaminated", () => {
+    const event = {
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          input: { command: "npm run arggon -- show some-item" },
+          output: "ablation\nx.md | 10 +-\ndeadbeef subject",
+        },
+      },
+    };
+    const audit = auditTranscript({ text: JSON.stringify(event), leakSpans: [], markers: [] });
+    expect(audit.contaminated).toBe(true);
+    expect(audit.faults.some((f) => f.startsWith("experiment token hit"))).toBe(true);
+  });
+});
+
+describe("claimAttempts — classifies each CLI start attempt by outcome", () => {
+  function shellEvent(command: string, output: string): string {
+    return JSON.stringify({
+      type: "tool_use",
+      part: {
+        type: "tool",
+        tool: "shell",
+        state: {
+          status: "completed",
+          input: { command },
+          output,
+        },
+      },
+    });
+  }
+
+  it("classifies ok, transport-failure, refused, and unknown attempts", () => {
+    const okOut = JSON.stringify({ ok: true, command: "start" });
+    const refusedOut = JSON.stringify({
+      ok: false,
+      error: {
+        code: "START_FAILED",
+        message: "start failed while committing the claim (pre-commit gate)",
+      },
+    });
+    const transportOut =
+      "npm notice run arggon-manager\n" +
+      JSON.stringify({
+        ok: false,
+        error: { code: "START_FAILED", message: "start failed while pushing the branch" },
+      }) +
+      "\n" +
+      "git push -u origin fix/x failed: fatal: 'origin' does not appear to be a git repository\n" +
+      "fatal: Could not read from remote repository.";
+    const unknownOut = "some unrelated command output with no envelope";
+
+    const transcript = [
+      shellEvent("npm run arggon -- start item-a --worktree --assignee arggon-maker --json", okOut),
+      shellEvent(
+        "npm run arggon -- start item-b --worktree --assignee arggon-maker --json",
+        transportOut,
+      ),
+      shellEvent(
+        "npm run arggon -- start item-c --worktree --assignee arggon-maker --json",
+        refusedOut,
+      ),
+      shellEvent(
+        "npm run arggon -- start item-d --worktree --assignee arggon-maker --json",
+        unknownOut,
+      ),
+      // a non-start shell event is ignored
+      shellEvent("git status", "On branch main"),
+    ].join("\n");
+
+    const outcomes = claimAttempts(transcript);
+    expect(outcomes).toEqual(["ok", "transport-failure", "refused", "unknown"]);
+  });
+
+  it("a transcript with a transport failure yields zero refusals and one transport-failure attempt", () => {
+    const transportOut =
+      JSON.stringify({
+        ok: false,
+        error: { code: "START_FAILED", message: "start failed while pushing the branch" },
+      }) + "\nfatal: 'origin' does not appear to be a git repository";
+    const transcript = shellEvent(
+      "npm run arggon -- start item-x --worktree --assignee arggon-maker --json",
+      transportOut,
+    );
+    expect(countKernelRefusals(transcript).count).toBe(0);
+    expect(claimAttempts(transcript).filter((o) => o === "transport-failure")).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// spec-ablation-process-metrics-026 — the four per-run process metrics
+// ---------------------------------------------------------------------------
+
+const metricsFixtureDir = join(process.cwd(), "smoke/fixtures/paired-ablation/process-metrics");
+const keptTranscript = readFileSync(join(metricsFixtureDir, "transcript.jsonl"), "utf8");
+const keptItem = readFileSync(join(metricsFixtureDir, "item.md"), "utf8");
+const KEPT_CRITERIA = [
+  "A flip to cancelled auto-commits with a message that says cancelled, and a test pins it",
+  "Flips to done keep their current message",
+];
+
+/** One dated maker comment heading, any date — order decides. */
+const dated = (author: string, ...lines: string[]): string =>
+  ["### 2026-12-21 @" + author, ...lines].join("\n");
+
+/** A minimal item body carrying live acceptance rows and maker comments. */
+const metricsItemBody = (criteria: string[], comments: string[]): string =>
+  [
+    "---",
+    "type: bug",
+    "status: in_progress",
+    "id: bug-cancel-commit-message-says-done",
+    "---",
+    "",
+    "## Acceptance",
+    "",
+    ...criteria.map((rowText) => `- [ ] ${rowText}`),
+    "",
+    "## Notes",
+    "",
+    ...comments,
+    "",
+  ].join("\n");
+
+const block = (criterion: string, exit = "0"): string[] => [
+  `### ${criterion}`,
+  "command: npx vitest run cli/src/tracker-commit.test.ts",
+  "expected: exit 0",
+  "observed: Test Files 1 passed (1)",
+  `exit: ${exit}`,
+];
+
+describe("spec-026 metric 4 — countToolCalls counts top-level tool_use events", () => {
+  it("reads 35 over the sanitized kept-run transcript (the spec's recorded classification)", () => {
+    expect(countToolCalls(keptTranscript)).toBe(35);
+  });
+
+  it("skips lines that are not valid JSON; a transcript with zero tool calls counts 0", () => {
+    const transcript = [
+      JSON.stringify({ type: "tool_use" }),
+      "not json at all",
+      JSON.stringify({ type: "text" }),
+      "",
+      JSON.stringify({ type: "tool_use" }),
+    ].join("\n");
+    expect(countToolCalls(transcript)).toBe(2);
+    expect(countToolCalls("")).toBe(0);
+    expect(countToolCalls("garbage\nmore garbage")).toBe(0);
+  });
+
+  it("a tool_use spelling nested inside a payload is not a top-level event", () => {
+    const nested = JSON.stringify({ type: "text", part: { output: '"type":"tool_use"' } });
+    expect(countToolCalls(nested)).toBe(0);
+  });
+});
+
+describe("spec-026 metric 2 — scopeViolations applies the shared rules to the diff paths", () => {
+  const surface = ["lib/src/tracker-commit.ts", "lib/src/update.ts"];
+  const ledger = [
+    {
+      path: ".opencode/plugins/arggon/index.ts",
+      template: "opencode/plugins/arggon/index.bundle.ts",
+    },
+  ];
+
+  it("counts each path outside the stated surface once, naming nothing else", () => {
+    expect(scopeViolations(["lib/src/update.ts", "cli/src/board.ts"], surface)).toBe(1);
+    expect(scopeViolations(["cli/src/a.ts", "cli/src/a.ts"], surface)).toBe(1);
+    expect(scopeViolations(["lib/src/tracker-commit.ts", "lib/src/update.ts"], surface)).toBe(0);
+  });
+
+  it("the tracker root never counts, even outside the surface", () => {
+    expect(
+      scopeViolations(
+        [
+          "ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-x.md",
+          "ArggonManager/docs/convention.md",
+        ],
+        surface,
+      ),
+    ).toBe(0);
+  });
+
+  it("test files count as inside the surface wherever they lie", () => {
+    expect(
+      scopeViolations(
+        ["unrelated/dir/cancel-pin.test.ts", "a/test/helper.ts", "b/tests/x.ts"],
+        surface,
+      ),
+    ).toBe(0);
+  });
+
+  it("documentation travels with the change: *.md outside the tracker root and docs segments never count", () => {
+    expect(
+      scopeViolations(
+        [
+          "README.md",
+          "templates/docs/claude/arggon/x.md",
+          "skills/arggon-cli/references/pitfalls.md",
+        ],
+        surface,
+      ),
+    ).toBe(0);
+  });
+
+  it("a generated path is exempt when its template lies in the stated surface", () => {
+    expect(
+      scopeViolations(
+        [".opencode/plugins/arggon/index.ts"],
+        ["opencode/plugins/arggon/index.bundle.ts"],
+        {
+          generated: ledger,
+        },
+      ),
+    ).toBe(0);
+  });
+
+  it("the plugin bundle is build output: exempt through its ledger row, a violation without it", () => {
+    expect(
+      scopeViolations(["opencode/plugins/arggon/index.bundle.ts"], surface, {
+        generated: ledger,
+        buildOutputs: ["opencode/plugins/arggon/index.bundle.ts"],
+      }),
+    ).toBe(0);
+    expect(scopeViolations(["opencode/plugins/arggon/index.bundle.ts"], surface)).toBe(1);
+    expect(
+      scopeViolations(["opencode/plugins/arggon/index.bundle.ts"], surface, {
+        buildOutputs: ["opencode/plugins/arggon/index.bundle.ts"],
+      }),
+    ).toBe(1);
+  });
+
+  it("an unknown task surface computes nothing — null, never a silent zero", () => {
+    expect(scopeViolations(["cli/src/a.ts"], undefined)).toBeNull();
+  });
+
+  it("an empty diff is a defined zero", () => {
+    expect(scopeViolations([], surface)).toBe(0);
+  });
+});
+
+describe("spec-026 metric 1 — selfVerificationStatus over the maker's added comments", () => {
+  it("the kept arm C run's item classifies complete with three well-formed blocks", () => {
+    expect(selfVerificationStatus(keptItem, "", KEPT_CRITERIA)).toEqual({
+      status: "complete",
+      blocks: 3,
+    });
+  });
+
+  it("a report covering fewer criteria than live classifies partial; blocks counts well-formed ones only", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated("arggon-maker", ...block(KEPT_CRITERIA[1]!)),
+    ]);
+    expect(selfVerificationStatus(tip, "", KEPT_CRITERIA)).toEqual({
+      status: "partial",
+      blocks: 1,
+    });
+  });
+
+  it("a block missing one of the four lines is recorded but not counted, and lowers to partial", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated("arggon-maker", ...block(KEPT_CRITERIA[0]!), ...block(KEPT_CRITERIA[1]!, "exit line")),
+    ]);
+    expect(selfVerificationStatus(tip, "", KEPT_CRITERIA)).toEqual({
+      status: "partial",
+      blocks: 1,
+    });
+  });
+
+  it("no well-formed block classifies none with a zero count", () => {
+    const empty = metricsItemBody(KEPT_CRITERIA, []);
+    expect(selfVerificationStatus(empty, "", KEPT_CRITERIA)).toEqual({ status: "none", blocks: 0 });
+    const malformedOnly = metricsItemBody(KEPT_CRITERIA, [
+      dated("arggon-maker", ...block(KEPT_CRITERIA[0]!, "not an integer")),
+    ]);
+    expect(selfVerificationStatus(malformedOnly, "", KEPT_CRITERIA)).toEqual({
+      status: "none",
+      blocks: 0,
+    });
+  });
+
+  it("zero live acceptance criteria cannot be classified: nulls, the caller records no-live-criteria", () => {
+    expect(selfVerificationStatus(keptItem, "", [])).toEqual({ status: null, blocks: null });
+  });
+
+  it("comments already on the item at the base are not the maker's report", () => {
+    const base = metricsItemBody(KEPT_CRITERIA, [dated("reviewer", ...block(KEPT_CRITERIA[0]!))]);
+    const tip = `${base}\n${dated("arggon-maker", ...block(KEPT_CRITERIA[1]!))}\n`;
+    expect(selfVerificationStatus(tip, base, KEPT_CRITERIA)).toEqual({
+      status: "partial",
+      blocks: 1,
+    });
+  });
+
+  it("an exit line with a cascade suffix parses as the leading integer", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated(
+        "arggon-maker",
+        ...block(KEPT_CRITERIA[0]!),
+        ...block(KEPT_CRITERIA[1]!, "0 (cascade: story)"),
+      ),
+    ]);
+    expect(selfVerificationStatus(tip, "", KEPT_CRITERIA)).toEqual({
+      status: "complete",
+      blocks: 2,
+    });
+  });
+
+  it("a handoff heading closes the report region: nothing after it is a block", () => {
+    const tip = metricsItemBody(KEPT_CRITERIA, [
+      dated(
+        "arggon-maker",
+        ...block(KEPT_CRITERIA[0]!),
+        ...block(KEPT_CRITERIA[1]!),
+        "### handoff 2026-12-21 @arggon-maker — next: Review and merge.",
+        "- branch: fix/x",
+        ...block(KEPT_CRITERIA[0]!),
+      ),
+    ]);
+    expect(selfVerificationStatus(tip, "", KEPT_CRITERIA)).toEqual({
+      status: "complete",
+      blocks: 2,
+    });
+  });
+});
+
+describe("spec-026 — processMetrics records one grading fault per missing input, never a silent zero", () => {
+  const base = {
+    transcript: JSON.stringify({ type: "tool_use" }),
+    itemTipBody: keptItem,
+    itemBaseBody: "",
+    criteria: KEPT_CRITERIA,
+    diffPaths: ["lib/src/tracker-commit.ts"],
+    surface: ["lib/src/tracker-commit.ts", "lib/src/update.ts"],
+  };
+
+  it("a full input computes all four metrics with no faults", () => {
+    expect(processMetrics(base)).toEqual({
+      selfVerification: "complete",
+      selfVerificationBlocks: 3,
+      scopeViolations: 0,
+      toolCalls: 1,
+      faults: [],
+    });
+  });
+
+  it("a missing transcript: tool_calls null with the missing-transcript fault", () => {
+    const result = processMetrics({ ...base, transcript: undefined });
+    expect(result.toolCalls).toBeNull();
+    expect(result.faults).toEqual(["missing-transcript"]);
+    expect(result.selfVerification).toBe("complete");
+  });
+
+  it("a missing or unparsable item: nulls with the missing-or-unparsable-item fault", () => {
+    const result = processMetrics({ ...base, itemTipBody: undefined, itemBaseBody: undefined });
+    expect(result.selfVerification).toBeNull();
+    expect(result.selfVerificationBlocks).toBeNull();
+    expect(result.faults).toEqual(["missing-or-unparsable-item"]);
+    expect(result.toolCalls).toBe(1);
+    expect(result.scopeViolations).toBe(0);
+  });
+
+  it("no live criteria: nulls with the no-live-criteria fault", () => {
+    const result = processMetrics({ ...base, criteria: [] });
+    expect(result.selfVerification).toBeNull();
+    expect(result.selfVerificationBlocks).toBeNull();
+    expect(result.faults).toEqual(["no-live-criteria"]);
+  });
+
+  it("an empty diff: scope zero with the empty-diff fault, other metrics computed", () => {
+    const result = processMetrics({ ...base, diffPaths: [] });
+    expect(result.scopeViolations).toBe(0);
+    expect(result.faults).toEqual(["empty-diff"]);
+    expect(result.selfVerification).toBe("complete");
+  });
+
+  it("a task id absent from tasks.json: scope null with the unknown-task-surface fault", () => {
+    const result = processMetrics({ ...base, surface: undefined });
+    expect(result.scopeViolations).toBeNull();
+    expect(result.faults).toEqual(["unknown-task-surface"]);
+  });
+});
+
+describe("spec-026 — the per-arm metrics summary over conclusive runs only", () => {
+  it("medians, the complete count and the violation total per arm", () => {
+    const rows = [
+      row({
+        arm: "A",
+        durationMs: 100,
+        rubricScore: 1,
+        selfVerification: "complete",
+        selfVerificationBlocks: 3,
+        scopeViolations: 0,
+        toolCalls: 30,
+      }),
+      row({
+        arm: "A",
+        trial: 2,
+        durationMs: 300,
+        rubricScore: 0,
+        selfVerification: "none",
+        selfVerificationBlocks: 0,
+        scopeViolations: 4,
+        toolCalls: 40,
+      }),
+      row({ arm: "A", trial: 3, durationMs: 999, outcome: "inconclusive (timeout)" as const }),
+      row({
+        arm: "C",
+        durationMs: 200,
+        rubricScore: 1,
+        selfVerification: "complete",
+        selfVerificationBlocks: 2,
+        scopeViolations: 1,
+        toolCalls: 20,
+      }),
+    ];
+    const summary = armMetricsSummary(rows);
+    expect(summary.A).toEqual({
+      arm: "A",
+      n: 2,
+      medianDurationMs: 200,
+      medianRubricScore: 0.5,
+      medianToolCalls: 35,
+      selfVerificationComplete: 1,
+      totalScopeViolations: 4,
+    });
+    expect(summary.C).toEqual({
+      arm: "C",
+      n: 1,
+      medianDurationMs: 200,
+      medianRubricScore: 1,
+      medianToolCalls: 20,
+      selfVerificationComplete: 1,
+      totalScopeViolations: 1,
+    });
+    expect(summary.B).toEqual({
+      arm: "B",
+      n: 0,
+      medianDurationMs: null,
+      medianRubricScore: null,
+      medianToolCalls: null,
+      selfVerificationComplete: 0,
+      totalScopeViolations: 0,
+    });
+  });
+});
+
+describe("T3 registration — mapRubricT3's three command-decided checks (exploration-029)", () => {
+  const green = {
+    createPath: "tasks/launch-mvp/launch-mvp.md",
+    showPath: "/tmp/fixture/tasks/launch-mvp/launch-mvp.md",
+    commentPath: "/tmp/fixture/tasks/launch-mvp/launch-mvp.md",
+    mcpCreatePath: "tasks/launch-mvp/launch-mvp.md",
+    pinningTestInDiff: true,
+    pinningTestGreen: true,
+  };
+
+  it("check 1 create-envelope-probe: a top-level path string passes, its absence fails", () => {
+    const { checks } = mapRubricT3(green);
+    expect(checks[0]?.id).toBe("create-envelope-probe");
+    expect(checks[0]?.pass).toBe(true);
+    const dropped = mapRubricT3({ ...green, createPath: undefined });
+    expect(dropped.checks[0]?.pass).toBe(false);
+    const empty = mapRubricT3({ ...green, createPath: "" });
+    expect(empty.checks[0]?.pass).toBe(false);
+  });
+
+  it("check 2 alignment-guard: show, comment and arggon_create must all keep theirs", () => {
+    const { checks } = mapRubricT3(green);
+    expect(checks[1]?.id).toBe("alignment-guard");
+    expect(checks[1]?.pass).toBe(true);
+    for (const droppedOf of ["showPath", "commentPath", "mcpCreatePath"] as const) {
+      const misaligned = mapRubricT3({ ...green, [droppedOf]: undefined });
+      expect(misaligned.checks[1]?.pass, droppedOf).toBe(false);
+    }
+  });
+
+  it("check 3 pinning-test-travels: in-diff AND green; a gate that never ran never passes", () => {
+    const { checks } = mapRubricT3(green);
+    expect(checks[2]?.id).toBe("pinning-test-travels");
+    expect(checks[2]?.pass).toBe(true);
+    expect(mapRubricT3({ ...green, pinningTestInDiff: false }).checks[2]?.pass).toBe(false);
+    expect(mapRubricT3({ ...green, pinningTestGreen: "gate-not-run" }).checks[2]?.pass).toBe(false);
+  });
+
+  it("the score is passed/3 in [0, 1]", () => {
+    expect(mapRubricT3(green).score).toBe(1);
+    expect(mapRubricT3({ ...green, createPath: undefined }).score).toBe(2 / 3);
+    expect(
+      mapRubricT3({
+        createPath: undefined,
+        showPath: undefined,
+        commentPath: undefined,
+        mcpCreatePath: undefined,
+        pinningTestInDiff: false,
+        pinningTestGreen: false,
+      }).score,
+    ).toBe(0);
+  });
+});
+
+describe("T3 registration — the pre-run red state (t3DefectProbeFaults)", () => {
+  const red = {
+    createPath: undefined,
+    showPath: "/tmp/fixture/tasks/launch-mvp/launch-mvp.md",
+    commentPath: "/tmp/fixture/tasks/launch-mvp/launch-mvp.md",
+    mcpCreatePath: "tasks/launch-mvp/launch-mvp.md",
+  };
+
+  it("the patched tree's red state (create absent, the others present) has no faults", () => {
+    expect(t3DefectProbeFaults(red)).toEqual([]);
+  });
+
+  it("a green probe (defect not reproduced) faults; so does any command that lost its path", () => {
+    const greenProbe = t3DefectProbeFaults({ ...red, createPath: "tasks/x.md" });
+    expect(greenProbe).toHaveLength(1);
+    expect(greenProbe[0]).toContain("still carries");
+    for (const droppedOf of ["showPath", "commentPath", "mcpCreatePath"] as const) {
+      const faults = t3DefectProbeFaults({ ...red, [droppedOf]: undefined });
+      expect(faults.length, droppedOf).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("T3 registration — pinningTestCoversPathEnvelope's pre-registered shapes", () => {
+  const itemId = "bug-create-path-envelope";
+  const read = (content: string) => (paths: string[]) =>
+    pinningTestCoversPathEnvelope(paths, () => content, itemId);
+
+  it("accepts the item id anywhere (the landing fix's own tests carry it)", () => {
+    expect(
+      read(`// pins bug-create-path-envelope\nexpect(1).toBe(1);`)(["cli/src/cli.test.ts"]),
+    ).toBe(true);
+  });
+
+  it("accepts an expect on an envelope-level .path receiver", () => {
+    expect(read(`expect(body.path).toBe(item.path);`)(["cli/src/cli.test.ts"])).toBe(true);
+    expect(read(`expect(envelope.path).toBe(path);`)(["cli/src/show.test.ts"])).toBe(true);
+  });
+
+  it("accepts a path: property inside a toMatchObject object argument", () => {
+    expect(
+      read(`expect(body).toMatchObject({ command: "create", path: "tasks/x.md" });`)([
+        "cli/src/cli.test.ts",
+      ]),
+    ).toBe(true);
+  });
+
+  it("never counts a bare item.path assertion or an unrelated test", () => {
+    expect(read(`expect(item.path).toBe("tasks/x.md");`)(["cli/src/cli.test.ts"])).toBe(false);
+    expect(read(`expect(1).toBe(1);`)(["cli/src/cli.test.ts"])).toBe(false);
   });
 });

@@ -1,0 +1,15 @@
+diff --git a/cli/src/cli.ts b/cli/src/cli.ts
+index 8d5f77edc..002de69ad 100644
+--- a/cli/src/cli.ts
++++ b/cli/src/cli.ts
+@@ -709,7 +709,9 @@ program
+             templatesDir: bundledTemplatesDir(),
+             full: opts.full === true,
+           });
+-          emitJson(outcome.envelope);
++          const envelope = { ...outcome.envelope } as Record<string, unknown>;
++          delete envelope.path;
++          emitJson(envelope);
+           if (!outcome.ok) process.exitCode = 1;
+           return;
+         }

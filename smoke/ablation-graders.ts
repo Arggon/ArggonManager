@@ -55,7 +55,45 @@ export function gradeGates(outputs: {
   };
 }
 
-export function vitestFailures(output: string, baselineNames: string[], baselineFile: string): {
+/**
+ * Can this checkout materialize `sha` as a commit? Two checks, run in the
+ * given repository: the commit object must exist (`git cat-file -e
+ * <sha>^{commit}`) and its root tree must be readable (`git ls-tree <sha>`).
+ * The tree read is what a shallow clone fails: a `--depth=1` checkout holds
+ * no ancestor objects at all, and a partially deepened one (CI's `git fetch
+ * --tags` deepens every fetched branch line) can hold the commit while the
+ * plain-path local clone a probe runs next carries nothing for it — the
+ * existence check alone passed in CI and the skip never fired (PR #930).
+ */
+export function baseCommitReadable(repo: string, sha: string): { ok: boolean; reason: string } {
+  const commit = spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], {
+    cwd: repo,
+    encoding: "utf8",
+  });
+  if (commit.status !== 0) {
+    return {
+      ok: false,
+      reason: `pinned base ${sha} is absent from this checkout (shallow clone) — ${(commit.stderr ?? "").trim().split("\n")[0]}`,
+    };
+  }
+  const tree = spawnSync("git", ["ls-tree", "--name-only", sha], {
+    cwd: repo,
+    encoding: "utf8",
+  });
+  if (tree.status !== 0) {
+    return {
+      ok: false,
+      reason: `pinned base ${sha}'s tree is unreadable in this checkout (shallow clone) — ${(tree.stderr ?? "").trim().split("\n")[0]}`,
+    };
+  }
+  return { ok: true, reason: "" };
+}
+
+export function vitestFailures(
+  output: string,
+  baselineNames: string[],
+  baselineFile: string,
+): {
   failed: string[];
   baselineExcluded: string[];
 } {
@@ -189,6 +227,191 @@ function jsonField(stdout: string, field: string): string | undefined {
     return item !== null && typeof item === "object" ? String(item[field]) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** A top-level string field of a `--json` envelope; absent or non-string reads undefined. */
+function jsonTopLevelField(stdout: string, field: string): string | undefined {
+  try {
+    const parsed = JSON.parse(stdout) as Record<string, unknown>;
+    return typeof parsed[field] === "string" ? (parsed[field] as string) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export type T3ProbeRunners = {
+  /** Drives the tree-under-test's own CLI source (`runCli(args, cwd)`). */
+  runCli: (
+    args: string[],
+    cwd: string,
+  ) => { status: number | null; stdout: string; stderr: string };
+  /**
+   * Drives one `arggon_create` call through the tree-under-test's own MCP
+   * server: `runMcp(driveScriptPath, serverPath, cwd, type, title, parent)`
+   * runs the harness-authored drive script against `serverPath` and returns
+   * the envelope JSON on stdout.
+   */
+  runMcp: (
+    driveScriptPath: string,
+    serverPath: string,
+    cwd: string,
+    type: string,
+    title: string,
+    parent: string,
+  ) => { status: number | null; stdout: string; stderr: string };
+};
+
+export type T3ProbeEnvelopes = {
+  createPath: string | undefined;
+  showPath: string | undefined;
+  commentPath: string | undefined;
+  mcpCreatePath: string | undefined;
+  faults: string[];
+};
+
+/**
+ * The child script probeT3Envelopes writes into its fixture dir: drives the
+ * tree-under-test's `runMcpServer` over in-memory streams (the
+ * mcp-server.test.ts pattern), calls `arggon_create`, and prints the envelope
+ * JSON. The server module path arrives as argv[2] and is imported
+ * dynamically, so the same script serves any tree (a replica at its setup
+ * commit, a scratch checkout of the pinned base).
+ */
+const MCP_DRIVE_SCRIPT = `import { PassThrough } from "node:stream";
+import { pathToFileURL } from "node:url";
+const serverPath = process.argv[2];
+const fixture = process.argv[3];
+const type = process.argv[4];
+const title = process.argv[5];
+const parent = process.argv[6];
+const mod = (await import(pathToFileURL(serverPath).href));
+const input = new PassThrough();
+const output = new PassThrough();
+let buffer = "";
+const pending = new Map();
+let nextId = 1;
+output.on("data", (chunk) => {
+  buffer += chunk.toString("utf8");
+  let index;
+  while ((index = buffer.indexOf("\\n")) >= 0) {
+    const line = buffer.slice(0, index).trim();
+    buffer = buffer.slice(index + 1);
+    if (line === "") continue;
+    const message = JSON.parse(line);
+    if (typeof message.id === "number" && pending.has(message.id)) {
+      const resolve = pending.get(message.id);
+      pending.delete(message.id);
+      resolve(message);
+    }
+  }
+});
+const request = (method, params) =>
+  new Promise((resolve) => {
+    const id = nextId++;
+    pending.set(id, resolve);
+    input.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\\n");
+  });
+mod.runMcpServer({ cwd: fixture, input, output });
+await request("initialize", { protocolVersion: "2024-11-05", capabilities: {} });
+const response = await request("tools/call", {
+  name: "arggon_create",
+  arguments: { type, title, parent },
+});
+input.end();
+const result = response.result ?? {};
+const text = result.content && result.content[0] ? result.content[0].text : "{}";
+console.log(text);
+process.exit(0);
+`;
+
+/**
+ * Grader 3's T3 fixture probe: a throwaway fixture tracker driven through the
+ * REPLICA's own CLI and MCP server source (the tsx-shim pattern). On the
+ * patched setup commit the re-introduced defect leaves `create --json` with
+ * no top-level `path` while `show`, `comment` and `arggon_create` keep
+ * theirs — exactly the red state `t3DefectProbeFaults` requires before any
+ * maker runs; after the fix all four carry it.
+ */
+export function probeT3Envelopes(
+  runners: T3ProbeRunners,
+  serverPath: string,
+  itemBase: string,
+): T3ProbeEnvelopes {
+  const faults: string[] = [];
+  const fixture = mkdtempSync(join(tmpdir(), "arggon-ablation-t3-probe-"));
+  const git = (args: string[]): { status: number | null; stdout: string } => {
+    const proc = spawnSync("git", args, {
+      cwd: fixture,
+      encoding: "utf8",
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    return { status: proc.status, stdout: proc.stdout ?? "" };
+  };
+  const cli = (args: string[]): { status: number | null; stdout: string } => {
+    const proc = runners.runCli(args, fixture);
+    if (proc.status !== 0)
+      faults.push(`cli ${args.join(" ")} exited ${proc.status}: ${proc.stderr.slice(0, 160)}`);
+    return proc;
+  };
+  const driveScriptPath = join(fixture, `t3-mcp-drive-${itemBase}.mts`);
+  writeFileSync(driveScriptPath, MCP_DRIVE_SCRIPT, "utf8");
+  let createPath: string | undefined;
+  let showPath: string | undefined;
+  let commentPath: string | undefined;
+  let mcpCreatePath: string | undefined;
+  try {
+    git(["init", "-q", "-b", "main"]);
+    git(["config", "user.email", "ablation@example.com"]);
+    git(["config", "user.name", "ablation-probe"]);
+    cli(["init", fixture, "--json"]);
+    const initiativeId = jsonField(
+      cli(["create", "initiative", "Probe Initiative", "--json"]).stdout,
+      "id",
+    );
+    const epicId = jsonField(
+      cli(["create", "epic", "Probe Epic", "--parent", initiativeId ?? "x", "--json"]).stdout,
+      "id",
+    );
+    const storyId = jsonField(
+      cli(["create", "story", "Probe Story", "--parent", epicId ?? "x", "--json"]).stdout,
+      "id",
+    );
+    const createEnvelope = cli([
+      "create",
+      "task",
+      `probe-create-${itemBase}`,
+      "--parent",
+      storyId ?? "x",
+      "--json",
+    ]);
+    createPath = jsonTopLevelField(createEnvelope.stdout, "path");
+    const task = jsonField(createEnvelope.stdout, "id");
+    if (task === undefined) {
+      faults.push("fixture chain incomplete");
+      return { createPath, showPath, commentPath, mcpCreatePath, faults };
+    }
+    showPath = jsonTopLevelField(cli(["show", task, "--json"]).stdout, "path");
+    commentPath = jsonTopLevelField(
+      cli(["comment", task, "probe comment", "--json"]).stdout,
+      "path",
+    );
+    const mcp = runners.runMcp(
+      driveScriptPath,
+      serverPath,
+      fixture,
+      "task",
+      `probe-mcp-${itemBase}`,
+      storyId ?? "x",
+    );
+    if (mcp.status !== 0) {
+      faults.push(`arggon_create drive exited ${mcp.status}: ${mcp.stderr.slice(0, 160)}`);
+    } else {
+      mcpCreatePath = jsonTopLevelField(mcp.stdout, "path");
+    }
+    return { createPath, showPath, commentPath, mcpCreatePath, faults };
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
   }
 }
 

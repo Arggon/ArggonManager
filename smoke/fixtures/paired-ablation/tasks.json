@@ -1,0 +1,10 @@
+{
+  "T1": {
+    "item": "bug-cancel-commit-message-says-done",
+    "surface": ["lib/src/tracker-commit.ts", "lib/src/update.ts"]
+  },
+  "T3": {
+    "item": "bug-create-path-envelope",
+    "surface": ["cli/src/cli.ts", "cli/src/mcp-server.ts"]
+  }
+}

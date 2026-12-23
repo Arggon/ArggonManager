@@ -1,0 +1,9 @@
+<!-- rc=0 secs=210 -->
+verdict: request-changes
+objection: smoke/opencode-smoke.ts:2621-2622 (diff lines 646-647) — `saveBaselineSnapshot` resolves the user-supplied `--save-baseline` path with `resolve(repoRoot, file)` and passes it directly to `writeFileSync`; an absolute path or `../` escapes the repository and writes wherever the invoking user can, violating the review bar's security rule that there be no writes outside the repo root. Resolve and check containment under `repoRoot` before writing, and reject escaping paths.
+findings:
+1. smoke/opencode-smoke.ts:2344-2350 (diff lines 431-437) — `isBaselineSnapshot` validates model/main/count/failing but never requires `schemaVersion` to be present and equal to `SMOKE_BASELINE_SCHEMA_VERSION` (or that `count` matches `failing.length`), so a malformed or future-schema snapshot is silently accepted as current.
+2. smoke/opencode-smoke.ts:2622 (diff line 647) — `writeFileSync` is unguarded, so a missing parent directory or permission error crashes with an uncaught stack instead of the actionable failure message the bar requires.
+3. smoke/opencode-smoke.ts:2563-2569 (diff lines 587-593) — `saveBaselineSnapshot` only writes the chosen file, after which `main` still loads and compares against the committed default baseline, so saving a custom `--save-baseline` path on a red run exits 1 for new breakage immediately after writing the snapshot.
+4. smoke/opencode-smoke.ts:2596-2598 (diff lines 621-623) — combining `--no-baseline` with `--baseline <file>` leaves `file` undefined while `explicit` is set, producing `baseline not found: undefined` rather than rejecting the conflicting flags.
+5. smoke/opencode-smoke.ts:2613 (diff line 638) — the snapshot's `main` field comes from plain `git rev-parse HEAD` with no check that HEAD is actually `main` or clean, so the documented alone-on-main refresh can be recorded from any branch.

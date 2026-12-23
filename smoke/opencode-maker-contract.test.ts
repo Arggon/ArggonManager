@@ -4,11 +4,10 @@ import {
   analyzeMakerContract,
   bodyVerdicts,
   checkVerdictOrder,
-  datedMakerComments,
   keptWorktrees,
-  reportBlocks,
   resolveMakerModel,
 } from "./opencode-maker-contract.js";
+import { datedMakerComments, reportBlocks } from "./self-verification-blocks.js";
 import { DEFAULT_OPENCODE_MODEL } from "./opencode-model.js";
 
 /** One item body in the kernel's own grammar: frontmatter + live acceptance. */

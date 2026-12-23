@@ -8,9 +8,8 @@ branch: agent/single-agent-workflow-fe86b2bdf75c
 parent: story-docs-sync
 labels: []
 created: "2026-11-04"
-updated: "2026-11-04"
+updated: "2026-12-23"
 issue: 869
-worktree_path: /home/arggon/.dsh/state/superagent/work/single-agent-workflow-fe86b2bdf75c
 ---
 ## Context
 

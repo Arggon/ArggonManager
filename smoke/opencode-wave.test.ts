@@ -12,6 +12,7 @@ import {
   subagentSessionId,
   type TranscriptEvent,
   waveExitCode,
+  waveFollowUpPhases,
   waveSummaryLine,
 } from "./opencode-wave.js";
 
@@ -135,6 +136,43 @@ describe("opencode-wave: quotaReason", () => {
   });
 });
 
+describe("opencode-wave: quotaReason ignores tool-result errors (d4 c01-f3)", () => {
+  it("a tool-result error whose text matches QUOTA_ERROR is not a provider wall", () => {
+    const stdout =
+      '{"part":{"type":"tool","tool":"bash","state":{"status":"error","error":"rate limit reached in tool"}}}';
+    expect(quotaReason(stdout, "")).toBeUndefined();
+  });
+
+  it("a transcript tool_use event error is not a provider wall either", () => {
+    const stdout = JSON.stringify({
+      type: "tool_use",
+      part: { tool: "bash", state: { status: "error", error: "usage limit reached in shell" } },
+    });
+    expect(quotaReason(stdout, "")).toBeUndefined();
+  });
+
+  it("a provider error event after a matching tool error still classifies as the wall", () => {
+    const stdout = [
+      '{"part":{"type":"tool","tool":"bash","state":{"status":"error","error":"rate limit reached in tool"}}}',
+      JSON.stringify({
+        type: "error",
+        error: { name: "AI.Error.QuotaExceeded", message: "weekly token quota exhausted" },
+      }),
+    ].join("\n");
+    const reason = quotaReason(stdout, "");
+    expect(reason).toContain("QuotaExceeded");
+    expect(reason).not.toContain("rate limit reached in tool");
+  });
+
+  it("a quota-looking top-level error on a non-error event is not a provider wall", () => {
+    const stdout = JSON.stringify({
+      type: "tool_use",
+      error: "AI.Error.QuotaExceeded: stray top-level text on a non-error event",
+    });
+    expect(quotaReason(stdout, "")).toBeUndefined();
+  });
+});
+
 describe("opencode-wave: subagentSessionId", () => {
   it("reads the old quoted relay shape and the v2.6.6 prose shape", () => {
     expect(
@@ -178,6 +216,25 @@ describe("opencode-wave: reviewerEditDenyRule", () => {
     ].join("\n");
     expect(reviewerEditDenyRule(source, "edit")).toBe(true);
     expect(reviewerEditDenyRule(source, "write")).toBe(false);
+  });
+
+  it("a scoped edit deny does not cover all files, so it is no deny rule", () => {
+    const scoped = [
+      "---",
+      "description: reviewer",
+      "permissions:",
+      "  - action: edit",
+      "    resource: 'docs/**'",
+      "    effect: deny",
+      "---",
+      "body",
+    ].join("\n");
+    expect(reviewerEditDenyRule(scoped, "edit")).toBe(false);
+  });
+
+  it("a deny rule without a resource does not cover all files", () => {
+    const missing = ["permissions:", "  - action: edit", "    effect: deny"].join("\n");
+    expect(reviewerEditDenyRule(missing, "edit")).toBe(false);
   });
 
   it("an edit rule allowed, or no permissions block at all, is no deny", () => {
@@ -225,5 +282,16 @@ describe("opencode-wave: exit-code rule", () => {
 
   it("the failure summary stays FAILED", () => {
     expect(waveSummaryLine(2, false, 2, 0)).toContain("smoke:opencode:wave FAILED");
+  });
+});
+
+describe("opencode-wave: phases after a phase-2 quota wall (d4 c01-f2)", () => {
+  it("a provider quota wall in phase 2 stops phases 3 and 4", () => {
+    const wall = '{"type":"provider.go-active","message":"FreeLimitGoActiveError"}';
+    expect(waveFollowUpPhases(wall)).toEqual([]);
+  });
+
+  it("a phase-2 run that reached the model keeps phases 3 and 4", () => {
+    expect(waveFollowUpPhases(undefined)).toEqual(["phase-3", "phase-4"]);
   });
 });

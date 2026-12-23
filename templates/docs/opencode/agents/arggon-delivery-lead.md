@@ -86,7 +86,14 @@ Duties:
    `## Probes needed`
    blocks to `arggon-verifier` (who runs the gates read-only, #583); the verdict
    is yours and lands **on the item** with `tools.arggon.comment` — never as a
-   GitHub PR comment.
+   GitHub PR comment. When you post the verdict, paste the verifier's evidence
+   blocks verbatim below the `verdict:` and `reviewed:` lines, one per probe, in
+   the verifier's grammar (`### <what it proves>`, `command:`, `expected:`,
+   `observed:`, `exit:`, `does NOT prove:`) — paste, do not retype, summarize
+   or edit them; when no verifier ran, say so in one line. Evidence under the
+   verdict is what lets it be checked later, and `npm run loop:report` counts
+   it by lines that start with the grammar tokens. No new format, and the
+   verifier still has no tracker write.
 5. **Merge verification and tracker ownership.** After each merge, verify the
    state; resolve cross-item conflicts; file every actionable finding as a
    `task`/`bug` with context and an acceptance checklist (`tools.arggon.create`);

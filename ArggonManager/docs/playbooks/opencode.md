@@ -197,6 +197,22 @@ true`: Code Mode calls them as `tools.arggon.<name>` and `search` finds the
   `.md` discovered; project files replace same-named global commands). Generated
   prompts drive the `arggon` CLI/MCP; they never restate the rules
   (https://opencode.ai/v2/docs/agents/, https://opencode.ai/v2/docs/commands/).
+- **Per-role agent model (opt-in, second family)** (`task-reviewer-per-role-model`,
+  owner decision d7): V2 accepts `model` per agent; the
+  `arggon-standards-reviewer` and `arggon-verifier` templates accept an optional
+  `model:` frontmatter line with **no default value in the template** — an
+  adopter with no model configured gets byte-identical generated agent files. A
+  repository opts in through `agents.<agent-id>.model`
+  (`provider/model[#variant]`) in its `opencode.json(c)` or
+  `.opencode/opencode.json(c)`; `arggon init` reads it and renders the `model:`
+  line into the generated `.opencode/agents/<agent-id>.md` frontmatter, and an
+  invalid value is rejected at parse/init. This repository sets
+  `agents.arggon-standards-reviewer.model` to `opencode-go/deepseek-v4.1-flash`
+  (second family; reversible default, not a decision). **The verdict stays the
+  delivery lead's**; the pre-registered adoption measure (recorded before any run and before merge)
+  is **≥ 27 of 30 reviews
+  carried by the second family** with **every finding adjudicated by execution
+  on `main`** (shortfalls recorded with n, named under-covered, never a pass).
 - **The project `permissions` array is enforced by the runtime, per session and
   per client runtime** (probed on v2.0.29, 2026-10-15,
   `bug-task-permissions-enforcement-not-observed`, harness

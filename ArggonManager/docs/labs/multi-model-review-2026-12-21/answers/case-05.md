@@ -1,0 +1,6 @@
+<!-- rc=0 secs=224 -->
+verdict: request-changes
+objection: The new presence guard fires only when `loaded.reason === "no-frontmatter"` (`lib/src/validate.ts:299`). A file in a reserved item position whose frontmatter block exists but has lost `type`—including an emptied `---`/`---` block left after frontmatter content was stripped—returns `skip` with `reason: "no-type"` (`lib/src/items.ts:208`) and still validates `ok`, so required-field checking remains keyed to the presence of `type` rather than the reserved position; this contradicts the emitted requirement that the block carry `type`, `id` and `status` and leaves a trivial variant of the reported defect.
+findings:
+1. `lib/src/validate.ts:57-58`: `isItemFilePosition` matches any `<dir>/<dir>.md` at any depth and any `task-*`/`bug-*` filename anywhere, so non-item notes at non-reserved positions (such as `tasks/demo/task-notes.md` or `tasks/notes/notes.md`) are flagged `MISSING_FRONTMATTER`, contradicting the documented claim that the rule only covers reserved container and leaf positions.
+2. `lib/src/items.ts:197`: the pre-parse `raw.startsWith("---")` check runs before `parseFrontmatter` strips a UTF-8 BOM (`lib/src/frontmatter.ts:41`), so a valid item file with a BOM-prefixed frontmatter block is now reported as `MISSING_FRONTMATTER` at a reserved position.

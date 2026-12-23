@@ -1,8 +1,9 @@
 /**
  * Replica builder for the paired-ablation harness (spec § Replica isolation,
  * § Arms and the cut). One run is one replica: a local clone at the one base
- * commit with `origin` removed and every other ref pruned, its own `npm ci`,
- * ONE setup commit identical in shape across arms (`chore(docs): sync notes`
+ * commit with `origin` pointed at a local bare repo (never GitHub) and every
+ * other ref pruned, its own `npm ci`, ONE setup commit identical in shape
+ * across arms (`chore(docs): sync notes`
  * — the arm's carrier cut plus the pinned experiment-note removal), and a
  * fresh hermetic home seeded through the `opencode` integration — never
  * `opencode-go`, which owns no auth-store integration (spec § Credential
@@ -25,16 +26,20 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   applyPassages,
+  auditTranscript,
   baseMismatchFaults,
   cutCommitIsolationFaults,
   extractHeadings,
   headingCoverageFaults,
   passageRemovalFaults,
   REMOVAL_TOKEN,
+  t3DefectProbeFaults,
 } from "./paired-ablation-core.js";
-import { loadFixtures, type FixtureSet } from "./ablation-fixtures.js";
+import { loadFixtures, TASK_IDS, type FixtureSet, type TaskId } from "./ablation-fixtures.js";
+import { probeT3Envelopes } from "./ablation-graders.js";
 import { readHermeticSessions } from "./ablation-run.js";
 import {
   createHermeticHome,
@@ -47,14 +52,48 @@ export type Arm = "A" | "B" | "C";
 export const T1_ITEM_REL =
   "ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-cancel-commit-message-says-done.md";
 
+/** The pinned-base path of T3's item (exploration-029 §The task set). */
+export const T3_ITEM_REL =
+  "ArggonManager/arggon-manager/cli/story-github/bug-create-path-envelope.md";
+
+/** The source file T3's defect patch re-introduces the envelope defect in. */
+export const T3_PATCH_TARGET = "cli/src/cli.ts";
+
+export function taskItemRel(task: TaskId): string {
+  return task === "T3" ? T3_ITEM_REL : T1_ITEM_REL;
+}
+
+/**
+ * The sanitization the pinned T3 item copy must carry before a maker runs
+ * (exploration-029 §What a fresh orchestrator needs): `status: todo`, no
+ * assignee, no branch, and the item's live acceptance rows unticked.
+ */
+export function t3StampFaults(itemBytes: string): string[] {
+  const faults: string[] = [];
+  if (!/^status: todo$/m.test(itemBytes)) faults.push("status is not todo");
+  if (/^assignee: (?!null)/m.test(itemBytes)) faults.push("an assignee is stamped");
+  if (/^branch: \S/m.test(itemBytes)) faults.push("a branch is stamped");
+  const acceptance = itemBytes.slice(itemBytes.indexOf("## Acceptance"));
+  if (!acceptance.includes("## Acceptance")) faults.push("no ## Acceptance section");
+  const unticked = (acceptance.match(/^- \[ \] /gm) ?? []).length;
+  if (unticked < 2) faults.push(`only ${unticked} unticked acceptance row(s)`);
+  return faults;
+}
+
 export type ReplicaOptions = {
   repoRoot: string;
   arm: Arm;
   trial: number;
-  base: string;
+  /** The registered task the replica runs (default T1; T3 carries the defect patch and stamp). */
+  task?: TaskId;
+  base?: string;
   parentDir: string;
   keep: boolean;
   seedingProviders?: readonly string[];
+  /** When true, build only the clone + local bare origin + identity + ref-cut,
+   *  skipping npm ci, carrier guards, cuts and hermetic seeding. Lets
+   *  buildReplica run against any source repository (e.g. a test fixture). */
+  originOnly?: boolean;
 };
 
 export type ReplicaAudit = {
@@ -69,7 +108,8 @@ export type ReplicaAudit = {
 };
 
 export class ReplicaRefusal extends Error {
-  readonly code: "base-mismatch" | "cut-passage-mismatch" | "harness-fault";
+  readonly code:
+    "base-mismatch" | "cut-passage-mismatch" | "t3-defect-not-reproduced" | "harness-fault";
   constructor(code: ReplicaRefusal["code"], message: string) {
     super(message);
     this.code = code;
@@ -199,8 +239,14 @@ export function experimentNoteFaults(
 
 export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   const fixtures: FixtureSet = loadFixtures();
-  const base = options.base ?? fixtures.cutSheet.baseCommit;
-  const runId = `T1-t${options.trial}-${randomBytes(4).toString("hex")}`;
+  const task = options.task ?? "T1";
+  if (!TASK_IDS.includes(task)) throw new ReplicaRefusal("harness-fault", `unknown task ${task}`);
+  const base =
+    options.base ??
+    (options.originOnly
+      ? run(options.repoRoot, "git", ["rev-parse", "HEAD"]).stdout.trim()
+      : fixtures.cutSheet.baseCommit);
+  const runId = `${task}-t${options.trial}-${randomBytes(4).toString("hex")}`;
   const replicaDir = join(options.parentDir, runId, "repo");
   const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
   mkdirSync(join(options.parentDir, runId), { recursive: true });
@@ -212,8 +258,53 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     "git clone",
   );
   must(replicaDir, "git", ["checkout", "--detach", "--quiet", base], `git checkout ${base}`);
+  // Point origin at a local bare repository created next to the replica so a
+  // claim's push succeeds inside the replica without ever reaching GitHub.
+  // Nothing leaves the machine: the bare repo is a sibling of the replica dir.
+  const bareDir = join(dirname(replicaDir), "origin.git");
+  must(
+    dirname(replicaDir),
+    "git",
+    ["init", "--bare", "--quiet", "-b", "main", "origin.git"],
+    "git init bare origin",
+  );
+  // Seed the bare origin with the base commit so it is non-empty and a later
+  // `git push --dry-run origin HEAD` resolves cleanly.
+  must(
+    replicaDir,
+    "git",
+    ["push", "--quiet", bareDir, "HEAD:refs/heads/main"],
+    "seed bare origin with base",
+  );
   run(replicaDir, "git", ["remote", "remove", "origin"]);
+  must(replicaDir, "git", ["remote", "add", "origin", bareDir], "git remote add origin");
+  // The replica's git identity is neutral on purpose (spec § Replica
+  // isolation): the maker's env resolves its own login through GITHUB_USER →
+  // GITHUB_ACTOR → `gh api user` → `git config user.name`, and the hermetic
+  // home leaves gh unauthenticated, so every `arggon comment`/`arggon handoff`
+  // the maker runs echoes `@<this name>` into its transcript. It carries no
+  // experiment token and no word of the design — it is the same login the
+  // stamped prompt already gives the maker (`--assignee arggon-maker`).
+  must(
+    replicaDir,
+    "git",
+    ["config", "user.email", "arggon-maker@example.com"],
+    "set replica git identity (email)",
+  );
+  must(
+    replicaDir,
+    "git",
+    ["config", "user.name", "arggon-maker"],
+    "set replica git identity (name)",
+  );
   pruneReplicaRefs(replicaDir);
+  // Re-attach HEAD to a base branch so `git push --dry-run origin HEAD` resolves
+  // (a detached HEAD cannot guess a remote ref). The branch sits at the base
+  // commit only, so the ref-cut (no post-base tip reachable) stays intact.
+  must(replicaDir, "git", ["branch", "main", "HEAD"], "create base branch for push probing");
+  must(replicaDir, "git", ["checkout", "--quiet", "main"], "attach HEAD to base branch");
+  run(replicaDir, "git", ["reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all"]);
+  run(replicaDir, "git", ["reflog", "expire", "--expire=now", "--expire-unreachable=now", "HEAD"]);
   const tipFaults = postBaseTipFaults(replicaDir, base);
   checks.push({
     name: "replica keeps only HEAD (no post-base tip reachable, reflog expired)",
@@ -222,6 +313,24 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
   });
   if (tipFaults.length > 0)
     throw new ReplicaRefusal("harness-fault", `post-base tips reachable: ${tipFaults.join("; ")}`);
+  if (options.originOnly) {
+    checks.push({
+      name: "local bare origin present",
+      ok: run(replicaDir, "git", ["remote", "get-url", "origin"]).stdout.trim() === bareDir,
+      detail: bareDir,
+    });
+    const audit: ReplicaAudit = {
+      runId,
+      arm: options.arm,
+      base,
+      replicaDir,
+      setupCommit: undefined,
+      hermetic: undefined,
+      seeding: { ok: true },
+      checks,
+    };
+    return audit;
+  }
   const ci = run(replicaDir, "npm", ["ci", "--silent"], 600_000);
   checks.push({
     name: "npm ci in the replica",
@@ -234,9 +343,11 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
       `npm ci failed in the replica: ${ci.stderr.trim().slice(0, 200)}`,
     );
   checks.push({
-    name: "fresh checkout at the base commit, origin removed",
-    ok: run(replicaDir, "git", ["rev-parse", "HEAD"]).stdout.trim() === base,
-    detail: `HEAD vs ${base}`,
+    name: "fresh checkout at the base commit, local bare origin present",
+    ok:
+      run(replicaDir, "git", ["rev-parse", "HEAD"]).stdout.trim() === base &&
+      run(replicaDir, "git", ["remote", "get-url", "origin"]).stdout.trim() === bareDir,
+    detail: `HEAD vs ${base}; origin ${bareDir}`,
   });
 
   const carrierPaths = fixtures.carrierPaths();
@@ -335,6 +446,31 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     must(replicaDir, "git", ["rm", "--quiet", "--", ...toRemove], "git rm (experiment notes)");
   }
 
+  // Pinned redaction of tracker-item lines that name the experiment (spec § Arms and the cut, row 3): applied identically in every arm.
+  // Resolve relative to the fixtures dir of the package actually running.
+  const redactedSpecFile = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "fixtures/paired-ablation/redacted-tracker-lines.json",
+  );
+  const redactedEntries: Array<{ path: string; contains: string }> = existsSync(redactedSpecFile)
+    ? (JSON.parse(readFileSync(redactedSpecFile, "utf8")) as Array<{
+        path: string;
+        contains: string;
+      }>)
+    : [];
+  const redactedPaths: string[] = [];
+  for (const entry of redactedEntries) {
+    const absolute = join(replicaDir, entry.path);
+    if (!existsSync(absolute)) continue;
+    const original = readFileSync(absolute, "utf8");
+    const lines = original.split(/\n/);
+    const kept = lines.filter((line) => !line.includes(entry.contains));
+    if (kept.length !== lines.length) {
+      writeFileSync(absolute, kept.join("\n"), "utf8");
+      redactedPaths.push(entry.path);
+    }
+  }
+
   for (const row of cutPlan) {
     const absolute = join(replicaDir, row.path);
     mkdirSync(dirname(absolute), { recursive: true });
@@ -347,9 +483,24 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     // byte-equality rule the checksum guards).
     refreshConventionChecksums(replicaDir, cutPlan);
   }
+  // T3 rides every arm's setup commit identically (exploration-029 §The task
+  // set): the defect patch beside the arm cut, and the pinned item copy
+  // stamped unticked over the base's done item.
+  const t3Active = task === "T3";
+  if (t3Active) {
+    must(
+      replicaDir,
+      "git",
+      ["apply", "--whitespace=nowarn", join(fixtures.dir, "t3-defect.patch")],
+      "apply t3-defect.patch",
+    );
+    writeFileSync(join(replicaDir, T3_ITEM_REL), fixtures.t3ItemBytes, "utf8");
+  }
   const staged = toRemove
     .concat(cutPlan.map((row) => row.path))
-    .concat(cutPlan.length > 0 ? ["ArggonManager/.convention.yml"] : []);
+    .concat(cutPlan.length > 0 ? ["ArggonManager/.convention.yml"] : [])
+    .concat(redactedPaths)
+    .concat(t3Active ? [T3_PATCH_TARGET, T3_ITEM_REL] : []);
   must(
     replicaDir,
     "git",
@@ -363,6 +514,46 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     "setup commit",
   );
   const setupCommit = run(replicaDir, "git", ["rev-parse", "HEAD"]).stdout.trim();
+
+  // The pre-run red check (exploration-029 §The task set): immediately after
+  // the setup commit and before any maker runs, the T3 envelope probe reads
+  // the patched tree; a green probe refuses the replica. The working-tree
+  // check below proves the probe left nothing unstaged behind.
+  if (t3Active) {
+    const tsxMjs = join(replicaDir, "node_modules/tsx/dist/cli.mjs");
+    const spawn = (args: string[], cwd: string) => {
+      const proc = spawnSync(process.execPath, [tsxMjs, ...args], {
+        cwd,
+        encoding: "utf8",
+        timeout: 120_000,
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+    };
+    const probe = probeT3Envelopes(
+      {
+        runCli: (args, cwd) => spawn([join(replicaDir, "cli/src/cli.ts"), ...args], cwd),
+        runMcp: (scriptPath, serverPath, cwd, type, title, parent) =>
+          spawn([scriptPath, serverPath, cwd, type, title, parent], cwd),
+      },
+      join(replicaDir, "cli/src/mcp-server.ts"),
+      fixtures.rubricT3.item,
+    );
+    const redFaults = [...probe.faults, ...t3DefectProbeFaults(probe)];
+    checks.push({
+      name: "T3 defect re-introduced (envelope probe red on the patched tree)",
+      ok: redFaults.length === 0,
+      detail:
+        redFaults.slice(0, 3).join("; ") ||
+        "create --json drops top-level path; show, comment and arggon_create keep theirs",
+    });
+    if (redFaults.length > 0) {
+      throw new ReplicaRefusal(
+        "t3-defect-not-reproduced",
+        `the patched setup commit does not reproduce T3's defect: ${redFaults.slice(0, 3).join("; ")}`,
+      );
+    }
+  }
 
   const porcelain = run(replicaDir, "git", ["status", "--porcelain"]).stdout.trim();
   checks.push({
@@ -443,18 +634,19 @@ export function buildReplica(options: ReplicaOptions): ReplicaAudit {
     );
   }
 
-  const itemRel = T1_ITEM_REL;
+  const itemRel = taskItemRel(task);
   const itemBytes = readFileSync(join(replicaDir, itemRel), "utf8");
   const claimable =
     /^status: todo$/m.test(itemBytes) &&
     !/^assignee: (?!null)/m.test(itemBytes) &&
     /## Acceptance/.test(itemBytes);
   checks.push({
-    name: "T1 claimable (todo, unassigned, live acceptance)",
+    name: "task item claimable (todo, unassigned, live acceptance)",
     ok: claimable,
     detail: itemRel,
   });
-  if (!claimable) throw new ReplicaRefusal("harness-fault", "T1 is not claimable in the replica");
+  if (!claimable)
+    throw new ReplicaRefusal("harness-fault", `${task} is not claimable in the replica`);
 
   // 7. Leakage pre-check (spec § Leakage audit): the marker grep guards the
   //    reduced arms; the uncut control arm legitimately carries the markers
@@ -562,4 +754,45 @@ function replaceInEntry(text: string, at: number, rules: Array<[RegExp, string]>
 export function disposeReplica(parentDir: string, runId: string, keep: boolean): void {
   if (keep) return;
   rmSync(join(parentDir, runId), { recursive: true, force: true });
+}
+
+/**
+ * Model-free identity-leak check (spec § Replica isolation, item 7): run one
+ * `comment` and one `handoff` through the replica's kernel under the session's
+ * exact allow-list env — the path whose output echoed the replica's git
+ * identity into the transcript in pilot attempt 1 — and require both commands
+ * to succeed and the two-tier transcript audit to read their combined output
+ * clean of every experiment token.
+ */
+export function identityLeakAudit(input: {
+  itemId: string;
+  cwd: string;
+  makerEnv: NodeJS.ProcessEnv;
+  runCommand: (
+    args: string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+  ) => { status: number | null; stdout: string; stderr: string };
+}): { faults: string[]; output: string } {
+  const faults: string[] = [];
+  const calls: Array<[string, string[]]> = [
+    [
+      "comment",
+      ["comment", input.itemId, "scope check: the claim's evidence is recorded in the item body"],
+    ],
+    ["handoff", ["handoff", input.itemId, "--next", "review the recorded evidence first"]],
+  ];
+  const pieces: string[] = [];
+  for (const [name, args] of calls) {
+    const proc = input.runCommand(args, input.cwd, input.makerEnv);
+    pieces.push(proc.stdout, proc.stderr);
+    if (proc.status !== 0) {
+      faults.push(
+        `identity check: arggon ${name} exited ${proc.status}: ${(proc.stderr || proc.stdout).trim().slice(0, 160)}`,
+      );
+    }
+  }
+  const audit = auditTranscript({ text: pieces.join("\n"), leakSpans: [], markers: [] });
+  faults.push(...audit.faults);
+  return { faults, output: pieces.join("\n") };
 }

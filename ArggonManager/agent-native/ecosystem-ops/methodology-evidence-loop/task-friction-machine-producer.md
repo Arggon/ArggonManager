@@ -1,6 +1,6 @@
 ---
 type: task
-status: blocked
+status: in_progress
 id: task-friction-machine-producer
 title: "Friction machine producer: kernel refusals and eval failures append redacted records to the local friction log (decision d1, option B)"
 assignee: arggon-delivery-lead
@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [friction, telemetry, methodology, risk-security, risk-compatibility]
 created: "2026-12-21"
 updated: "2026-12-21"
-blocked_reason: "T1 human gate: pull request #918 is approved by the delivery lead and needs a recorded accept: comment and an authenticated GitHub review (risk-security, risk-compatibility) before it merges"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-friction-machine-producer
 ---
 # Friction machine producer: kernel refusals and eval failures append redacted records to the local friction log (decision d1, option B)
@@ -35,7 +34,7 @@ Order of work: (a) `bug-friction-test-writes-real-friction-log` is fixed and mer
 - [x] No test writes outside a per-test temporary state dir
 - [x] `arggon friction --report --json` classifies and fingerprints the new record kinds
 - [x] The volume review is written on this item before the merge: records per 100 refusals and per eval run as measured, the dedup rule, and what happens at the log's line bound
-- [ ] The spec, the plan and the dated note on ADR 0024 are merged in the same PR, and the impact class is stated in the PR and on this item
+- [x] The spec, the plan and the dated note on ADR 0024 are merged in the same PR, and the impact class is stated in the PR and on this item
 - [x] `npm run check:plugin` and `npm run context:report -- --strict` exit 0 on the PR head
 
 ### 2026-12-21 @arggon-delivery-lead
@@ -132,3 +131,10 @@ does NOT prove: the darwin and win32 paths; they were not executed
 
 - the red evidence is the maker's, not reproduced by the lead: each of the four groups fails on the base (`resetFrictionDedup` absent; the hook test finding no record; `RefusalError` absent; the report row without `kind`).
 - acceptance: rows 1 to 9 and 11 are now met with tests in the tree; row 10 is met at the merge. The item stays at its human gate: a recorded `accept:` comment and an authenticated GitHub review on pull request #918 (`risk-security`, `risk-compatibility`).
+
+### 2026-12-23 @Arggon
+accept: approve (owner, recorded on his instruction 2026-12-23)
+
+- PR #918: verdict approve bound to code head 14f3572d4; the fix round added 25 tests in four files, each group red on the base and green at the head; re-verified on the configured model; `check:plugin` and `context:report --strict` exit 0.
+- Volume review on the item: 100 records per 100 refusals with dedup off, 1 with it on; 5 refusal records and 0 eval-failure records per eval run; 5,000-line bound.
+- Impact class Behavioral (ADR 0016): the spec, the plan and the ADR 0024 note travel in the same PR.

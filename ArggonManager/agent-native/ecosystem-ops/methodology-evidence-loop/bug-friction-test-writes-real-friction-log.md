@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [tests, friction]
 created: "2026-12-20"
 updated: "2026-12-21"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-friction-test-writes-real-friction-log
 ---
 <!--
   Placement (v0): ArggonManager/agent-native/ecosystem-ops/methodology-evidence-loop/bug-friction-test-writes-real-friction-log.md

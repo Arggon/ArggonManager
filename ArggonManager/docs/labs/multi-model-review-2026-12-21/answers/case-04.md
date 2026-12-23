@@ -1,0 +1,6 @@
+<!-- rc=0 secs=123 -->
+verdict: request-changes
+objection: In ArggonManager/docs/specs/spec-friction-capture-020.md:222-223 (diff 988-989), the acceptance criterion says a missing `gh` degrades tier `b` to tier `a`. Tier B is the prefilled-URL tier that needs no `gh` and must still emit its URL with no `gh` on PATH (spec line 139, diff 905; plan-friction-capture-018.md:54-56, diff 717-719). This forces a silent downgrade that contradicts the tier-B contract, plan T4's acceptance, and ADR 0024 §1's stage-1 tier-B output, so the spec cannot be implemented and tested as written. Remove the downgrade or restrict it to tier C, which stage 1 does not ship.
+findings:
+1. ArggonManager/docs/plans/plan-friction-capture-018.md:61,69-70,73-76 (diff 724,732-733,736-739): T5 still claims `doctor --json` gains the friction block while T6 owns doctor reporting, and T6's acceptance names neither sole ownership nor a doctor test, reopening the N1/M2 ownership ambiguity.
+2. ArggonManager/docs/explorations/exploration-adopter-feedback-channel-024.md:240-241 (diff 465-466): Round 8 still says stage 2 ships the human-gated publish output, while ArggonManager/docs/adr/0024-adopter-friction-channel.md:67-71 (diff 73-77) and the contract place tier-A/tier-B output in stage 1.

@@ -53,6 +53,8 @@ A role is defined by **what it decides**, never by the artifacts it touches (ADR
 
 The **id names the role**, never the software title and never the process verb (ADR 0021 §6.2a′): the rename landed with `orphaned` detection and the checksum-guarded reap as its precondition, so a role's id, its contract and its file name are one thing. These ids are also what permissions, the plugin manifests and the gate's dispatch matcher point at — and what an adopter's tree materializes, where an edited file is kept and never overwritten (`agents.md` §Prerequisites).
 
+The **reviewer and verifier roles may run on another model family** through an opt-in per-role `model` (`task-reviewer-per-role-model`, owner decision d7; Behavioral per ADR 0016): the templates accept an optional `model:` line with **no default value in the template** — an adopter with no model configured gets byte-identical generated agent files — and a repository opts in through OpenCode's own per-agent config (`agents.<agent-id>.model`, rendered by `arggon init` into the generated agent frontmatter; invalid values rejected at parse/init). This repository sets `agents.arggon-standards-reviewer.model` to `opencode-go/deepseek-v4.1-flash`, a second family (reversible default, not a decision). **The verdict stays the delivery lead's**; the pre-registered adoption measure is coverage of **≥ 27 of 30 reviews carried by the second family** with **every finding adjudicated by execution on `main`** (a shortfall is recorded with its n and named under-covered, never a pass).
+
 Two boundaries this makes explicit, because the roles otherwise blur (ADR 0021 §6.1):
 
 <!-- arggon:excerpt start: priority -->
@@ -191,6 +193,20 @@ reviewed: abc1234
 ```
 
 `reviewed:` takes a 7–40 character hexadecimal commit id (short or full, case-insensitive) in the same dated comment as the verdict; only its first occurrence counts. A verdict with no `reviewed:` line remains readable but is **unbound**: it records no revision, so sync cannot show that it still covers the PR head.
+
+**The verdict carries the verifier's evidence.** Below the `verdict:` and `reviewed:` lines, a verdict comment carries the verifier's evidence blocks verbatim — one per probe — in the verifier's existing output contract (`### <what it proves>`, `command:`, `expected:`, `observed:`, `exit:`, `does NOT prove:`). The lead pastes them; it does not retype, summarize or edit them. When no verifier ran, the verdict says so in one line. Evidence under the verdict is what lets a verdict be checked later, and `npm run loop:report` counts it by lines that start with the grammar tokens. No new format ships, and the verifier still has no tracker write.
+
+```
+### 2026-09-29 @Reviewer
+verdict: approve
+reviewed: abc1234
+### <what it proves>
+command: <the exact command, with the cwd>
+expected: <what the change claims>
+observed: <verbatim output, trimmed>
+exit: <code>
+does NOT prove: <the boundary>
+```
 
 `arggon sync --json` reports the binding separately from the verdict in `reviewFreshness` (per item carrying a verdict): `reviewed_revision`, the PR's current `head_revision`, and `freshness`:
 

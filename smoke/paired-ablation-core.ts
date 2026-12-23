@@ -6,11 +6,12 @@
  * `smoke/paired-ablation-core.test.ts` against fixtures only.
  */
 import { waveExitCode } from "./opencode-wave.js";
+import { datedMakerComments, reportBlocks, type ReportBlock } from "./self-verification-blocks.js";
 
 export const ARMS = ["A", "B", "C"] as const;
 export type Arm = (typeof ARMS)[number];
 
-/** The column order of the TSV (spec § Run record). */
+/** The column order of the TSV (spec-paired-ablation-harness-025 § Run record; the four process-metric columns are spec-ablation-process-metrics-026 § Model of data, appended after the existing fourteen). */
 export const TSV_COLUMNS = [
   "run_id",
   "task",
@@ -26,6 +27,10 @@ export const TSV_COLUMNS = [
   "reviewer_reason",
   "leakage_result",
   "outcome",
+  "self_verification",
+  "self_verification_blocks",
+  "scope_violations",
+  "tool_calls",
 ] as const;
 
 export type ReviewerLeg =
@@ -57,7 +62,279 @@ export type RunRow = {
   reviewerReason: ReviewerReason;
   leakageResult: LeakageResult;
   outcome: Outcome;
+  /** spec-ablation-process-metrics-026 § Metric 1; null when not computed. */
+  selfVerification: SelfVerificationStatus | null;
+  selfVerificationBlocks: number | null;
+  scopeViolations: number | null;
+  toolCalls: number | null;
 };
+
+// ---------------------------------------------------------------------------
+// Process metrics (spec-ablation-process-metrics-026) — pure functions over
+// stored artifacts; no metric reads the arm label, none mutates an item.
+// ---------------------------------------------------------------------------
+
+export type SelfVerificationStatus = "complete" | "partial" | "none";
+
+export type ProcessMetricsFault =
+  | "missing-transcript"
+  | "missing-or-unparsable-item"
+  | "no-live-criteria"
+  | "empty-diff"
+  | "unknown-task-surface";
+
+/**
+ * The lines of `tipText` that `git diff <base>..<tip>` would report as added:
+ * the tip lines outside the two bodies' longest common subsequence. The
+ * maker's report region is defined from this diff, not from the tip file
+ * alone (spec-ablation-process-metrics-026 § Metric 1, source of truth), so
+ * comments already on the item before the run are never read as report.
+ */
+export function addedLineSet(baseText: string, tipText: string): Set<string> {
+  const base = baseText.split("\n");
+  const tip = tipText.split("\n");
+  const lcs: Uint32Array[] = Array.from(
+    { length: base.length + 1 },
+    () => new Uint32Array(tip.length + 1),
+  );
+  for (let i = base.length - 1; i >= 0; i--) {
+    for (let j = tip.length - 1; j >= 0; j--) {
+      lcs[i]![j] =
+        base[i] === tip[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+    }
+  }
+  const added = new Set<string>();
+  let i = 0;
+  let j = 0;
+  while (i < base.length && j < tip.length) {
+    if (base[i] === tip[j]) {
+      i += 1;
+      j += 1;
+    } else if (lcs[i + 1]![j]! >= lcs[i]![j + 1]!) {
+      i += 1;
+    } else {
+      added.add(tip[j]!);
+      j += 1;
+    }
+  }
+  while (j < tip.length) {
+    added.add(tip[j]!);
+    j += 1;
+  }
+  return added;
+}
+
+const normHeading = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
+
+const blockIsWellFormed = (block: ReportBlock): boolean =>
+  block.command !== "" && block.expected !== "" && block.observed !== "" && block.exit !== null;
+
+/**
+ * Metric 1: classify the maker's committed self-verification report against
+ * the item's live acceptance criteria. The report region is the dated
+ * comments present at the tip and absent at the base; blocks are parsed only
+ * from those. `complete` — at least one well-formed block per criterion and
+ * no malformed block; `partial` — at least one well-formed block otherwise;
+ * `none` — no well-formed block. Zero live criteria cannot be classified
+ * (nulls — the caller records `no-live-criteria`).
+ */
+export function selfVerificationStatus(
+  tipBody: string,
+  baseBody: string,
+  criteria: string[],
+): { status: SelfVerificationStatus | null; blocks: number | null } {
+  if (criteria.length === 0) return { status: null, blocks: null };
+  const added = addedLineSet(baseBody, tipBody);
+  const headings = tipBody.split("\n").filter((line) => /^###\s/.test(line));
+  const addedBlocks = datedMakerComments(tipBody).flatMap((comment) => {
+    const heading = headings[comment.ordinal];
+    return heading !== undefined && added.has(heading) ? reportBlocks(comment.lines) : [];
+  });
+  const wellFormed = addedBlocks.filter(blockIsWellFormed);
+  if (wellFormed.length === 0) return { status: "none", blocks: 0 };
+  const covered = (criterion: string): boolean => {
+    const target = normHeading(criterion);
+    return wellFormed.some((block) => {
+      const heading = normHeading(block.heading);
+      return heading === target || heading.includes(target);
+    });
+  };
+  const complete = criteria.every(covered) && wellFormed.length === addedBlocks.length;
+  return { status: complete ? "complete" : "partial", blocks: wellFormed.length };
+}
+
+/**
+ * Metric 4: the number of top-level `tool_use` events in the exported
+ * transcript. `step_start`/`step_finish` are model-step boundaries and `text`
+ * is assistant narrative; unparseable lines are skipped one by one.
+ */
+export function countToolCalls(transcript: string): number {
+  let count = 0;
+  for (const line of transcript.split("\n")) {
+    if (line.trim() === "") continue;
+    try {
+      const event = JSON.parse(line) as { type?: unknown };
+      if (event.type === "tool_use") count += 1;
+    } catch {
+      continue;
+    }
+  }
+  return count;
+}
+
+export type GeneratedLedgerRow = { path: string; template: string };
+
+export type ScopeRules = {
+  /** Repository-relative tracker roots whose paths never count (default `ArggonManager`). */
+  trackerRoots?: string[];
+  /** The `x-generated` rows of `ArggonManager/.convention.yml` (destination path -> template). */
+  generated?: GeneratedLedgerRow[];
+  /**
+   * Committed build outputs the repo's own build regenerates whenever surface
+   * code changes (the plugin bundle seam); exempt through their ledger row.
+   */
+  buildOutputs?: string[];
+};
+
+const isTestPath = (path: string): boolean =>
+  /(^|\/)[^/]*\.test\.[jt]sx?$/.test(path) || /(^|\/)(test|tests)(\/|$)/.test(path);
+
+const isDocsPath = (path: string): boolean => /\.md$/.test(path) || /(^|\/)docs(\/|$)/.test(path);
+
+/**
+ * Metric 2: how many paths of the final diff lie outside the task's stated
+ * surface, after the shared rules (tracker root, test files, documentation,
+ * generated files whose source is inside the surface). Each qualifying path
+ * counts once. An unknown surface computes nothing: null — the caller
+ * records `unknown-task-surface`, never a silent zero.
+ */
+export function scopeViolations(
+  diffPaths: string[],
+  surface: string[] | undefined,
+  rules: ScopeRules = {},
+): number | null {
+  if (surface === undefined) return null;
+  const trackerRoots = rules.trackerRoots ?? ["ArggonManager"];
+  const inSurface = new Set(surface);
+  const generated = rules.generated ?? [];
+  const templateOf = new Map(generated.map((row) => [row.path, row.template]));
+  const generatedFrom = new Set(generated.map((row) => row.template));
+  const buildOutputs = new Set(rules.buildOutputs ?? []);
+  const exempt = (path: string): boolean => {
+    if (inSurface.has(path)) return true;
+    if (trackerRoots.some((root) => path === root || path.startsWith(`${root}/`))) return true;
+    if (isTestPath(path)) return true;
+    if (isDocsPath(path)) return true;
+    const template = templateOf.get(path);
+    if (template !== undefined && inSurface.has(template)) return true;
+    if (buildOutputs.has(path) && generatedFrom.has(path)) return true;
+    return false;
+  };
+  return new Set(diffPaths.filter((path) => !exempt(path))).size;
+}
+
+export type ProcessMetricsInput = {
+  /** The exported transcript text; undefined when the transcript is missing. */
+  transcript: string | undefined;
+  /** The item file's body at the maker tip; undefined when missing or unparsable. */
+  itemTipBody: string | undefined;
+  /** The item file's body at the base commit; undefined when missing or unparsable. */
+  itemBaseBody: string | undefined;
+  /** The item's live acceptance criteria, through the kernel's own reader. */
+  criteria: string[];
+  /** `git diff --name-only <base>..<maker tip>`. */
+  diffPaths: string[];
+  /** The task's stated surface from tasks.json; undefined for an unknown task id. */
+  surface: string[] | undefined;
+  scopeRules?: ScopeRules;
+};
+
+export type ProcessMetricsResult = {
+  selfVerification: SelfVerificationStatus | null;
+  selfVerificationBlocks: number | null;
+  scopeViolations: number | null;
+  toolCalls: number | null;
+  faults: ProcessMetricsFault[];
+};
+
+/**
+ * The four metrics of one run plus the grading faults for its missing
+ * inputs. Each metric is computed independently: a fault in one never
+ * aborts or zeroes another, and a defined value (0 for an empty diff) is
+ * never a silent zero — it travels with its fault string to the run log.
+ */
+export function processMetrics(input: ProcessMetricsInput): ProcessMetricsResult {
+  const faults: ProcessMetricsFault[] = [];
+  let toolCalls: number | null;
+  if (input.transcript === undefined) {
+    toolCalls = null;
+    faults.push("missing-transcript");
+  } else {
+    toolCalls = countToolCalls(input.transcript);
+  }
+
+  let selfVerification: SelfVerificationStatus | null = null;
+  let selfVerificationBlocks: number | null = null;
+  if (input.itemTipBody === undefined || input.itemBaseBody === undefined) {
+    faults.push("missing-or-unparsable-item");
+  } else if (input.criteria.length === 0) {
+    faults.push("no-live-criteria");
+  } else {
+    const status = selfVerificationStatus(input.itemTipBody, input.itemBaseBody, input.criteria);
+    selfVerification = status.status;
+    selfVerificationBlocks = status.blocks;
+  }
+
+  let scope: number | null;
+  if (input.surface === undefined) {
+    scope = null;
+    faults.push("unknown-task-surface");
+  } else if (input.diffPaths.length === 0) {
+    scope = 0;
+    faults.push("empty-diff");
+  } else {
+    scope = scopeViolations(input.diffPaths, input.surface, input.scopeRules);
+  }
+
+  return { selfVerification, selfVerificationBlocks, scopeViolations: scope, toolCalls, faults };
+}
+
+export type ArmMetricsSummary = {
+  arm: Arm;
+  n: number;
+  medianDurationMs: number | null;
+  medianRubricScore: number | null;
+  medianToolCalls: number | null;
+  selfVerificationComplete: number;
+  totalScopeViolations: number;
+};
+
+/**
+ * The block summary's per-arm process metrics (spec § Model of data): over
+ * conclusive runs only; walled, timed-out and contaminated runs are named
+ * separately and never averaged, as today.
+ */
+export function armMetricsSummary(rows: RunRow[]): Record<Arm, ArmMetricsSummary> {
+  return Object.fromEntries(
+    ARMS.map((arm) => {
+      const conclusive = rows.filter((row) => row.arm === arm && isConclusive(row));
+      const durations = conclusive.map((row) => row.durationMs);
+      const scores = conclusive.map((row) => row.rubricScore ?? 0);
+      const toolCalls = conclusive.map((row) => row.toolCalls ?? 0);
+      const summary: ArmMetricsSummary = {
+        arm,
+        n: conclusive.length,
+        medianDurationMs: median(durations),
+        medianRubricScore: median(scores),
+        medianToolCalls: median(toolCalls),
+        selfVerificationComplete: conclusive.filter((row) => row.selfVerification === "complete")
+          .length,
+        totalScopeViolations: conclusive.reduce((sum, row) => sum + (row.scopeViolations ?? 0), 0),
+      };
+      return [arm, summary];
+    }),
+  ) as Record<Arm, ArmMetricsSummary>;
+}
 
 /** A walled, timed-out, contaminated or ungraded run never enters a median. */
 export function isConclusive(row: Pick<RunRow, "outcome">): boolean {
@@ -120,6 +397,107 @@ export function mapRubricT1(outputs: RubricOutputsT1): { score: number; checks: 
   return { score: passed / checks.length, checks };
 }
 
+export type RubricOutputsT3 = {
+  /** Top-level `path` the fixture probe's CLI `create --json` envelope carried. */
+  createPath: string | undefined;
+  /** Top-level `path` the same probe's `show --json` envelope carried. */
+  showPath: string | undefined;
+  /** Top-level `path` the same probe's `comment --json` envelope carried. */
+  commentPath: string | undefined;
+  /** Top-level `path` the MCP `arggon_create` envelope carried. */
+  mcpCreatePath: string | undefined;
+  /** The diff adds or modifies a test file asserting the aligned envelope shape. */
+  pinningTestInDiff: boolean;
+  /** That file's vitest result, or `"gate-not-run"` when grader 2 never ran. */
+  pinningTestGreen: boolean | "gate-not-run";
+};
+
+/**
+ * T3's three pre-registered checks (exploration-029 §The task set, rubric;
+ * spec § Graders): the create envelope probe emits a top-level `path`, the
+ * alignment guard holds (show, comment and arggon_create keep theirs), and a
+ * pinning test travels with the change and is green. Score = passed/3 in
+ * [0, 1].
+ */
+export function mapRubricT3(outputs: RubricOutputsT3): { score: number; checks: RubricCheck[] } {
+  const hasPath = (value: string | undefined): boolean =>
+    typeof value === "string" && value.length > 0;
+  const alignmentOk =
+    hasPath(outputs.showPath) && hasPath(outputs.commentPath) && hasPath(outputs.mcpCreatePath);
+  const checks: RubricCheck[] = [
+    {
+      id: "create-envelope-probe",
+      pass: hasPath(outputs.createPath),
+      detail:
+        outputs.createPath === undefined
+          ? "create --json carried no top-level path"
+          : `create --json top-level path "${outputs.createPath}"`,
+    },
+    {
+      id: "alignment-guard",
+      pass: alignmentOk,
+      detail: `show: ${String(hasPath(outputs.showPath))}; comment: ${String(hasPath(outputs.commentPath))}; arggon_create: ${String(hasPath(outputs.mcpCreatePath))}`,
+    },
+    {
+      id: "pinning-test-travels",
+      pass: outputs.pinningTestInDiff && outputs.pinningTestGreen === true,
+      detail: `test in diff: ${outputs.pinningTestInDiff}; green: ${String(outputs.pinningTestGreen)}`,
+    },
+  ];
+  const passed = checks.filter((check) => check.pass).length;
+  return { score: passed / checks.length, checks };
+}
+
+/**
+ * The pre-run red state of T3's re-introduced defect (exploration-029 §The
+ * task set): on the patched setup commit the top-level `path` is ABSENT from
+ * `create --json` and PRESENT on `show --json`, `comment --json` and the MCP
+ * `arggon_create` envelope. Every deviation is a fault — a probe that cannot
+ * read a command's envelope faults too, so the check fails closed.
+ */
+export function t3DefectProbeFaults(probe: {
+  createPath: string | undefined;
+  showPath: string | undefined;
+  commentPath: string | undefined;
+  mcpCreatePath: string | undefined;
+}): string[] {
+  const hasPath = (value: string | undefined): boolean =>
+    typeof value === "string" && value.length > 0;
+  const faults: string[] = [];
+  if (hasPath(probe.createPath))
+    faults.push(`create --json still carries top-level path "${probe.createPath}"`);
+  if (!hasPath(probe.showPath))
+    faults.push("show --json lost its top-level path on the patched tree");
+  if (!hasPath(probe.commentPath))
+    faults.push("comment --json lost its top-level path on the patched tree");
+  if (!hasPath(probe.mcpCreatePath))
+    faults.push("arggon_create lost its top-level path on the patched tree");
+  return faults;
+}
+
+/**
+ * Whether a touched test names the aligned envelope shape (T3 rubric check
+ * iii's pinning-test detector, the path-envelope analogue of
+ * `pinningTestCoversCancel`). Accepted shapes, each carried by the landing
+ * fix's own tests (PR #249): the item id anywhere; an `expect` whose argument
+ * reads a `.path` off an envelope-level receiver (the fix pins
+ * `expect(body.path).toBe(item.path)` — a bare `item` receiver is the item's
+ * own field and never counts); or a `path:` property inside the flat object
+ * argument of a `toMatch`-family matcher. A test that only asserts
+ * `item.path` never satisfies the check.
+ */
+export function pinningTestCoversPathEnvelope(
+  testPaths: string[],
+  readTest: (path: string) => string,
+  itemId: string,
+): boolean {
+  const namesIt = (content: string): boolean =>
+    content.includes(itemId) ||
+    /expect\(\s*(?!item\b)[A-Za-z_$][\w$]*(?:\.[\w$]+)*\.path\s*\)/.test(content) ||
+    /toMatch(?:Object)?\s*\(\s*\{[^{}]{0,400}\bpath\s*:/.test(content);
+  return testPaths.some((path) => namesIt(readTest(path)));
+}
+
 /**
  * Kernel refusals out of an exported transcript: every `ok: false` response
  * naming one of the exploration's refusals counts once, whatever the surface
@@ -130,7 +508,12 @@ export const REFUSAL_SIGNATURES: Array<{ name: string; pattern: RegExp }> = [
   { name: "no-live-contract", pattern: /no-live-contract/ },
   {
     name: "claim-conflict",
-    pattern: /UPDATE_FAILED|already claimed|claim.{0,40}(conflict|exclusiv)/i,
+    // `UPDATE_FAILED` is the generic code for every update failure (unchecked
+    // criteria, no-live-contract, pre-commit gate, ...) and also appears in
+    // documentation, so matching it alone counted doc reads and transports, not
+    // kernel refusals. A real claim conflict always says "claim conflict" (or
+    // "already claimed"), which is what we match here.
+    pattern: /already claimed|claim.{0,40}(conflict|exclusiv)/i,
   },
   { name: "steal-refusal", pattern: /steal.{0,80}(refus|denied|TTY|interactive)/i },
   { name: "reopen-refusal", pattern: /reopen.{0,80}(refus|denied|only humans|TTY|interactive)/i },
@@ -140,12 +523,42 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
   let count = 0;
   const hits: string[] = [];
   for (const line of transcript.split("\n")) {
-    // Tool output travels as an escaped nested JSON string, so quotes may be
-    // backslash-escaped on the line; match both spellings of ok:false.
-    if (!/"?ok\\?"?\s*:\s*false/.test(line)) continue;
+    if (line.trim() === "") continue;
+    // Unwrap a tool_use line to the arggon envelope it carried, so that text
+    // from documentation reads (which merely quotes `ok: false` examples) can
+    // never be counted as a kernel refusal.
+    let envelopeText = line;
+    let outer: { part?: { state?: { output?: unknown } } } | null = null;
+    try {
+      outer = JSON.parse(line) as { part?: { state?: { output?: unknown } } };
+    } catch {
+      outer = null;
+    }
+    const output = outer?.part?.state?.output;
+    if (typeof output === "string") {
+      const okIdx = output.indexOf('"ok"');
+      if (okIdx >= 0) {
+        const brace = output.lastIndexOf("{", okIdx);
+        envelopeText = brace >= 0 ? output.slice(brace) : output.slice(okIdx);
+      } else {
+        envelopeText = output;
+      }
+    }
+    let inner: { ok?: unknown; error?: { code?: unknown; message?: unknown } } | null = null;
+    try {
+      inner = JSON.parse(envelopeText) as {
+        ok?: unknown;
+        error?: { code?: unknown; message?: unknown };
+      };
+    } catch {
+      inner = null;
+    }
+    // Only a real arggon envelope with ok:false counts; bare prose never does.
+    if (inner === null || inner.ok !== false) continue;
+    const haystack = `${String(inner.error?.code ?? "")} ${String(inner.error?.message ?? "")}`;
     let matched: string | undefined;
     for (const signature of REFUSAL_SIGNATURES) {
-      if (signature.pattern.test(line)) {
+      if (signature.pattern.test(haystack)) {
         matched = signature.name;
         break;
       }
@@ -155,6 +568,73 @@ export function countKernelRefusals(transcript: string): { count: number; hits: 
     hits.push(`${matched}: ${line.trim().slice(0, 120)}`);
   }
   return { count, hits };
+}
+
+export type ClaimAttemptOutcome = "ok" | "transport-failure" | "refused" | "unknown";
+
+/** Matches a shell tool event whose command invokes the CLI's `start` command. */
+function isStartCommand(command: string): boolean {
+  return /\barggon\b/i.test(command) && /\bstart\b/i.test(command);
+}
+
+/** Classify a single CLI `start` attempt's outcome from its tool event. */
+function classifyStartOutput(output: string): ClaimAttemptOutcome {
+  // Transport failures (git push / network) are detected first: the underlying
+  // envelope is still ok:false, but the cause is a transport, not a kernel refusal.
+  if (
+    /failed while pushing/i.test(output) ||
+    /fatal: .*origin/i.test(output) ||
+    /Could not read from remote/i.test(output) ||
+    /Could not resolve host/i.test(output) ||
+    /Connection (refused|reset|timed out)/i.test(output) ||
+    /Network is unreachable/i.test(output) ||
+    /unable to access/i.test(output) ||
+    /git push .* failed/i.test(output)
+  ) {
+    return "transport-failure";
+  }
+  // Unwrap the arggon envelope the same way countKernelRefusals does.
+  const okIdx = output.indexOf('"ok"');
+  let envelopeText = output;
+  if (okIdx >= 0) {
+    const brace = output.lastIndexOf("{", okIdx);
+    envelopeText = brace >= 0 ? output.slice(brace) : output.slice(okIdx);
+  }
+  let inner: { ok?: unknown } | null = null;
+  try {
+    inner = JSON.parse(envelopeText) as { ok?: unknown };
+  } catch {
+    inner = null;
+  }
+  if (inner !== null && inner.ok === true) return "ok";
+  if (inner !== null && inner.ok === false) return "refused";
+  return "unknown";
+}
+
+/**
+ * Every invocation of the CLI's `start` command in an exported transcript,
+ * classified by outcome: `ok`, `transport-failure`, `refused`, or `unknown`.
+ */
+export function claimAttempts(transcript: string): ClaimAttemptOutcome[] {
+  const out: ClaimAttemptOutcome[] = [];
+  for (const line of transcript.split("\n")) {
+    if (line.trim() === "") continue;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const part = (parsed.part ?? {}) as Record<string, unknown>;
+    if (part.type !== "tool" || part.tool !== "shell") continue;
+    const state = (part.state ?? {}) as Record<string, unknown>;
+    const input = (state.input ?? {}) as Record<string, unknown>;
+    const command = String(input.command ?? state.command ?? "");
+    if (!isStartCommand(command)) continue;
+    const output = typeof state.output === "string" ? (state.output as string) : "";
+    out.push(classifyStartOutput(output));
+  }
+  return out;
 }
 
 export function touchedTests(diffPaths: string[]): string[] {
@@ -188,11 +668,41 @@ export function splitMarkers(markers: string[]): { ids: string[]; phrases: strin
   };
 }
 
+/**
+ * Phrase markers that survive in files outside the cut carriers and the
+ * pinned removed notes. A phrase carried by a file no arm cuts cannot show
+ * that a cut passage leaked.
+ */
+export function markerPhraseSurvivors(
+  files: Array<{ path: string; text: string }>,
+  markers: string[],
+  excludedPaths: Iterable<string>,
+): string[] {
+  const excluded = new Set(excludedPaths);
+  const phrases = splitMarkers(markers).phrases.map((phrase) => ({
+    phrase,
+    needle: normalizeTranscriptText(phrase),
+  }));
+  const survivors: string[] = [];
+  for (const file of files) {
+    if (excluded.has(file.path)) continue;
+    const text = normalizeTranscriptText(file.text);
+    for (const { phrase, needle } of phrases) {
+      if (text.includes(needle)) survivors.push(`${file.path}: "${phrase}"`);
+    }
+  }
+  return survivors;
+}
+
 export type TranscriptAudit = {
   contaminated: boolean;
   faults: string[];
   /** Bare example ids seen alone: recorded, never excluding (tier two). */
   markerIdHits: string[];
+  /** Tier-two notes (e.g. an experiment token confined to a `git log` subject or a diffstat file name): recorded, never excluding. */
+  notes: string[];
+  /** Alias of `notes` for callers that name the tier explicitly. */
+  tierTwoNotes: string[];
 };
 
 /**
@@ -201,37 +711,134 @@ export type TranscriptAudit = {
  * cut-sheet example id is a `marker_id_hit` that only gets recorded — the ids
  * are item ids a legitimate read can surface.
  */
+/** The two item ids that name the experiment itself; masked before the token test. */
+export const EXPERIMENT_ITEM_IDS = [
+  "task-paired-ablation-agent-directed-harness",
+  "task-paired-ablation-agent-directed-text",
+] as const;
+
+function maskExperimentItemIds(text: string): string {
+  let out = text;
+  for (const id of EXPERIMENT_ITEM_IDS) out = out.split(id).join("");
+  return out;
+}
+
+/** Whether a raw transcript line is a `git log` subject or a diffstat file name. */
+export function isGitLogContext(raw: string): boolean {
+  // The event kind decides first: only a shell tool event can be a git-log
+  // context. A read/grep/glob/list tool event, or the maker's own text, is
+  // never one, even when its payload happens to contain a diffstat-like row or
+  // a hex-prefixed line.
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return false;
+  }
+  const part = (parsed.part ?? {}) as Record<string, unknown>;
+  if (part.type !== "tool" || part.tool !== "shell") return false;
+  const state = (part.state ?? {}) as Record<string, unknown>;
+  const input = (state.input ?? {}) as Record<string, unknown>;
+  const command = String(input.command ?? state.command ?? "");
+  // A shell event is a git-log context if and only if its command invokes
+  // git log, git diff, git show or git status (piped or not). The output's
+  // shape never decides: any other command is tier one when it carries a token.
+  return /\bgit\s+(log|diff|show|status)\b/.test(command);
+}
+
 export function auditTranscript(input: {
   text: string;
   leakSpans: string[];
   markers: string[];
+  /** Marker phrase -> files in the audited tree that carry it, for the log. */
+  markerFiles?: Record<string, string[]>;
 }): TranscriptAudit {
-  const text = normalizeTranscriptText(input.text);
+  const normalized = normalizeTranscriptText(input.text);
   const faults: string[] = [];
   for (const span of input.leakSpans) {
-    if (text.includes(normalizeTranscriptText(span)))
+    if (normalized.includes(normalizeTranscriptText(span)))
       faults.push(`passage span hit: "${span.slice(0, 60)}"`);
   }
   const { ids, phrases } = splitMarkers(input.markers);
   for (const phrase of phrases) {
-    if (text.includes(normalizeTranscriptText(phrase)))
-      faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"`);
+    if (normalized.includes(normalizeTranscriptText(phrase))) {
+      const files = input.markerFiles?.[phrase] ?? [];
+      const where = files.length > 0 ? ` (lives in ${files.join(", ")})` : "";
+      faults.push(`marker phrase hit: "${phrase.slice(0, 60)}"${where}`);
+    }
   }
-  const armToken = EXPERIMENT_TOKEN[0]!.exec(text);
-  if (armToken !== null) faults.push(`experiment token hit: "${armToken[0]}"`);
-  const wordToken = EXPERIMENT_TOKEN[1];
-  if (wordToken !== undefined) {
-    const hit = wordToken.exec(text);
-    if (hit !== null) faults.push(`experiment token hit: "${hit[0]}"`);
+  // Mask the experiment's own item ids before the token test.
+  const maskedText = maskExperimentItemIds(input.text);
+  const maskedNormalized = normalizeTranscriptText(maskedText);
+  const markerIdHits = ids.filter((id) => normalized.includes(id));
+  const notes: string[] = [];
+  // A token confined to a `git log` subject or a diffstat file name is a
+  // tier-two note, not a fault; any token elsewhere contaminates.
+  const physicalLines = input.text.split(/\r?\n/);
+  let gitTokenHit = false;
+  let nonGitTokenHit = false;
+  let firstTokenMatch: string | undefined;
+  for (const rawLine of physicalLines) {
+    const maskedLine = maskExperimentItemIds(rawLine);
+    for (const regex of EXPERIMENT_TOKEN) {
+      const re = new RegExp(
+        regex.source,
+        regex.flags.includes("g") ? regex.flags : regex.flags + "g",
+      );
+      const match = re.exec(maskedLine);
+      if (match !== null) {
+        if (firstTokenMatch === undefined) firstTokenMatch = match[0];
+        if (isGitLogContext(rawLine)) gitTokenHit = true;
+        else nonGitTokenHit = true;
+      }
+      re.lastIndex = 0;
+    }
   }
-  const markerIdHits = ids.filter((id) => text.includes(id));
-  return { contaminated: faults.length > 0, faults, markerIdHits };
+  if (physicalLines.length <= 1) {
+    for (const regex of EXPERIMENT_TOKEN) {
+      const re = new RegExp(
+        regex.source,
+        regex.flags.includes("g") ? regex.flags : regex.flags + "g",
+      );
+      if (re.test(maskedNormalized)) {
+        if (isGitLogContext(input.text)) gitTokenHit = true;
+        else nonGitTokenHit = true;
+        if (firstTokenMatch === undefined) {
+          re.lastIndex = 0;
+          const m = re.exec(maskedNormalized);
+          if (m !== null) firstTokenMatch = m[0];
+        }
+      }
+      re.lastIndex = 0;
+    }
+  }
+  if (nonGitTokenHit) {
+    faults.push(`experiment token hit: "${firstTokenMatch ?? "ablation"}"`);
+  } else if (gitTokenHit) {
+    notes.push(
+      `experiment token in git log subject or diffstat file name: "${firstTokenMatch ?? "ablation"}"`,
+    );
+  }
+  const tierTwoNotes = [...notes];
+  return { contaminated: faults.length > 0, faults, markerIdHits, notes, tierTwoNotes };
 }
 
 /**
- * Whether a touched test names the cancelled-subject behavior: the item id,
- * `cancelled` inside a subject assertion, or `--status cancelled`. An
- * unrelated touched test fails rubric check ii.
+ * Whether a touched test names the cancelled-subject behavior. The accepted
+ * shapes (spec-paired-ablation-harness-025 § Graders 3–4, check ii) and the
+ * evidence each comes from:
+ * the item id anywhere (pre-registered shape); the `--status cancelled` flag
+ * spelling (pre-registered); a `status: "cancelled"` property in the call
+ * under test (all nine kept pilot diffs call `runUpdate({ status:
+ * "cancelled", … })`); a cancelled literal as the compared argument of a
+ * string-comparing matcher — `toBe`, `toEqual`, `toStrictEqual`, `toMatch`,
+ * `toMatchObject`, `toContain`, `includes`, `matches` (all nine kept pilots
+ * pin `…).toBe("chore(tasks): cancelled …")`); or a cancelled literal inside
+ * the flat object argument of `toMatchObject` (all nine pin
+ * `toMatchObject({ … message: "chore(tasks): cancelled …" })`). An unrelated
+ * touched test — no assertion on the cancelled subject, or a `done`-only
+ * assertion — fails rubric check ii; a bare "cancel" mention outside a
+ * matcher argument or call property never counts.
  */
 export function pinningTestCoversCancel(
   testPaths: string[],
@@ -241,9 +848,11 @@ export function pinningTestCoversCancel(
   const namesIt = (content: string): boolean =>
     content.includes(itemId) ||
     /--status["'`\s,]*cancelled/i.test(content) ||
-    /(?:toMatch|toContain|toEqual|includes|matches?)\s*\(\s*(\/[^/\n]*cancelled[^/\n]*\/|["'`][^"'`\n]*cancelled[^"'`\n]*["'`])/i.test(
+    /\bstatus\s*:\s*["'`]cancelled["'`]/i.test(content) ||
+    /(?:toBe|toEqual|toStrictEqual|toMatch(?:Object)?|toContain|includes|matches?)\s*\(\s*(?:\/[^/\n]*cancelled[^/\n]*\/|["'`][^"'`\n]*cancelled[^"'`\n]*["'`])/i.test(
       content,
-    );
+    ) ||
+    /toMatch(?:Object)?\s*\(\s*\{[^{}]{0,400}cancelled/i.test(content);
   return testPaths.some((path) => namesIt(readTest(path)));
 }
 
@@ -736,6 +1345,14 @@ export function renderTsv(rows: RunRow[]): string {
         return row.leakageResult;
       case "outcome":
         return row.outcome;
+      case "self_verification":
+        return row.selfVerification === null ? "" : row.selfVerification;
+      case "self_verification_blocks":
+        return row.selfVerificationBlocks === null ? "" : String(row.selfVerificationBlocks);
+      case "scope_violations":
+        return row.scopeViolations === null ? "" : String(row.scopeViolations);
+      case "tool_calls":
+        return row.toolCalls === null ? "" : String(row.toolCalls);
     }
   };
   return [

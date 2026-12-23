@@ -5623,6 +5623,73 @@ describe("native release of a dropped claim (bug-unclaim-leaves-worktree-record-
     );
   });
 
+  // d4 review finding c11-f3: the native release used to catch a failed
+  // branch delete in its own inner catch, then still clear and commit the
+  // worktree_path record with `leftoverBranch` — while the CLI release lets
+  // the failure reach the outer per-candidate catch and leaves the record.
+  // Aligned: a branch-delete failure is reported on BOTH surfaces and neither
+  // clears nor commits the record.
+  it("d4 c11-f3: branch-delete failure keeps the record, reports failed on both surfaces, and matches the CLI", async () => {
+    const nativeDir = seedGitTree("arggon-relfail-a-");
+    const cliDir = seedGitTree("arggon-relfail-b-");
+    const build = async (dir: string) => {
+      const { domain } = fakeDomain(dir);
+      const defs = worktreeDefinitions(dir, domain);
+      const started = await tool(defs, "start").execute(
+        { id: "task-rate-limit", assignee: "smoke" },
+        { sessionID: "ses_a" },
+      );
+      const worktreePath = String((started.output as { worktreePath?: unknown }).worktreePath);
+      git(dir, ["merge", "--no-ff", "feat/task-rate-limit", "-m", "Merge claim (stubbed)"]);
+      await tool(defs, "update").execute(
+        { id: "task-rate-limit", status: "todo" },
+        { sessionID: "ses_a" },
+      );
+      // A branch lock makes `git branch -D` refuse AFTER the worktree removal
+      // succeeded (the race the catch exists for), on both surfaces alike.
+      const lock = join(dir, ".git", "refs", "heads", "feat", "task-rate-limit.lock");
+      mkdirSync(dirname(lock), { recursive: true });
+      writeFileSync(lock, "", "utf8");
+      return { defs, worktreePath };
+    };
+    const { defs: nativeDefs, worktreePath: nativeWorktree } = await build(nativeDir);
+    await build(cliDir);
+
+    const cliProc = runCliJson(
+      ["cleanup", "--release", "task-rate-limit", "--json", "--no-gh"],
+      cliDir,
+    );
+    expect(cliProc.status, cliProc.stderr).toBe(0);
+
+    const native = await tool(nativeDefs, "cleanup").execute(
+      { release: "task-rate-limit" },
+      { sessionID: "ses_a" },
+    );
+    const nativeEnvelope = native.output as Record<string, unknown>;
+
+    const released = nativeEnvelope.released as Array<Record<string, unknown>>;
+    const failed = released.filter((action) => action.action === "failed");
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({ id: "task-rate-limit", action: "failed" });
+    expect(String(failed[0].error)).toContain("cannot lock ref");
+    expect(failed[0].leftoverBranch).toBeUndefined();
+    expect(nativeEnvelope.failures).toEqual([`task-rate-limit: ${String(failed[0].error)}`]);
+    expect(released.map((action) => action.action)).not.toContain("cleared worktree_path");
+    // The record survives, no tracker commit is made, and the branch stays.
+    expect(nativeEnvelope.commit).toBeUndefined();
+    expect(itemData(nativeDir, "task-rate-limit").worktree_path).toBe(resolve(nativeWorktree));
+    expect(gitOut(nativeDir, ["branch", "--list", "feat/task-rate-limit"])).toContain(
+      "feat/task-rate-limit",
+    );
+    expect(existsSync(nativeWorktree)).toBe(false);
+
+    const normalize = (envelope: Record<string, unknown>, dir: string): unknown =>
+      JSON.parse(JSON.stringify(envelope).split(dir).join("<ROOT>")) as Record<string, unknown>;
+    expect(normalize(nativeEnvelope, nativeDir)).toEqual(
+      normalize(JSON.parse(cliProc.stdout) as Record<string, unknown>, cliDir),
+    );
+  });
+
   // The release arm's own stale-record shape
   // (bug-cleanup-release-stale-record-wedge): the prune arm learned this in
   // bug-cleanup-stuck-when-worktree-dir-gone, but the release arm still asked

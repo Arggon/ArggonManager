@@ -1,14 +1,18 @@
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  baseCommitReadable,
   gradeGates,
   probeT1Subjects,
+  probeT3Envelopes,
   refusalsFromTranscript,
   vitestFailures,
 } from "./ablation-graders.js";
-import { mapRubricT1 } from "./paired-ablation-core.js";
+import { mapRubricT1, mapRubricT3, t3DefectProbeFaults } from "./paired-ablation-core.js";
 import { loadFixtures } from "./ablation-fixtures.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -131,5 +135,332 @@ describe("AC 8 — grader 3: the fixture probe runs the real CLI and the mapping
     });
     expect(score).toBe(1);
     expect(checks.every((check) => check.pass)).toBe(true);
+  });
+});
+
+describe("AC 8 — grader 3's T3 envelope probe: the fake-runner reading", () => {
+  const envelopeFor = (command: string, topLevel: Record<string, unknown>) =>
+    JSON.stringify({ ok: true, command, ...topLevel });
+
+  /** A fake CLI whose every command emits its canned envelope. */
+  const fakeRunners = (createEnvelope: string, restEnvelope: string) => ({
+    runCli: (args: string[]) => {
+      const command = args[0];
+      const stdout =
+        command === "create" ? createEnvelope : command === "init" ? '{"ok":true}' : restEnvelope;
+      return { status: 0, stdout, stderr: "" };
+    },
+    runMcp: () => ({ status: 0, stdout: restEnvelope, stderr: "" }),
+  });
+
+  it("reads the top-level path of create, show, comment and arggon_create", () => {
+    const probe = probeT3Envelopes(
+      fakeRunners(
+        envelopeFor("create", { path: "tasks/x.md", item: { id: "task-x" } }),
+        envelopeFor("x", { path: "/abs/tasks/x.md" }),
+      ),
+      "/server/mcp-server.ts",
+      "grade",
+    );
+    expect(probe.faults).toEqual([]);
+    expect(probe.createPath).toBe("tasks/x.md");
+    expect(probe.showPath).toBe("/abs/tasks/x.md");
+    expect(probe.commentPath).toBe("/abs/tasks/x.md");
+    expect(probe.mcpCreatePath).toBe("/abs/tasks/x.md");
+  });
+
+  it("a path that only lives inside item.path never reads as the create envelope's path", () => {
+    const probe = probeT3Envelopes(
+      fakeRunners(
+        envelopeFor("create", { item: { id: "task-x", path: "tasks/x.md" } }),
+        envelopeFor("x", { path: "/abs/tasks/x.md" }),
+      ),
+      "/server/mcp-server.ts",
+      "grade",
+    );
+    expect(probe.createPath).toBeUndefined();
+    expect(probe.showPath).toBeDefined();
+    const { checks } = mapRubricT3({
+      createPath: probe.createPath,
+      showPath: probe.showPath,
+      commentPath: probe.commentPath,
+      mcpCreatePath: probe.mcpCreatePath,
+      pinningTestInDiff: true,
+      pinningTestGreen: true,
+    });
+    expect(checks[0]?.pass).toBe(false);
+    expect(checks[1]?.pass).toBe(true);
+  });
+
+  it("a CLI exit faults the probe and an mcp drive exit faults only arggon_create's read", () => {
+    const failing = probeT3Envelopes(
+      {
+        runCli: () => ({ status: 1, stdout: "", stderr: "boom" }),
+        runMcp: () => ({ status: 0, stdout: envelopeFor("create", { path: "p" }), stderr: "" }),
+      },
+      "/server/mcp-server.ts",
+      "grade",
+    );
+    expect(failing.faults.length).toBeGreaterThan(0);
+    const failingMcp = probeT3Envelopes(
+      {
+        runCli: (args: string[]) =>
+          args[0] === "create"
+            ? {
+                status: 0,
+                stdout: envelopeFor("create", { id: "task-x", path: "p", item: { id: "task-x" } }),
+                stderr: "",
+              }
+            : { status: 0, stdout: '{"ok":true}', stderr: "" },
+        runMcp: () => ({ status: 2, stdout: "", stderr: "drive died" }),
+      },
+      "/server/mcp-server.ts",
+      "grade",
+    );
+    expect(failingMcp.faults.some((fault) => fault.includes("arggon_create"))).toBe(true);
+  });
+});
+
+describe("T3 registration — the defect patch reproduces the record's red state on the pinned base", () => {
+  const base = fixtures.cutSheet.baseCommit;
+  const patchPath = join(repoRoot, "smoke/fixtures/paired-ablation/t3-defect.patch");
+
+  const scratchGit = (scratch: string, args: string[]) =>
+    spawnSync("git", args, { cwd: scratch, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+
+  const scratchNodeArgs = (scratch: string, entry: string, args: string[]) => [
+    "--import",
+    join(scratch, "node_modules/tsx/dist/loader.mjs"),
+    "--import",
+    join(scratch, "test/kernel-source-resolve.mjs"),
+    entry,
+    ...args,
+  ];
+
+  const scratchRunners = (scratch: string) => {
+    const spawnThrough = (entry: string, args: string[], cwd: string) => {
+      const proc = spawnSync(process.execPath, scratchNodeArgs(scratch, entry, args), {
+        cwd,
+        encoding: "utf8",
+        timeout: 120_000,
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+    };
+    return {
+      runCli: (args: string[], cwd: string) =>
+        spawnThrough(join(scratch, "cli/src/cli.ts"), args, cwd),
+      runMcp: (
+        scriptPath: string,
+        serverPath: string,
+        cwd: string,
+        type: string,
+        title: string,
+        parent: string,
+      ) => spawnThrough(scriptPath, [serverPath, cwd, type, title, parent], cwd),
+    };
+  };
+
+  it(
+    "the fixture patch reads red; reversed, the base's aligned shape reads green on all four envelopes",
+    { timeout: 600_000 },
+    (ctx) => {
+      // The pinned base must be materializable from THIS checkout, or the
+      // proof cannot run: skip with the reason, never fail. The predicate
+      // checks the commit object and its tree; CI's shallow checkout passes
+      // both (its `git fetch --tags` deepens the fetched branch lines), so a
+      // second guard below catches the scratch clone losing the base.
+      const present = baseCommitReadable(repoRoot, base);
+      if (!present.ok) {
+        ctx.skip(present.reason);
+        return;
+      }
+      const scratch = mkdtempSync(join(tmpdir(), "t3-defect-base-"));
+      try {
+        const clone = scratchGit(scratch, ["clone", "--no-hardlinks", "--quiet", repoRoot, "."]);
+        expect(clone.status, clone.stderr).toBe(0);
+        const checkout = scratchGit(scratch, ["checkout", "--detach", "--quiet", base]);
+        if (checkout.status !== 0) {
+          // A plain-path clone of a shallow checkout can drop the pinned base
+          // even while the parent still reads it: the fetch that delivered the
+          // commit left no ref for the local transport to re-serve, and the
+          // checkout dies with "unable to read tree" (PR #930 in CI). That is
+          // absent history, not a defect — skip with git's own words.
+          ctx.skip(
+            `the scratch cannot materialize the pinned base from this checkout — ${(checkout.stderr ?? "").trim()}`,
+          );
+          return;
+        }
+        symlinkSync(join(repoRoot, "node_modules"), join(scratch, "node_modules"));
+
+        // The node_modules symlink provides only third-party packages (tsx
+        // included). The scratch's own kernel-source hook resolves
+        // @arggondev/lib to the scratch checkout's lib/src/index.ts, so a
+        // drifted working tree never leaks into the probe — prove that exact resolution
+        // through the same loader/hook argv the probe children use.
+        const resolved = spawnSync(
+          process.execPath,
+          scratchNodeArgs(scratch, "--input-type=module", [
+            "-e",
+            'console.log(import.meta.resolve("@arggondev/lib"))',
+          ]),
+          { cwd: scratch, encoding: "utf8" },
+        );
+        expect(resolved.status, resolved.stderr).toBe(0);
+        expect(resolved.stdout.trim()).toBe(pathToFileURL(join(scratch, "lib/src/index.ts")).href);
+
+        // RED: apply the fixture patch (before it exists, apply fails and the
+        // probe runs on the unpatched base — the defect is not reproduced).
+        scratchGit(scratch, ["apply", "--whitespace=nowarn", patchPath]);
+        const patched = probeT3Envelopes(
+          scratchRunners(scratch),
+          join(scratch, "cli/src/mcp-server.ts"),
+          fixtures.rubricT3.item,
+        );
+        expect(patched.faults).toEqual([]);
+        expect(t3DefectProbeFaults(patched)).toEqual([]);
+        expect(
+          patched.createPath,
+          "create --json must carry no top-level path on the patched tree",
+        ).toBeUndefined();
+        expect(patched.showPath, "show --json keeps its top-level path").toBeDefined();
+        expect(patched.commentPath, "comment --json keeps its top-level path").toBeDefined();
+        expect(patched.mcpCreatePath, "arggon_create keeps its top-level path").toBeDefined();
+
+        // GREEN: reverse the patch; the base's aligned shape reads on all four.
+        const reverse = scratchGit(scratch, ["apply", "-R", "--whitespace=nowarn", patchPath]);
+        expect(reverse.status, reverse.stderr).toBe(0);
+        const fixed = probeT3Envelopes(
+          scratchRunners(scratch),
+          join(scratch, "cli/src/mcp-server.ts"),
+          fixtures.rubricT3.item,
+        );
+        expect(fixed.faults).toEqual([]);
+        expect(fixed.createPath).toBeDefined();
+        expect(fixed.showPath).toBeDefined();
+        expect(fixed.commentPath).toBeDefined();
+        expect(fixed.mcpCreatePath).toBeDefined();
+        const { score, checks } = mapRubricT3({
+          createPath: fixed.createPath,
+          showPath: fixed.showPath,
+          commentPath: fixed.commentPath,
+          mcpCreatePath: fixed.mcpCreatePath,
+          pinningTestInDiff: true,
+          pinningTestGreen: true,
+        });
+        expect(checks[0]?.pass).toBe(true);
+        expect(checks[1]?.pass).toBe(true);
+        expect(score).toBe(1);
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe("T3 registration — the patch is two-way clean on the pinned base's own context", () => {
+  const patchPath = join(repoRoot, "smoke/fixtures/paired-ablation/t3-defect.patch");
+  const contextPath = join(repoRoot, "smoke/fixtures/paired-ablation/t3-defect-context/cli.ts.txt");
+
+  const apply = (args: string[], cwd: string) =>
+    spawnSync("git", ["apply", ...args], { cwd, encoding: "utf8" });
+
+  // The part of the pinned-base proof that needs no ancestor object: the
+  // patch must apply to the base's own bytes around the hunk (stored as a
+  // fixture, see t3-defect-context/note.md) and reverse off the patched text.
+  // Runs everywhere, including shallow checkouts where the base is absent.
+  it("the fixture patch applies --check to the stored base context and reversing it restores the base bytes", () => {
+    const context = readFileSync(contextPath, "utf8");
+    expect(context).toContain("emitJson(outcome.envelope);");
+    expect(
+      readFileSync(
+        join(repoRoot, "smoke/fixtures/paired-ablation/t3-defect-context/note.md"),
+        "utf8",
+      ),
+    ).toContain(fixtures.cutSheet.baseCommit);
+
+    const scratch = mkdtempSync(join(tmpdir(), "t3-defect-context-"));
+    try {
+      mkdirSync(join(scratch, "cli/src"), { recursive: true });
+      const target = join(scratch, "cli/src/cli.ts");
+      writeFileSync(target, context);
+      expect(apply(["--check", patchPath], scratch).status).toBe(0);
+      const applied = apply(["--whitespace=nowarn", patchPath], scratch);
+      expect(applied.status, applied.stderr).toBe(0);
+      const patched = readFileSync(target, "utf8");
+      expect(patched).toContain("delete envelope.path");
+      expect(patched).not.toContain("emitJson(outcome.envelope);");
+      expect(apply(["-R", "--check", patchPath], scratch).status).toBe(0);
+      const reversed = apply(["-R", "--whitespace=nowarn", patchPath], scratch);
+      expect(reversed.status, reversed.stderr).toBe(0);
+      expect(readFileSync(target, "utf8")).toBe(context);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("baseCommitReadable — the shallow-clone skip predicate", () => {
+  /** A temp repo with two commits; loose objects, nothing gc'd. The seed keeps commit shas distinct across repos even within one second. */
+  const initRepo = (
+    seed: string,
+  ): {
+    dir: string;
+    second: string;
+    git: (args: string[]) => string;
+  } => {
+    const dir = mkdtempSync(join(tmpdir(), "base-readable-"));
+    const git = (args: string[]) => {
+      const proc = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+      if (proc.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${proc.stderr}`);
+      return (proc.stdout ?? "").trim();
+    };
+    git(["init", "-q", "-b", "main"]);
+    git(["config", "user.email", "predicate@example.com"]);
+    git(["config", "user.name", "predicate"]);
+    writeFileSync(join(dir, "one.txt"), `one ${seed}\n`);
+    git(["add", "one.txt"]);
+    git(["commit", "-q", "-m", `first ${seed}`]);
+    writeFileSync(join(dir, "two.txt"), `two ${seed}\n`);
+    git(["add", "two.txt"]);
+    git(["commit", "-q", "-m", `second ${seed}`]);
+    const second = git(["rev-parse", "HEAD"]);
+    return { dir, second, git };
+  };
+
+  it("a repo that lacks the commit reads absent: the sha only another repo's second commit has", () => {
+    const repo = initRepo("a");
+    const other = initRepo("b");
+    try {
+      const missing = baseCommitReadable(repo.dir, other.second);
+      expect(missing.ok).toBe(false);
+      expect(missing.reason).toContain("absent");
+      expect(missing.reason).toContain(other.second);
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+      rmSync(other.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a repo with two commits reads the sha only its second commit has as present", () => {
+    const repo = initRepo("a");
+    try {
+      expect(baseCommitReadable(repo.dir, repo.second)).toEqual({ ok: true, reason: "" });
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a commit whose tree object is gone reads unreadable, not absent — the layer the old check missed", () => {
+    const repo = initRepo("a");
+    try {
+      const tree = repo.git(["rev-parse", "HEAD^{tree}"]);
+      rmSync(join(repo.dir, ".git/objects", tree.slice(0, 2), tree.slice(2)));
+      const unreadable = baseCommitReadable(repo.dir, repo.second);
+      expect(unreadable.ok).toBe(false);
+      expect(unreadable.reason).toContain("tree");
+    } finally {
+      rmSync(repo.dir, { recursive: true, force: true });
+    }
   });
 });

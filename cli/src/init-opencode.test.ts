@@ -16,6 +16,7 @@ import {
   arggonVersion,
   findOpenCodeConfig,
   generatedYamlMarker,
+  renderGeneratedDoc,
   stampGeneratedContent,
 } from "./docs.js";
 // Ordering assertions go through assertOrder, never a bare `indexOf`
@@ -319,13 +320,18 @@ describe("opencode seam: fresh init", () => {
     // This tree's shipped seam IS the template's rendered bytes (marker
     // inserted by `stampGeneratedContent`), so the grant above is the one this
     // repo's own verifier sessions load — not merely what new adopters get.
+    // Render through the real path so the optional `{{AGENT_MODEL_LINE}}`
+    // placeholder resolves exactly as `arggon init` would (task-reviewer-per-
+    // role-model); the verifier has no model configured in this repo.
     const seam = readFileSync(join(repoRoot, ".opencode/agents/arggon-verifier.md"), "utf8");
     expect(seam).toBe(
-      stampGeneratedContent(
-        ".opencode/agents/arggon-verifier.md",
-        "opencode/agents/arggon-verifier.md",
-        template,
-      ),
+      renderGeneratedDoc({
+        templatesDir: join(repoRoot, "templates"),
+        root: repoRoot,
+        template: "docs/opencode/agents/arggon-verifier.md",
+        dest: ".opencode/agents/arggon-verifier.md",
+        projectName: "ArggonManager",
+      }),
     );
   });
 
@@ -1320,5 +1326,27 @@ describe("friction trigger in the generated agent files (ADR 0024 §2)", () => {
     );
     expect(capture.status).toBe(0);
     expect(JSON.parse(capture.stdout)).toMatchObject({ optedOut: true });
+  });
+});
+
+describe("verdict carries the verifier's evidence (task-verdict-carries-verifier-evidence)", () => {
+  const LEAD = ".opencode/agents/arggon-delivery-lead.md";
+
+  it("the rendered lead agent file carries the verdict evidence duty", () => {
+    const dir = tempDir();
+    runInit({ dir, force: false });
+    const lead = readFileSync(join(dir, ...LEAD.split("/")), "utf8").replace(/\s+/g, " ");
+    expect(lead).toContain("When you post the verdict, paste the verifier's evidence");
+    expect(lead).toContain("blocks verbatim below the `verdict:` and `reviewed:` lines");
+    expect(lead).toContain("one per probe");
+    expect(lead).toContain("`### <what it proves>`, `command:`, `expected:`");
+    expect(lead).toContain("`observed:`, `exit:`, `does NOT prove:`");
+    expect(lead).toContain("paste, do not retype, summarize");
+    expect(lead).toContain("or edit them");
+    expect(lead).toContain("when no verifier ran, say so in one line");
+    expect(lead).toContain("`npm run loop:report` counts");
+    expect(lead).toContain("lines that start with the grammar tokens");
+    expect(lead).toContain("No new format, and the");
+    expect(lead).toContain("verifier still has no tracker write");
   });
 });

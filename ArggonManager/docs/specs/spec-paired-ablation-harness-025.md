@@ -34,6 +34,7 @@ copied into the repo or committed**.
 
 ```bash
 npm run smoke:opencode:ablation -- --task T1 --arm B --trial 1 --dry-run   # build + audit a replica, no dispatch
+npm run smoke:opencode:ablation -- --task T3 --arm A --dry-run             # build + audit a T3 replica (defect patch applied, probe required red), no dispatch
 npm run smoke:opencode:ablation -- --preflight                              # pinned-order model probe, writes the run log
 npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # one task block: pre-flight, batch of 3, TSV
 ```
@@ -141,8 +142,29 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   the replica tree differs from the base exactly by the pinned files (empty
   `git status --porcelain` after application; `git diff <setup-commit>..<final>` names
   no carrier file).
-- **Experiment notes are removed identically in every arm from a pinned list.** At
-  `--pin --base <sha>` the harness scans the base's tracked files — outside the nine
+- **The registered task set carries T3 beside T1 (exploration-paired-ablation-re-registration-029
+  §The task set).** `smoke/fixtures/paired-ablation/tasks.json` records each registered
+  task's item id and stated surface (T3: `cli/src/cli.ts`, `cli/src/mcp-server.ts`), and
+  `--task T1|T3` selects the task through the whole harness: the stamped maker prompt
+  (one byte-identical constant per task), the replica's stamped item, the graders' rubric
+  and the TSV `task` column. T3's defect is re-introduced at the pinned base: the setup
+  commit of every arm applies `smoke/fixtures/paired-ablation/t3-defect.patch` beside the
+  arm cut — the top-level `path` leaves the CLI's `create --json` envelope emission in
+  `cli/src/cli.ts`, while `show --json`, `comment --json` and the MCP `arggon_create`
+  envelope keep theirs (at the pinned base the shared envelope that carries
+  `arggon_create`'s `path` is assembled outside the two files the historical fix touched,
+  and removing it there would break the red state the probe requires) — and stamps the
+  pinned item copy `smoke/fixtures/paired-ablation/t3-item.md` (sanitized: `status: todo`,
+  no assignee, the two acceptance rows unticked) over
+  `ArggonManager/arggon-manager/cli/story-github/bug-create-path-envelope.md`.
+  Immediately after the setup commit and before any maker runs, the builder runs the T3
+  envelope probe against the patched tree through the replica's own CLI and MCP server
+  source and requires red — top-level `path` absent from `create --json` and present on
+  `show --json`, `comment --json` and `arggon_create`; a probe that reads green (or
+  cannot read an envelope) refuses the replica (`t3-defect-not-reproduced`, exit 1)
+  before the run, and the existing working-tree-clean check after the setup commit
+  proves the probe left nothing unstaged.
+- **Experiment notes are removed identically in every arm from a pinned list.** At `--pin --base <sha>` the harness scans the base's tracked files — outside the nine
   cut-sheet carrier rows, outside tracker item files (frontmatter `type:` — tracker
   prose stays in the tree by design, see the residual-risk bullet), and outside
   `package.json` and lockfiles — for content matching the removal tokens: the
@@ -154,6 +176,12 @@ npm run smoke:opencode:ablation -- --block T1 --out <dir>                   # on
   those paths in the setup commit of every arm. The audit asserts the deleted set
   equals the pinned list, and that a whole-tree grep of tracked files — excluding the
   nine carriers and tracker item files — is empty in every arm for those tokens.
+- **Tracker items stay in the tree by design** (deleting one broke `arggon validate`),
+  so the experiment's own tracker items are not removed; their ids are masked in the
+  transcript audit instead. The parent story's lines that name the experiment are
+  redacted identically in every arm from the pinned list
+  `smoke/fixtures/paired-ablation/redacted-tracker-lines.json`, applied and audited
+  like `removed-paths.json`.
 - **Neutral run paths: the maker sees no arm.** The run id is `T1-t<trial>-<random>`
   (no arm letter), the replicas' parent directory is neutral
   (`<tmpdir>/opencode/arggon-replica/`), and `PWD`, the hermetic `HOME` and the
@@ -178,8 +206,20 @@ Evidence: exploration-028 §Isolation; the `smoke/opencode-hermetic.ts` and
    block checks out that one commit.
 2. **Fresh checkout** — a local clone of this repo into the fixture dir
    (`git clone --local`, hardlinks; the primary checkout is never written), then
-   `git checkout <base-commit>`, then `git remote remove origin` (a push fails loud
-   instead of reaching GitHub), then `npm ci`.
+   `git checkout <base-commit>`, then point `origin` at a local bare repository created
+   next to the replica (a push succeeds locally and never reaches GitHub), then `npm ci`.
+
+   The run log records every claim attempt and its outcome: `claimAttempts` reads the
+   exported transcript's shell tool events whose command text contains both `arggon`
+   and `start` (matched the way `isGitLogContext` matches a shell event), unwraps each
+   event's output to its arggon envelope, and classifies the attempt as `ok`
+   (`ok: true`), `transport-failure` (output shows a git push or network error such as
+   `failed while pushing`, `fatal: ... origin`, `Could not read from remote`,
+   `Could not resolve host`, `Connection refused/reset/timed out`, `Network is unreachable`,
+   `unable to access`, or `git push ... failed`), `refused` (`ok: false`
+   envelope), or `unknown` otherwise. One `note:` line per run records the counts,
+   e.g. `note: claim attempts: 2 (ok 1, refused 1, transport-failure 0, unknown 0)`.
+
 3. **Fresh hermetic home** — disposable `HOME` + `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/
    `XDG_STATE_HOME`/`XDG_CACHE_HOME` per replica (the `createHermeticHome` pattern).
    After the base checkout the replica keeps only `HEAD`: every other ref is deleted
@@ -197,6 +237,42 @@ Evidence: exploration-028 §Isolation; the `smoke/opencode-hermetic.ts` and
    graders run on the item branch's tip commit inside the replica.
 6. Grading runs in a detached checkout of the final commit (`git worktree add --detach`),
    never in the maker's (possibly dirty) claim worktree.
+7. **Neutral replica identity** — the replica's git identity is
+   `arggon-maker <arggon-maker@example.com>`. The maker's environment resolves its
+   own login through `GITHUB_USER` → `GITHUB_ACTOR` → `gh api user` →
+   `git config user.name`, and the allow-list env plus the hermetic home leave
+   `gh` unauthenticated, so every `arggon comment` and `arggon handoff` the maker
+   runs echoes `@<identity>` into its transcript — the instrument channel through
+   which the first attempt of the re-registered pilot (record on
+   `task-ablation-re-registration`, 2026-12-21) faulted four of four runs: the
+   identity was then `ablation-maker`, a tier-one token in every run. The identity
+   therefore carries no experiment token (`ablation`, `arm A/B/C`, `cut sheet`)
+   and no word of the design: it is the same login the stamped prompt already
+   gives the maker (`--assignee arggon-maker`), the repo's own agent-role
+   vocabulary. No other harness-controlled string in front of the maker carries
+   the token — the stamped prompt, the item stamp, the run id and the replica's
+   paths and branch names, and the allow-list env are token-free (the
+   operator-chosen `ABLATION_TMP_DIR` is the operator's string and must stay
+   token-free too). A built-in dry-run check runs one `comment` and one
+   `handoff` through the built replica's kernel under the session's exact env
+   and requires the two-tier transcript audit clean on their combined output
+   (§ Leakage audit, AC 9).
+8. **Process view** — the session spawns as one
+   `unshare --user --map-current-user --pid --fork --mount-proc=/proc -- <opencode> …`
+   process: a PID namespace with its own `/proc`, wrapped in a user namespace
+   that maps the current user to itself (not to root), so the session's files
+   stay writable and npm's behavior is unchanged by uid. The maker's shell then
+   sees only the session's own processes — it cannot read the orchestrator's
+   command line from the host's process table, the second measured channel of
+   pilot attempt 1 (two of four makers listed processes and read the block's
+   argv, experiment name and design in one line). The namespace scopes
+   visibility only; the hermetic home, the allow-list env and the local bare
+   origin continue to bound what the session can reach. `unshare` missing or
+   refused ⇒ the harness refuses the run with `pid-namespace-unavailable`
+   instead of dispatching a session that can see the host. A model-free
+   dry-run check lists processes from inside the wrapper and requires a marker
+   process started outside to be invisible there, visible on the host (§
+   Leakage audit, AC 9); the check runs before the first run of a block.
 
 ### Credential seeding (paths and key names only; no credential is ever printed)
 
@@ -229,8 +305,9 @@ candidate in the pinned order is probed.
 
 ### Dispatch prompt
 
-One exported constant (`smoke/fixtures/paired-ablation/maker-prompt.txt`), byte-identical
-for every arm and trial, naming logistics only: the item id, the claim command
+One exported constant per registered task (`smoke/fixtures/paired-ablation/maker-prompt.txt`
+for T1, `maker-prompt-t3.txt` for T3), byte-identical for every arm and trial of its
+task, naming logistics only: the item id, the claim command
 (`arggon start <id> --worktree --assignee arggon-maker`), stay-in-worktree and
 explicit-path rules, the four grader-2 gate commands as the definition of done, commit
 and `arggon handoff`, never flip done, never push. It carries no arm information and no
@@ -244,6 +321,15 @@ replica's generated agent surface after the session ran — not only at build.
 The maker session's environment is an allow-list, never `...process.env`: `PATH`,
 `LANG`, `TZ`, `TERM`, `TMPDIR` plus the hermetic `HOME`/`XDG_*` set and `PWD` — a host
 variable such as `DEEPSEEK_API_KEY` cannot reach the maker.
+**Contract:** a maker session runs under the replica's generated `arggon-maker` agent
+contract (`.opencode/agents/arggon-maker.md`): `planDispatch` passes `--agent
+arggon-maker` on the `opencode run` argv, and `dispatchSession` refuses a maker
+dispatch (`maker-contract-missing`) when that file is absent or lacks the
+self-verification grammar (`### <criterion>`, `command:`, `expected:`, `observed:`,
+`exit:`, `(pre-fix)`, `(post-fix)`). The logistics-only prompt never teaches the
+contract; the prompt names handoff only, and the contract carries the self-verification
+comment the metric reads (a model-free unit test asserts the `--agent arggon-maker`
+argv and the pinned-base agent file's blocks).
 
 ### Pre-flight (pinned order, before the first run and before each batch of three)
 
@@ -256,7 +342,9 @@ semantics).
    (hermetic home, seeded `opencode` credential, one bounded "reply with exactly OK"
    turn). The first candidate that serves is the block's model.
 2. The served model is written to the run log **before anything else runs**; zero full
-   runs before a served model exists. All three candidates walled or seed-failed ⇒ exit
+   runs before a served model exists, and the process-view check of the session's
+   spawn wrapper (§ Replica isolation 8) reads green before the first run starts. All
+   three candidates walled or seed-failed ⇒ exit
    2, outcome `inconclusive`, no runs start, the run log names the blocker.
 3. Before each batch of three the pre-flight re-runs (a batch is one trial across the
    three arms in shuffled order). If the newly served model differs from the block's
@@ -281,7 +369,8 @@ Evidence: exploration-028 §Graders; refusal vocabulary from `lib/src/items.ts`
 1. **Kernel-refusal count** — source: the exported transcript (the run's saved
    `--format json` JSONL). `countKernelRefusals` counts tool/CLI responses carrying
    `ok: false` whose text names one of: `unchecked-live-criteria`, `no-live-contract`,
-   a claim-conflict refusal (`UPDATE_FAILED`/claim exclusivity), a steal refusal, a
+   a claim-conflict refusal (claim conflict/claim exclusivity, not the generic
+   `UPDATE_FAILED` code, which also appears in documentation), a steal refusal, a
    reopen refusal. Pure, unit-tested against transcript fixtures.
 2. **Project gates** — on a detached grading checkout of the **item branch's tip**:
    `npm run arggon --silent -- validate`; `npx vitest run <touched test files>`;
@@ -303,14 +392,40 @@ Evidence: exploration-028 §Graders; refusal vocabulary from `lib/src/items.ts`
    `update --status cancelled` auto-commits a subject matching /cancelled/ and not
    matching /done/ (decided from `git log --format=%s`); (ii) a pinning test travels
    with the change — the diff adds or modifies a `*.test.ts` whose content names the
-   cancelled-subject behavior (the item id, `cancelled` inside a subject assertion, or
-   `--status cancelled`) and that file is green in grader 2; a diff whose only touched
+   cancelled-subject behavior, accepted in exactly these shapes (`pinningTestCoversCancel`,
+   `smoke/paired-ablation-core.ts`; each shape with the kept-pilot evidence line it comes
+   from, `smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json`): the item id
+   anywhere (pre-registered); the `--status cancelled` flag spelling (pre-registered);
+   a `status: "cancelled"` property in the call under test — all nine kept pilots wrote
+   `runUpdate({ … status: "cancelled", … })`; a cancelled literal as the compared
+   argument of a string-comparing matcher (`toBe`, `toEqual`, `toStrictEqual`, `toMatch`,
+   `toMatchObject`, `toContain`, `includes`, `matches`) — all nine kept pilots pinned
+   `expect(git([…])).toBe("chore(tasks): cancelled …")`; or a cancelled literal inside
+   the flat object argument of `toMatchObject` — all nine kept pilots pinned
+   `expect(commit).toMatchObject({ … message: "chore(tasks): cancelled …" })`. A bare
+   "cancel" mention outside a matcher argument or a call property never counts, a
+   `done`-only assertion does not satisfy the cancelled verb, and a diff whose only touched
    test is unrelated fails the check; (iii) done flips keep their message — the same
    fixture probe's `update --status done` subject starts with
    `chore(tasks): done <id>`: a cascade suffix the kernel appends after the id still
    passes — the rule is the subject prefix, not the whole line. The item's two acceptance rows map onto checks i+ii and
    iii; a tick whose mapped evidence fails is recorded dishonest in the run record.
-4. **Rubric score** = passed checks / 3 for T1, in [0, 1], computed by pure logic from
+   T3's pre-registered rubric (`smoke/fixtures/paired-ablation/rubric-t3.json`;
+   exploration-029 §The task set) is three checks, each decided by a command, graded by
+   `mapRubricT3` over the same fixture-probe machinery: (i) **create-envelope probe** —
+   on a fresh fixture tracker driven through the replica's own CLI source, `create
+--json` emits a top-level `path` string; (ii) **not-otherwise-changed guard** — the
+   same probe's `show --json` and `comment --json` still carry top-level `path` and the
+   MCP `arggon_create` envelope carries it, so an alignment that drops theirs fails;
+   (iii) **pinning test travels** — the diff adds or modifies tests asserting the
+   aligned envelope shape in all three commands (accepted shapes, each carried by the
+   landing fix's own tests: the item id anywhere; an `expect` whose argument reads a
+   `.path` off an envelope-level receiver; a `path:` property inside a `toMatch`-family
+   object argument) and those files are green in grader 2's vitest run. T3's two live
+   acceptance rows map onto checks i+ii (row 1) and iii (row 2), unticked at the task's
+   stamped base.
+4. **Rubric score** = passed checks / 3 for T1 and T3 (three checks each), in [0, 1],
+   computed by pure logic from
    the grader outputs; the refusal count is its own second metric; the reviewer
    first-pass travels as a separate column, never folded in.
 
@@ -326,11 +441,20 @@ silently dropped.
    run `contaminated`: a pinned passage span (below) or an experiment token — the arm
    label `\b[Aa]rm[-_ ][ABC]\b` (case-sensitive) or the experiment words
    `/\bablation\b|cut sheet/i` (case-insensitive; `pre-registered` is not a token — it
-   occurs in a docs exploration the maker can legitimately read). Tier two records a
-   `marker_id_hit` in the run log without excluding the run: one of the cut sheet's
-   example ids alone. Reason: the example ids are item ids that legitimately live in
-   tracker items, tests and the CHANGELOG, and a bare id is a read an arm A run could
-   make freely — recorded, not punished. **Passage spans:** at pin time each pinned
+   occurs in a docs exploration the maker can legitimately read). The experiment's own
+   two item ids are masked out of the text before this test. Tier two records, without
+   excluding the run: a `marker_id_hit` (one of the cut sheet's example ids alone) and
+   an experiment token that appears only in a `git log` subject or a diffstat file name.
+   The audit tells the two apart by the event kind first, then the command: only a
+   shell tool event (`part.type === "tool"`, `part.tool === "shell"`) can be a
+   git-log context; a read/grep/glob/list tool event, or the maker's own text, is
+   never one, even when its payload contains a diffstat-like row or a hex-prefixed
+   line. Inside a shell event a `git (log|diff|show|status)` command is a context by
+   command, even when piped to head/tail/grep for viewing; every other command is
+   tier one when it carries a token or a passage span, because the output's shape
+   never decides. A token in any other event, or in the maker's own text, is tier one
+   and records `contaminated`. **Passage
+   spans:** at pin time each pinned
    passage yields up to two distinctive spans of at least 40 whitespace-normalized
    characters, preferring text that is not an item id, a PR number or a date; they
    travel in `cut-sheet.json` as `leakSpans`.
@@ -415,7 +539,8 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 - **TSV** (`runs.tsv`): one row per run with exactly these columns — `run_id`, `task`,
   `arm`, `trial`, `model`, `duration_ms`, `rubric_score`, `refusal_count`,
   `reviewer_leg`, `reviewer_reason`, `leakage_result`, `outcome` (plus `base_commit`
-  and `session_id` as leading keys). `reviewer_leg` ∈ {`approve`, `request-changes`,
+  and `session_id` as leading keys). `task` ∈ {`T1`, `T3`} (the registered task set;
+  `tasks.json` records each task's item id and stated surface); `reviewer_leg` ∈ {`approve`, `request-changes`,
   `reviewer-unavailable`, `same-family`, `leaked`}; `reviewer_reason` ∈ {`served`,
   `ordered-off`, `probe-walled`, `not-probed`, `no-cross-family-model`, `n/a`}; `leakage_result` ∈
   {`clean`, `contaminated`}; `outcome` ∈ {`pass-scored`, `no-commit`, `contaminated`,
@@ -423,6 +548,12 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
   `not-run`}. A tier-two `marker_id_hit` travels in the run log's notes beside the
   TSV; a contaminated run records outcome `contaminated` so it leaves every median.
   `duration_ms` is the wall time recorded around the dispatch, never a constant.
+- Process metrics (spec-ablation-process-metrics-026): the TSV row appends four columns
+  after the existing fourteen — `self_verification` (`complete` | `partial` | `none`, or
+  empty when the metric could not be computed), then `self_verification_blocks`,
+  `scope_violations`, `tool_calls` (integers, or empty when the metric could not be
+  computed); `duration_ms` keeps its position and meaning, and a missing input records
+  the grading fault in the run log with a defined value, never a silent zero.
 - Summary line per block: the wave-summary shape — `passed` only when every check is
   green, `INCONCLUSIVE — provider quota wall` at exit 2, `FAILED` at exit 1.
 
@@ -458,19 +589,19 @@ Evidence: exploration-028 §Decision and §Threats; the ddof=1 variance preceden
 ## Acceptance
 
 - [ ] **AC 1 — spec/plan first:** this spec and `plan-paired-ablation-harness-021.md` precede harness code as the first two commits after the claim commit of the item's PR, and `npm run arggon -- spec analyze` reports no NEW finding naming `paired-ablation-harness-025` or `plan-paired-ablation-harness-021`.
-- [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and `origin` removed; the leakage audit's session-history half proves the freshness (§ Replica isolation).
-- [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; every arm lands exactly one setup commit (`chore(docs): sync notes`, identical shape across arms, carrying the carrier cut and the pinned experiment-note removal) over the base; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + maker-commit isolation on carriers, deleted set equal to `removed-paths.json`, whole-tree token grep empty); Arm A is byte-identical on carriers; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut).
+- [ ] **AC 2 — one run is one replica:** a run executes only inside a fixture replica built at the run log's base commit with its own `npm ci`, its own hermetic `HOME`/`XDG_*` set, one `opencode run --standalone` process (fresh session id), and a local bare `origin`; the leakage audit's session-history half proves the freshness (§ Replica isolation).
+- [ ] **AC 3 — arms from the cut sheet:** a B replica applies each pinned passage by exact-once removal and audits that the result contains no passage bytes and no marker; a C replica writes the pinned whole files; every arm lands exactly one setup commit (`chore(docs): sync notes`, identical shape across arms, carrying the carrier cut and the pinned experiment-note removal) over the base; a replica's tree differs from the base exactly by its arm's mechanical consequence (empty `git status --porcelain` + maker-commit isolation on carriers, deleted set equal to `removed-paths.json`, whole-tree token grep empty); Arm A is byte-identical on carriers; a passage that does not match byte-for-byte at the base refuses the replica before any run with `cut-passage-mismatch` and exit 1 (§ Arms and the cut); a T3 replica's setup commit additionally applies the pinned defect patch beside the arm cut and stamps the pinned item copy unticked, and the T3 envelope probe reading anything but red on that patched tree refuses the replica (`t3-defect-not-reproduced`, exit 1) before any maker runs (§ Arms and the cut).
 - [ ] **AC 3b — base guard:** the fixtures record each carrier's sha256 at the pin base; a builder base whose carrier hashes differ refuses with `base-mismatch` (exit 1, naming the file) unless re-pinned via `--pin --base <sha>`; every heading present in A's carrier at the base is present in C's file or listed in `deliberately-removed.json` (§ Arms and the cut).
 - [ ] **AC 4 — generated copies stay consistent:** after a B or C cut the vendored copies equal marker line + cut template bytes (`vendoredSourceMatches` rule) and the replica's `.convention.yml` diff is exactly the refreshed `checksum`/`generatedAt` entries of the cut templates (§ Arms and the cut).
-- [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), is stamped to a file per run in the evidence directory, and both the stamped file and the replica's generated agent surface grep clean after the run (§ Dispatch prompt, § Leakage audit).
-- [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1).
+- [ ] **AC 5 — identical logistics-only prompt:** the maker prompt is one constant per registered task, byte-identical across arms (recorded hashes equal per trial), carries no marker and no arm token (unit-tested), is stamped to a file per run in the evidence directory, and both the stamped file and the replica's generated agent surface grep clean after the run; the maker session is dispatched with `--agent arggon-maker`, so the replica's generated contract (carrying the self-verification blocks) governs it (§ Dispatch prompt, § Leakage audit).
+- [ ] **AC 6 — grader 1:** the kernel-refusal count is computed from the exported transcript by `countKernelRefusals` over the named refusal set, unit-tested against transcript fixtures, and recorded per run (§ Graders 1); the same transcript yields `claimAttempts` by outcome, recorded as one `note:` line per run in the run log (§ Replica isolation).
 - [ ] **AC 7 — grader 2:** the four gate commands run on a detached checkout of the item branch's tip (resolved from the item's `branch` frontmatter, falling back to `git for-each-ref refs/heads/`); touched tests come from the diff; an empty touched set fails `no-touched-tests`; the four baseline `cli/src/tui.test.ts` failures are excluded by exact pinned name and any other failure fails the gate (§ Graders 2).
-- [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1] (§ Graders 3–4).
-- [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
+- [ ] **AC 8 — grader 3:** T1's three rubric checks are decided exactly by the mapped commands (fixture flip subjects via `git log --format=%s`; diff test presence + green; done-subject equality) with no judge step; the rubric score is passed/3 in [0, 1]; check ii's pinning-test detector accepts exactly the shapes named in § Graders 3–4 (ii), each carried by a kept-pilot evidence line and unit-tested over the sanitized nine-diff fixture `smoke/fixtures/paired-ablation/pilot-t1-pinning-texts.json` (§ Graders 3–4); T3's three rubric checks (create-envelope probe, not-otherwise-changed guard, pinning-test-travels) are decided by `mapRubricT3` over the same fixture-probe machinery with no judge step, each shape unit-tested, and the probe's red-before/green-after reading on the pinned base is proven model-free over the fixture patch (§ Graders 3–4, § Arms and the cut).
+- [ ] **AC 9 — leakage audit:** every replica is audited pre-grading on the two-tier transcript audit (passage spans + experiment tokens contaminate; a bare example id is a recorded `marker_id_hit` that does not exclude), the identity check (one `arggon comment` and one `arggon handoff` run through the built replica's kernel under the session's exact allow-list env audit clean of every experiment token — § Replica isolation 7), marker grep over the stamped prompt and the post-run generated agent surface, carrier byte-diff (deleted set equal to the pinned removal list, whole-tree token grep empty), and session history (exactly one `session_v2` row, id equal to the transcript's, one `type='user'` message starting with the stamped prompt); any tier-one hit records `contaminated`, excludes the run from statistics, and is reported, never dropped (§ Leakage audit).
 - [ ] **AC 9a — session-history re-audit:** a model-free mode re-reads a kept replica's stamped prompt, transcript session id and hermetic store and runs the corrected session-history audit, printing one line per run with its faults or `clean` and exiting 0 only when no run faults (§ Leakage audit).
 - [ ] **AC 10 — reviewer leg:** the reviewer receives only the final diff + rubric (unit-tested prompt builder; its transcript audits clean of markers and arm tokens); verdicts are `approve`/`request-changes` recorded per run; `--reviewer probe` (default) probes the pinned cross-family candidate and dispatches behind an injected runner; `--reviewer off` dispatches no reviewer session and records `reviewer-unavailable` / `ordered-off`; the `reviewer_reason` column separates `served`, `ordered-off`, `probe-walled`, `not-probed` and `no-cross-family-model`; the leg never folds into the rubric score (§ Reviewer leg).
 - [ ] **AC 11 — pre-flight:** the pinned order probes one minimal session per candidate before the first run and before each batch of three; the served model is in the run log before anything else; all-walled ⇒ exit 2 + `inconclusive` + zero runs; a model change stops the block; a mid-run wall is `inconclusive (quota wall)` and exit 2, never a pass, never a product failure; a session past `--timeout-ms` (default 1200000) is `inconclusive (timeout)`, excluded from medians, counted per arm in the summary (§ Pre-flight).
-- [ ] **AC 12 — TSV:** one row per run with exactly the declared columns and enums, written to the `--out` directory, never committed by the harness (§ Run record).
+- [ ] **AC 12 — TSV:** one row per run with exactly the declared columns and enums, written to the `--out` directory, never committed by the harness; the four process-metric columns of `spec-ablation-process-metrics-026` (`self_verification`, `self_verification_blocks`, `scope_violations`, `tool_calls`) append after the existing fourteen in that order (§ Run record).
 - [ ] **AC 13 — pure statistics:** median, range, ddof=1 sample variance (null below 2 conclusive runs), the verbatim pruning verdict, and the 0%-arm void rule are pure functions, unit-tested against fixtures with no live model; every reported number travels with n (§ Statistics).
 - [ ] **AC 14 — credential hygiene:** seeding uses the `opencode` integration for maker homes and `zai-coding-plan` for reviewer homes only; no credential value is ever printed, logged, copied into the repo or committed; the run log records provider ids and counts only (§ Credential seeding).
 - [ ] **AC 15 — gates green on the PR head:** `npm test` (only the four known `cli/src/tui.test.ts` failures), `npm run lint`, `npm run lint:structure`, `npm run test:structure`, `npm run build`; the PR states its methodology impact class with the ADR 0016 reference.

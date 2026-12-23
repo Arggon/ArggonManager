@@ -1,7 +1,16 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { extractHeadings, headingCoverageFaults } from "./paired-ablation-core.js";
+import {
+  extractHeadings,
+  headingCoverageFaults,
+  markerPhraseSurvivors,
+} from "./paired-ablation-core.js";
 import { loadFixtures } from "./ablation-fixtures.js";
+import { baseCommitReadable } from "./ablation-graders.js";
+import { t3StampFaults } from "./ablation-replica.js";
+import { datedMakerComments, reportBlocks } from "./self-verification-blocks.js";
 
 /**
  * Internal fixture consistency only — no unit test asserts anchors against
@@ -89,6 +98,74 @@ describe("AC 3 — passage and marker sets are self-consistent", () => {
 });
 
 describe("AC 9 — the marker grep set covers every carrier, and AC 5 — the prompt is clean", () => {
+  const repoRoot = resolve(import.meta.dirname, "..");
+  const allMarkers = [
+    ...new Set(fixtures.cutSheet.carriers.flatMap((carrier) => fixtures.markersFor(carrier.path))),
+  ];
+  const excludedPaths = [...fixtures.carrierPaths(), ...fixtures.removedPaths];
+
+  function baseTreeFiles(base: string): Array<{ path: string; text: string }> {
+    const list = spawnSync("git", ["ls-tree", "-r", "-z", "--name-only", base], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    expect(list.status, list.stderr).toBe(0);
+    const paths = (list.stdout ?? "").split("\0").filter((path) => path !== "");
+    const batch = spawnSync("git", ["cat-file", "--batch"], {
+      cwd: repoRoot,
+      input: paths.map((path) => `${base}:${path}\n`).join(""),
+      maxBuffer: 128 * 1024 * 1024,
+    });
+    expect(batch.status, batch.stderr?.toString("utf8")).toBe(0);
+    const out: Array<{ path: string; text: string }> = [];
+    const buffer = batch.stdout as Buffer;
+    let offset = 0;
+    while (offset < buffer.length) {
+      const headerEnd = buffer.indexOf(0x0a, offset);
+      if (headerEnd === -1) break;
+      const header = buffer.subarray(offset, headerEnd).toString("utf8");
+      offset = headerEnd + 1;
+      const match = /^[0-9a-f]+ blob (\d+)$/.exec(header);
+      expect(match, header).not.toBeNull();
+      const size = Number(match![1]);
+      out.push({
+        path: paths[out.length]!,
+        text: buffer.subarray(offset, offset + size).toString("utf8"),
+      });
+      offset += size + 1;
+    }
+    expect(out).toHaveLength(paths.length);
+    return out;
+  }
+
+  it("the phrase scan faults on a marker phrase surviving in a file no arm cuts", () => {
+    expect(
+      markerPhraseSurvivors(
+        [
+          { path: "carrier.md", text: "the shared synthetic phrase" },
+          { path: "ArggonManager/docs/json-output.md", text: "the shared synthetic phrase" },
+        ],
+        ["the shared synthetic phrase"],
+        ["carrier.md"],
+      ),
+    ).toEqual(['ArggonManager/docs/json-output.md: "the shared synthetic phrase"']);
+  });
+
+  it("no phrase marker occurs in the base tree outside the carriers and pinned removed notes", (ctx) => {
+    const readable = baseCommitReadable(repoRoot, fixtures.cutSheet.baseCommit);
+    if (!readable.ok) {
+      ctx.skip(readable.reason);
+      return;
+    }
+    const survivors = markerPhraseSurvivors(
+      baseTreeFiles(fixtures.cutSheet.baseCommit),
+      allMarkers,
+      excludedPaths,
+    );
+    expect(survivors).toEqual([]);
+  });
+
   it("every carrier with passages contributes markers", () => {
     for (const carrier of fixtures.cutSheet.carriers) {
       if (carrier.passages.length > 0) expect(fixtures.markersFor(carrier.path)).not.toEqual([]);
@@ -177,5 +254,116 @@ describe("AC 8 — the rubric mapping is present for T1", () => {
       "pinning-test-travels",
       "done-subject-kept",
     ]);
+  });
+});
+
+describe("T3 registration — the new fixtures are present and internally consistent", () => {
+  it("rubric-t3.json names the three pre-registered checks and shares the probe vocabulary with the core mapping", () => {
+    expect(fixtures.rubricT3.task).toBe("T3");
+    expect(fixtures.rubricT3.item).toBe("bug-create-path-envelope");
+    expect(fixtures.rubricT3.checks.map((check) => check.id)).toEqual([
+      "create-envelope-probe",
+      "alignment-guard",
+      "pinning-test-travels",
+    ]);
+    for (const check of fixtures.rubricT3.checks) {
+      expect(check.criterion.length).toBeGreaterThan(0);
+      expect(check.decidedBy.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("t3-defect.patch is the envelope defect: it drops exactly the CLI create emission's top-level path", () => {
+    expect(fixtures.t3DefectPatch).toContain("diff --git a/cli/src/cli.ts");
+    expect(fixtures.t3DefectPatch).toContain("delete envelope.path");
+    expect(fixtures.t3DefectPatch).not.toContain("mcp-server");
+  });
+
+  it("t3-item.md is the sanitized stamp: todo, unassigned, no branch, two unticked rows", () => {
+    expect(/^status: todo$/m.test(fixtures.t3ItemBytes)).toBe(true);
+    expect(/^assignee:/m.test(fixtures.t3ItemBytes)).toBe(false);
+    expect(/^branch:/m.test(fixtures.t3ItemBytes)).toBe(false);
+    expect((fixtures.t3ItemBytes.match(/^- \[ \] /gm) ?? []).length).toBe(2);
+    expect((fixtures.t3ItemBytes.match(/^- \[x\] /gm) ?? []).length).toBe(0);
+    expect(fixtures.t3ItemBytes).toContain("## Acceptance");
+    expect(t3StampFaults(fixtures.t3ItemBytes)).toEqual([]);
+  });
+
+  it("tasks.json records T3's stated surface as the two envelope files of the landing fix", () => {
+    const tasks = JSON.parse(readFileSync(join(fixtures.dir, "tasks.json"), "utf8")) as Record<
+      string,
+      { item: string; surface: string[] }
+    >;
+    expect(tasks.T3).toEqual({
+      item: "bug-create-path-envelope",
+      surface: ["cli/src/cli.ts", "cli/src/mcp-server.ts"],
+    });
+  });
+
+  it("T3's maker prompt carries no marker and no arm token", () => {
+    for (const markers of Object.values(fixtures.cutSheet.markers)) {
+      for (const marker of markers) expect(fixtures.promptT3.includes(marker)).toBe(false);
+    }
+    expect(/\barm[-_ ]?[abc]\b/i.test(fixtures.promptT3)).toBe(false);
+    expect(/ablation/i.test(fixtures.promptT3)).toBe(false);
+    expect(/cut[- ]sheet/i.test(fixtures.promptT3)).toBe(false);
+    expect(/\bstatus quo\b/i.test(fixtures.promptT3)).toBe(false);
+    expect(fixtures.promptFor("T3")).toBe(fixtures.promptT3);
+    expect(fixtures.promptFor("T1")).toBe(fixtures.prompt);
+    expect(fixtures.rubricFor("T3")).toBe(fixtures.rubricT3);
+    expect(fixtures.rubricFor("T1")).toBe(fixtures.rubricT1);
+  });
+});
+
+describe("spec-ablation-process-metrics-026 — sanitized process-metrics fixtures", () => {
+  const metricsDir = join(import.meta.dirname, "fixtures/paired-ablation/process-metrics");
+  const transcript = readFileSync(join(metricsDir, "transcript.jsonl"), "utf8");
+  const item = readFileSync(join(metricsDir, "item.md"), "utf8");
+  const tasks = JSON.parse(readFileSync(join(fixtures.dir, "tasks.json"), "utf8")) as Record<
+    string,
+    { item: string; surface: string[] }
+  >;
+
+  it("tasks.json records T1's stated surface as the two status-commit-message files", () => {
+    expect(tasks.T1).toEqual({
+      item: "bug-cancel-commit-message-says-done",
+      surface: ["lib/src/tracker-commit.ts", "lib/src/update.ts"],
+    });
+  });
+
+  it("the trimmed transcript parses line by line and keeps the source run's recorded event classification", () => {
+    const lines = transcript.split("\n").filter((line) => line.trim() !== "");
+    const counts: Record<string, number> = {};
+    for (const line of lines)
+      counts[JSON.parse(line).type as string] = (counts[JSON.parse(line).type as string] ?? 0) + 1;
+    expect(counts).toEqual({ step_start: 23, step_finish: 23, text: 1, tool_use: 35 });
+  });
+
+  it("the replica item file keeps the maker's committed report intact (three well-formed blocks, handoff-closed)", () => {
+    const comments = datedMakerComments(item);
+    const blocks = comments.flatMap((comment) => reportBlocks(comment.lines));
+    const wellFormed = blocks.filter(
+      (block) =>
+        block.command !== "" &&
+        block.expected !== "" &&
+        block.observed !== "" &&
+        block.exit !== null,
+    );
+    expect(wellFormed).toHaveLength(3);
+    // The CLI handoff heading closes the report region: present in the
+    // maker's last comment, never parsed as a block.
+    expect(comments.at(-1)?.lines.some((line) => line.startsWith("### handoff "))).toBe(true);
+    expect(blocks.some((block) => block.heading.startsWith("handoff"))).toBe(false);
+  });
+
+  it("the fixtures carry no machine paths, session ids or home directories", () => {
+    for (const [name, text] of [
+      ["transcript.jsonl", transcript],
+      ["item.md", item],
+    ] as const) {
+      expect(text.includes("arggon-replica"), name).toBe(false);
+      expect(text.includes("/home/"), name).toBe(false);
+      expect(text.includes("arggondev"), name).toBe(false);
+      expect(/ses_[A-Za-z0-9]{6,}/.test(text), name).toBe(false);
+    }
   });
 });

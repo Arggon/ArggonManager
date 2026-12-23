@@ -1,0 +1,5 @@
+<!-- rc=0 secs=277 -->
+verdict: request-changes
+objection: The new normative rule in `ArggonManager/docs/convention.md` (change.diff:11, added line 124) says a checkbox line is an acceptance row "when — and only when" it is followed by at least one non-whitespace character, but the implementation (`acceptanceRows`, change.diff:1447-1460) and the table immediately below (change.diff:20) make a bare `- [ ]` a row with `criterion: false`. The convention doc therefore contradicts both the code and itself on the exact question it exists to settle; authors and later agents reading the bold rule will implement the wrong row predicate. Correct the sentence to state the row grammar separately from the criterion/gating rule.
+findings:
+1. `cli/src/acceptance-parity.test.ts` (change.diff:500-502): the comment says the native detail block "accepted a glued box the gate rejects", but the gate and kernel both accept `- [ ]x`, and the assertion only checks `preFixPluginRows("no list here\n")` is empty, so it proves nothing about the claimed divergence.

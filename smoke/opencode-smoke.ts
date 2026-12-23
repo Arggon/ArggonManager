@@ -92,10 +92,12 @@
  *
  * Baseline: the committed `smoke/opencode-smoke-baseline.json` is consumed by
  * default (mirrors `spec analyze --baseline`), `--baseline <file>` overrides
- * the path and `--no-baseline` restores raw behavior. With a baseline only NEW
+ * the path and `--no-baseline` restores raw behavior; combining the two is
+ * rejected as an argument error. With a baseline only NEW
  * breakage exits 1; standing failures read but pass, with their count in the
  * summary so a red suite never reads green. A partial `OPENCODE_SMOKE_ONLY`
- * run compares a subset, so pass `--no-baseline` there.
+ * run compares a subset, so pass `--no-baseline` there. `--save-baseline`
+ * targets must resolve inside the repository root; escaping paths are refused.
  *
  * Deliberately NOT part of `npm test`: CI has no `opencode` binary. Run with
  * `npm run smoke:opencode`; set `ARGON_SMOKE_KEEP=1` to keep fixtures even on
@@ -131,7 +133,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createHermeticHome,
@@ -2345,11 +2347,13 @@ function isBaselineSnapshot(value: unknown): value is SmokeBaselineSnapshot {
   if (value === null || typeof value !== "object") return false;
   const snap = value as Partial<SmokeBaselineSnapshot>;
   return (
+    snap.schemaVersion === SMOKE_BASELINE_SCHEMA_VERSION &&
     typeof snap.model === "string" &&
     typeof snap.main === "string" &&
     typeof snap.count === "number" &&
     Array.isArray(snap.failing) &&
-    snap.failing.every((key) => typeof key === "string")
+    snap.failing.every((key) => typeof key === "string") &&
+    snap.count === snap.failing.length
   );
 }
 
@@ -2384,6 +2388,36 @@ export function readSmokeBaselineSnapshot(file: string): SmokeBaselineSnapshot {
   } catch (err) {
     throw new Error(`baseline ${file} ${err instanceof Error ? err.message : String(err)}`);
   }
+}
+
+/**
+ * Resolve a `--save-baseline` target against the repo root and refuse paths
+ * that escape it. `resolve(repoRoot, file)` accepts absolute paths and `../`
+ * traversal, so an unchecked write could land anywhere the invoking user can
+ * write; containment mirrors the tracker commit guard's root-relative check.
+ */
+function resolveSmokeBaselineTarget(file: string): string {
+  const abs = resolve(repoRoot, file);
+  const rel = relative(repoRoot, abs);
+  if (rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(
+      `baseline path ${file} resolves to ${abs}, outside repository root ${repoRoot}; pass a path inside the repository`,
+    );
+  }
+  return abs;
+}
+
+/** Write a snapshot to `file` inside the repo root; throws with the path in the message on failure. */
+export function writeSmokeBaselineSnapshot(file: string, snapshot: SmokeBaselineSnapshot): string {
+  const abs = resolveSmokeBaselineTarget(file);
+  try {
+    writeFileSync(abs, serializeSmokeBaseline(snapshot), { encoding: "utf8" });
+  } catch (err) {
+    throw new Error(
+      `cannot write baseline ${abs}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  return abs;
 }
 
 export type SmokeBaselineComparison = {
@@ -2460,6 +2494,9 @@ export function parseSmokeBaselineArgs(argv: readonly string[]): SmokeBaselineAr
     else if (arg.startsWith("--save-baseline="))
       args.saveBaseline = arg.slice("--save-baseline=".length);
     else if (arg === "--no-baseline") args.noBaseline = true;
+  }
+  if (args.noBaseline && args.baseline !== undefined) {
+    throw new Error("--no-baseline cannot be combined with --baseline <file>");
   }
   return args;
 }
@@ -2559,7 +2596,13 @@ function main(): void {
     hermetic = undefined;
   }
 
-  const baselineArgs = parseSmokeBaselineArgs(process.argv.slice(2));
+  let baselineArgs: SmokeBaselineArgs;
+  try {
+    baselineArgs = parseSmokeBaselineArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(`smoke:opencode FAILED — ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
   if (baselineArgs.saveBaseline !== undefined) saveBaselineSnapshot(baselineArgs.saveBaseline);
   const baseline = resolveBaseline(
     baselineArgs.noBaseline ? undefined : (baselineArgs.baseline ?? DEFAULT_BASELINE_PATH),
@@ -2595,7 +2638,11 @@ function resolveBaseline(
 ): SmokeBaselineSnapshot | undefined {
   if (file === undefined || !existsSync(file)) {
     if (explicit !== undefined) {
-      console.error(`smoke:opencode FAILED — baseline not found: ${file}`);
+      const reason =
+        file === undefined
+          ? `--no-baseline cannot be combined with --baseline ${explicit}`
+          : `baseline not found: ${file}`;
+      console.error(`smoke:opencode FAILED — ${reason}`);
       process.exit(1);
     }
     return undefined;
@@ -2618,8 +2665,13 @@ function saveBaselineSnapshot(file: string): void {
     process.exit(1);
   }
   const snapshot = snapshotFromRun(MODEL, commit);
-  const abs = resolve(repoRoot, file);
-  writeFileSync(abs, serializeSmokeBaseline(snapshot), { encoding: "utf8" });
+  let abs: string;
+  try {
+    abs = writeSmokeBaselineSnapshot(file, snapshot);
+  } catch (err) {
+    console.error(`smoke:opencode FAILED — ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
   console.log(
     `baseline written to ${abs} (${snapshot.count} failing check(s), model ${snapshot.model}, commit ${snapshot.main})`,
   );
