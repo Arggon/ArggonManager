@@ -18,6 +18,6 @@ Found by the re-registered pilot (seed 804528): one arm A run was recorded `cont
 
 ## Acceptance
 
-- [ ] Every marker phrase in the leakage audit is absent from the non-carrier tree of every arm, checked by a test that greps each phrase over a built replica's tree minus the cut-sheet carriers (or a fixture with the same shape), and fails on a phrase that survives in a file no arm cuts
-- [ ] The phrase "eight-incident record" is removed from the marker list or shown to be unique to the cut passages, with the evidence quoted
-- [ ] `--reaudit` over a kept block reports a marker hit with the file the phrase lives in, so a false positive can be read from the log
+- [x] Every marker phrase in the leakage audit is absent from the non-carrier tree of every arm, checked by a test that greps each phrase over a built replica's tree minus the cut-sheet carriers (or a fixture with the same shape), and fails on a phrase that survives in a file no arm cuts
+- [x] The phrase "eight-incident record" is removed from the marker list or shown to be unique to the cut passages, with the evidence quoted
+- [x] `--reaudit` over a kept block reports a marker hit with the file the phrase lives in, so a false positive can be read from the log
