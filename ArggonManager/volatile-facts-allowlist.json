@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "conventionVersion": 5,
-  "count": 33,
+  "count": 32,
   "findings": [
     {
       "file": "ArggonManager/docs/agents.md",
@@ -116,12 +116,6 @@
       "kind": "version-triplet",
       "excerpt": "zero agents (probed on claude 2.1.289), so omitting it is what loads the shipped",
       "item": "task-agent-runtime-md-restates-pins-and-dates"
-    },
-    {
-      "file": "ArggonManager/docs/references/convention.md",
-      "kind": "pr-ref",
-      "excerpt": "and the only one before issue #870 added — the answer flips from \"criteria remai",
-      "item": "task-references-convention-md-restates-issue-number"
     },
     {
       "file": "ArggonManager/docs/references/engineering.md",
