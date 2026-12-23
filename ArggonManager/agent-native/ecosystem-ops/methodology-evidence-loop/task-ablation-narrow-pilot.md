@@ -104,3 +104,11 @@ Next step for the owner: fix the passage-span audit (follow-up bug), then decide
 
 ### 2026-12-23 @arggon-delivery-lead
 correction to the attempt-2 record above: the follow-up bug was filed as `bug-ablation-passage-span-audit-carrier-reads` (the prose named a longer id; the created item id is the one to track).
+
+### 2026-12-23 @arggon-delivery-lead
+verdict: approve (tracker-only item record: d8 narrow pilot claim and ticked acceptance; PR #978 merged)
+reviewed: 3cfebd66e860bb5bb1cd26eb08ff87167d87a256
+impact class: not applicable. Tracker item only; no code, carrier, template or skill changed.
+No separate verifier ran for this tracker-only PR. The delivery lead ran `npm run arggon --silent -- validate` (exit 0), confirmed six live `- [ ]` to `- [x]` acceptance flips and no code paths in the PR.
+
+The pilot numbers, both attempts and the pre-registered rule outcome are in the dated comments above; the follow-up instrument bug is `bug-ablation-passage-span-audit-carrier-reads`.
