@@ -163,27 +163,22 @@
       "worst possible corruption was the only shape",
       "Decided and documented by",
       "dated comment block is append-only history",
-      "vacuous success, the defect class",
+      "the defect class `bug-verification-regex-matching-nothing`",
       "The two rejected alternatives: a mandatory body flag",
       "bug-update-depends-on-multiline-rejected",
       "bug-cli-steal-not-gated",
       "bug-reopen-ungated-cli"
     ],
-    "ArggonManager/docs/references/convention.md": [
-      "That inversion is what had the goal contract"
-    ],
+    "ArggonManager/docs/references/convention.md": ["That inversion is what had the goal contract"],
     "ArggonManager/docs/references/agent-runtime.md": [
-      "eight-incident record",
-      "Probed 2026-10-15"
+      "sibling checkout's `.bin` on PATH masking",
+      "one denied and one allowed command per client runtime"
     ],
     "ArggonManager/docs/references/engineering.md": [
-      "recreates the PR #586 false positive",
-      "measured: 0 paired deletions",
+      "across the last 500 commits, out of 40",
       "proven on the live-reload race"
     ],
-    "ArggonManager/docs/references/orchestration.md": [
-      "7 open PRs became invisible"
-    ],
+    "ArggonManager/docs/references/orchestration.md": ["which is how 7 open PRs became invisible"],
     "skills/arggon-cli/references/pitfalls.md": [
       "bug-start-claim-branch-inherits-unpushed-tracker-commits",
       "bug-zcode-agents-brace-elided-retired-ids"
@@ -220,9 +215,7 @@
     }
   },
   "deliberatelyRemoved": {
-    "ArggonManager/docs/references/engineering.md": [
-      "### 2026-10-06 @arggon"
-    ]
+    "ArggonManager/docs/references/engineering.md": ["### 2026-10-06 @arggon"]
   },
   "contextSurfaceGlobs": [
     "AGENTS.md",
@@ -282,9 +275,7 @@
     },
     {
       "id": "conv-depends-citation",
-      "spans": [
-        "(bug-update-depends-on-multiline-rejected)."
-      ]
+      "spans": ["(bug-update-depends-on-multiline-rejected)."]
     },
     {
       "id": "refconv-inversion",
@@ -306,39 +297,27 @@
     },
     {
       "id": "refeng-pr586",
-      "spans": [
-        "i.e. it recreates the PR #586 false positive the lane exists to name"
-      ]
+      "spans": ["i.e. it recreates the PR #586 false positive the lane exists to name"]
     },
     {
       "id": "refeng-measured",
-      "spans": [
-        "(measured: 0 paired deletions across the last 500 commits, out of 40 `D` rows)"
-      ]
+      "spans": ["(measured: 0 paired deletions across the last 500 commits, out of 40 `D` rows)"]
     },
     {
       "id": "refeng-recipe",
-      "spans": [
-        "(proven on the live-reload race, bug-live-reload-sse-race / PR #521)"
-      ]
+      "spans": ["(proven on the live-reload race, bug-live-reload-sse-race / PR #521)"]
     },
     {
       "id": "reforch-invisible",
-      "spans": [
-        "— silently, which is how 7 open PRs became invisible to the tracker"
-      ]
+      "spans": ["— silently, which is how 7 open PRs became invisible to the tracker"]
     },
     {
       "id": "pit-merge-tail",
-      "spans": [
-        "— bug-start-claim-branch-inherits-unpushed-tracker-commits"
-      ]
+      "spans": ["— bug-start-claim-branch-inherits-unpushed-tracker-commits"]
     },
     {
       "id": "pit-hygiene-tail",
-      "spans": [
-        "— bug-zcode-agents-brace-elided-retired-ids"
-      ]
+      "spans": ["— bug-zcode-agents-brace-elided-retired-ids"]
     }
   ]
 }
