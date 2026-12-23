@@ -9,7 +9,7 @@ parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-21"
 updated: "2026-12-23"
-blocked_reason: "d8 narrow pilot parked at the named blocker: no dispatched arggon-maker available (this orchestrator allows only build/explore/comment-sicko; owner has not enabled it), and the two harness bugs remain open; expiry 2027-02-15"
+blocked_reason: "awaiting product-owner answer to decide: d9 (fresh T4 block after the passage-span audit fix, or expiry 2027-02-15); d8 pilot ran on task-ablation-narrow-pilot and is void; nothing cut"
 worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-re-registration
 ---
 # Ablation re-registration: a new task set and process metrics with their own pilot before any full run (decision d6, option B)
