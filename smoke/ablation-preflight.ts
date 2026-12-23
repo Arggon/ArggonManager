@@ -94,6 +94,8 @@ export type RunLogInput = {
   servedModel: string | undefined;
   probes: ProbeResult[];
   seed: string | undefined;
+  /** The shuffled run order (arm-trial labels), recorded before the first run. */
+  order?: string[];
   notes: string[];
   /** Per-run process-metric rows (spec-ablation-process-metrics-026 § Run log), pre-rendered. */
   perRun?: string[];
@@ -119,6 +121,7 @@ export function writeRunLog(input: RunLogInput): string {
   }
   lines.push(`base commit: ${input.baseCommit}`);
   lines.push(`trial shuffle seed: ${input.seed ?? "(n/a)"}`);
+  if (input.order !== undefined) lines.push(`run order: ${input.order.join(", ")}`);
   for (const line of input.perRun ?? []) lines.push(line);
   for (const line of input.perArm ?? []) lines.push(line);
   for (const note of input.notes) lines.push(`note: ${note}`);

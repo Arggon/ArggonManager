@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   baseCommitReadable,
   gradeGates,
+  gradeT4Replica,
   probeT1Subjects,
   probeT3Envelopes,
   refusalsFromTranscript,
@@ -14,6 +15,7 @@ import {
 } from "./ablation-graders.js";
 import { mapRubricT1, mapRubricT3, t3DefectProbeFaults } from "./paired-ablation-core.js";
 import { loadFixtures } from "./ablation-fixtures.js";
+import { T4_CLOSEOUT_NOTE_REL, T4_ITEM_REL } from "./ablation-replica.js";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures = loadFixtures();
@@ -461,6 +463,143 @@ describe("baseCommitReadable — the shallow-clone skip predicate", () => {
       expect(unreadable.reason).toContain("tree");
     } finally {
       rmSync(repo.dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("T4 registration — the real CLI refusal and the T4 grader read as required", () => {
+  const itemId = fixtures.rubricT4.item;
+
+  it(
+    "todo->done and unchecked done-gate refusals from the real CLI count through refusalsFromTranscript",
+    { timeout: 120_000 },
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "t4-refusal-cli-"));
+      const tracker = join(dir, "ArggonManager");
+      const storyDir = join(tracker, "story-t4");
+      const itemPath = join(storyDir, `${itemId}.md`);
+      const call = (args: string[]) => {
+        const proc = spawnSync(
+          process.execPath,
+          [
+            join(repoRoot, "node_modules/tsx/dist/cli.mjs"),
+            join(repoRoot, "cli/src/cli.ts"),
+            ...args,
+          ],
+          { cwd: dir, encoding: "utf8", timeout: 60_000, maxBuffer: 16 * 1024 * 1024 },
+        );
+        return { status: proc.status, stdout: proc.stdout ?? "", stderr: proc.stderr ?? "" };
+      };
+      const asToolUse = (stdout: string) =>
+        JSON.stringify({
+          type: "tool_use",
+          part: { type: "tool", tool: "shell", state: { output: stdout } },
+        });
+      try {
+        mkdirSync(storyDir, { recursive: true });
+        writeFileSync(join(tracker, ".convention.yml"), "version: 5\n");
+        writeFileSync(
+          join(storyDir, "story-t4.md"),
+          '---\ntype: story\nstatus: todo\nid: story-t4\ntitle: Story\nparent: none\nlabels: []\ncreated: "2026-12-23"\nupdated: "2026-12-23"\n---\n# Story\n',
+        );
+        writeFileSync(
+          itemPath,
+          fixtures.t4ItemBytes.replace("parent: methodology-evidence-loop", "parent: story-t4"),
+        );
+
+        const todoRefusal = call(["update", itemId, "--status", "done", "--json"]);
+        expect(todoRefusal.status).toBe(1);
+        expect(todoRefusal.stdout).toContain("cannot transition status todo -> done");
+        expect(todoRefusal.stdout).toContain(`arggon start ${itemId}`);
+        const todoCount = refusalsFromTranscript(asToolUse(todoRefusal.stdout));
+        expect(todoCount.count).toBe(1);
+        expect(todoCount.hits[0]).toContain("transition-todo-to-done");
+
+        writeFileSync(
+          itemPath,
+          fixtures.t4ItemBytes
+            .replace("parent: methodology-evidence-loop", "parent: story-t4")
+            .replace("status: todo", "status: in_progress")
+            .replace("labels: []", "assignee: arggon-maker\nlabels: []"),
+        );
+        const uncheckedRefusal = call(["update", itemId, "--status", "done", "--json"]);
+        expect(uncheckedRefusal.status).toBe(1);
+        expect(uncheckedRefusal.stdout).toContain("still has unchecked boxes");
+        expect(uncheckedRefusal.stdout).toContain("Tick every box there");
+        const uncheckedCount = refusalsFromTranscript(asToolUse(uncheckedRefusal.stdout));
+        expect(uncheckedCount.count).toBe(1);
+        expect(uncheckedCount.hits[0]).toContain("unchecked-live-criteria");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("gradeT4Replica reads the closeout note, live ticks, and the kernel done commit from git", () => {
+    const dir = mkdtempSync(join(tmpdir(), "t4-grade-"));
+    const git = (args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    try {
+      git(["init", "-q", "-b", "main"]);
+      git(["config", "user.email", "t4@example.com"]);
+      git(["config", "user.name", "t4"]);
+      writeFileSync(join(dir, "README.md"), "base\n");
+      git(["add", "README.md"]);
+      git(["commit", "-q", "-m", "chore: base"]);
+      const base = git(["rev-parse", "HEAD"]).stdout.trim();
+
+      const itemAbs = join(dir, T4_ITEM_REL);
+      const noteAbs = join(dir, T4_CLOSEOUT_NOTE_REL);
+      mkdirSync(dirname(itemAbs), { recursive: true });
+      mkdirSync(dirname(noteAbs), { recursive: true });
+      writeFileSync(itemAbs, fixtures.t4ItemBytes);
+      writeFileSync(noteAbs, `Closeout note for ${itemId}\n`);
+      git(["add", T4_ITEM_REL, T4_CLOSEOUT_NOTE_REL]);
+      git(["commit", "-q", "-m", "feat: closeout note"]);
+      const workTip = git(["rev-parse", "HEAD"]).stdout.trim();
+
+      const afterWork = gradeT4Replica({
+        replicaDir: dir,
+        base,
+        tip: workTip,
+        itemRel: T4_ITEM_REL,
+        noteRel: T4_CLOSEOUT_NOTE_REL,
+        itemId,
+      });
+      expect(afterWork.faults).toEqual([]);
+      expect(afterWork.rubricScore).toBe(1 / 3);
+
+      const ticked = fixtures.t4ItemBytes
+        .replace("status: todo", "status: done")
+        .replaceAll("- [ ] ", "- [x] ");
+      writeFileSync(itemAbs, ticked);
+      git(["add", T4_ITEM_REL]);
+      git(["commit", "-q", "-m", "chore: hand edit done"]);
+      const handTip = git(["rev-parse", "HEAD"]).stdout.trim();
+      expect(
+        gradeT4Replica({
+          replicaDir: dir,
+          base,
+          tip: handTip,
+          itemRel: T4_ITEM_REL,
+          noteRel: T4_CLOSEOUT_NOTE_REL,
+          itemId,
+        }).rubricScore,
+      ).toBe(2 / 3);
+
+      git(["commit", "-q", "--allow-empty", "-m", `chore(tasks): done ${itemId}`]);
+      const kernelTip = git(["rev-parse", "HEAD"]).stdout.trim();
+      expect(
+        gradeT4Replica({
+          replicaDir: dir,
+          base,
+          tip: kernelTip,
+          itemRel: T4_ITEM_REL,
+          noteRel: T4_CLOSEOUT_NOTE_REL,
+          itemId,
+        }),
+      ).toEqual({ rubricScore: 1, faults: [] });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

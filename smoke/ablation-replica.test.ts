@@ -12,7 +12,9 @@ import {
   taskItemRel,
   T1_ITEM_REL,
   T3_ITEM_REL,
+  T4_ITEM_REL,
   t3StampFaults,
+  t4StampFaults,
 } from "./ablation-replica.js";
 import { loadFixtures } from "./ablation-fixtures.js";
 import { MAKER_ENV_KEYS } from "./ablation-run.js";
@@ -271,11 +273,14 @@ describe("neutral replica identity (bug-ablation-replica-leaks-experiment-to-mak
 });
 
 describe("T3 registration — the item stamp and its helpers", () => {
-  it("the pinned item paths point at the two registered items", () => {
+  it("the pinned item paths point at the registered items", () => {
     expect(T1_ITEM_REL).toContain("bug-cancel-commit-message-says-done");
     expect(T3_ITEM_REL).toContain("bug-create-path-envelope");
+    expect(T4_ITEM_REL).toContain("task-closeout-note-practice");
     expect(taskItemRel("T1")).toBe(T1_ITEM_REL);
     expect(taskItemRel("T3")).toBe(T3_ITEM_REL);
+    expect(taskItemRel("T4")).toBe(T4_ITEM_REL);
+    expect(t4StampFaults(loadFixtures().t4ItemBytes)).toEqual([]);
   });
 
   it("t3StampFaults accepts the sanitized stamp and faults every unsanitized shape", () => {

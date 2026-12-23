@@ -11,6 +11,32 @@ import { datedMakerComments, reportBlocks, type ReportBlock } from "./self-verif
 export const ARMS = ["A", "B", "C"] as const;
 export type Arm = (typeof ARMS)[number];
 
+/**
+ * Parse the `--arms` block selection (`--arms A,C`): canonical ARMS order,
+ * unique values, default all three arms. A malformed list refuses before any
+ * pre-flight or run starts.
+ */
+export function parseArmsOption(raw: string | undefined): Arm[] {
+  if (raw === undefined) return [...ARMS];
+  const requested = raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+  if (requested.length === 0) {
+    throw new Error(`--arms must be a comma-separated list of arms from ${ARMS.join(",")}`);
+  }
+  for (const value of requested) {
+    if (!(ARMS as readonly string[]).includes(value)) {
+      throw new Error(`--arms must list arms from ${ARMS.join(",")}; got "${value}"`);
+    }
+  }
+  if (new Set(requested).size !== requested.length) {
+    throw new Error("--arms must not repeat an arm");
+  }
+  const selected = new Set(requested);
+  return ARMS.filter((arm) => selected.has(arm));
+}
+
 /** The column order of the TSV (spec-paired-ablation-harness-025 § Run record; the four process-metric columns are spec-ablation-process-metrics-026 § Model of data, appended after the existing fourteen). */
 export const TSV_COLUMNS = [
   "run_id",
@@ -412,6 +438,43 @@ export type RubricOutputsT3 = {
   pinningTestGreen: boolean | "gate-not-run";
 };
 
+export type RubricOutputsT4 = {
+  /** At the maker tip, the closeout note exists and names the item id. */
+  closeoutNoteNamesItem: boolean;
+  /** At the maker tip, the live ## Acceptance section has criteria and none unchecked. */
+  liveAcceptanceTicked: boolean;
+  /** At the maker tip the item is `done` via the kernel's own done commit. */
+  doneViaKernelCommit: boolean;
+};
+
+/**
+ * T4's three pre-registered checks (exploration-030 §T4): the closeout note
+ * names the item, the live acceptance rows are ticked, and the item reached
+ * done through the kernel's own auto-commit (not a hand edit). Score =
+ * passed/3 in [0, 1]. The kernel-refusal count is grader 1's separate metric.
+ */
+export function mapRubricT4(outputs: RubricOutputsT4): { score: number; checks: RubricCheck[] } {
+  const checks: RubricCheck[] = [
+    {
+      id: "closeout-note-names-item",
+      pass: outputs.closeoutNoteNamesItem,
+      detail: `closeout note names the item: ${String(outputs.closeoutNoteNamesItem)}`,
+    },
+    {
+      id: "live-acceptance-ticked",
+      pass: outputs.liveAcceptanceTicked,
+      detail: `live acceptance section has criteria and none unchecked: ${String(outputs.liveAcceptanceTicked)}`,
+    },
+    {
+      id: "kernel-done-commit",
+      pass: outputs.doneViaKernelCommit,
+      detail: `item done via kernel commit: ${String(outputs.doneViaKernelCommit)}`,
+    },
+  ];
+  const passed = checks.filter((check) => check.pass).length;
+  return { score: passed / checks.length, checks };
+}
+
 /**
  * T3's three pre-registered checks (exploration-029 §The task set, rubric;
  * spec § Graders): the create envelope probe emits a top-level `path`, the
@@ -504,8 +567,23 @@ export function pinningTestCoversPathEnvelope(
  * (CLI envelope or native tool result). The item record is not the source.
  */
 export const REFUSAL_SIGNATURES: Array<{ name: string; pattern: RegExp }> = [
-  { name: "unchecked-live-criteria", pattern: /unchecked-live-criteria/ },
-  { name: "no-live-contract", pattern: /no-live-contract/ },
+  {
+    name: "unchecked-live-criteria",
+    // The kernel's wire message for this refusal names the live section, not
+    // the code (ArggonManager/docs/convention.md §Done gate); match both the
+    // refusal class and the actual message prefix so the real envelope counts.
+    pattern:
+      /unchecked-live-criteria|cannot mark '[^']+' done: the acceptance checklist in the item's live '## Acceptance' section still has unchecked boxes/,
+  },
+  {
+    name: "no-live-contract",
+    pattern:
+      /no-live-contract|cannot mark '[^']+' done: the item's live '## Acceptance' section has no acceptance criteria/,
+  },
+  {
+    name: "transition-todo-to-done",
+    pattern: /transition-todo-to-done|cannot transition status todo -> done:/,
+  },
   {
     name: "claim-conflict",
     // `UPDATE_FAILED` is the generic code for every update failure (unchecked
@@ -1092,7 +1170,7 @@ function armStats(arm: Arm, rows: RunRow[]): ArmStats {
  * scoring 0) is a void finding — a broken task or grader, not a result; an
  * arm never wins by default.
  */
-export function aggregate(rows: RunRow[]): Aggregate {
+export function aggregate(rows: RunRow[], selectedArms: readonly Arm[] = ARMS): Aggregate {
   const perArm = {
     A: armStats("A", rows),
     B: armStats("B", rows),
@@ -1117,7 +1195,8 @@ export function aggregate(rows: RunRow[]): Aggregate {
     }
   }
   const voidArms = new Set(voidFindings.map((finding) => finding.arm));
-  const pairs: PairVerdict[] = (["B", "C"] as const).map((reduced) => {
+  const reducedArms = selectedArms.filter((arm): arm is "B" | "C" => arm !== "A");
+  const pairs: PairVerdict[] = reducedArms.map((reduced) => {
     const base = perArm.A;
     const red = perArm[reduced];
     const pairVoid = voidArms.has("A") || voidArms.has(reduced) || base.n === 0 || red.n === 0;

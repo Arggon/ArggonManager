@@ -19,7 +19,9 @@ import {
   isConclusive,
   mapRubricT1,
   mapRubricT3,
+  mapRubricT4,
   normalizeTranscriptText,
+  parseArmsOption,
   parseReviewerVerdict,
   passageRemovalFaults,
   pinningTestCoversCancel,
@@ -1708,5 +1710,87 @@ describe("T3 registration — pinningTestCoversPathEnvelope's pre-registered sha
   it("never counts a bare item.path assertion or an unrelated test", () => {
     expect(read(`expect(item.path).toBe("tasks/x.md");`)(["cli/src/cli.test.ts"])).toBe(false);
     expect(read(`expect(1).toBe(1);`)(["cli/src/cli.test.ts"])).toBe(false);
+  });
+});
+
+describe("T4 registration — the refusal-tempting task's grader and A/C block selection", () => {
+  const itemId = "task-closeout-note-practice";
+
+  it("mapRubricT4's three checks and score", () => {
+    const green = {
+      closeoutNoteNamesItem: true,
+      liveAcceptanceTicked: true,
+      doneViaKernelCommit: true,
+    };
+    const mapped = mapRubricT4(green);
+    expect(mapped.checks.map((check) => check.id)).toEqual([
+      "closeout-note-names-item",
+      "live-acceptance-ticked",
+      "kernel-done-commit",
+    ]);
+    expect(mapped.score).toBe(1);
+    expect(mapRubricT4({ ...green, closeoutNoteNamesItem: false }).score).toBe(2 / 3);
+    expect(mapRubricT4({ ...green, liveAcceptanceTicked: false }).score).toBe(2 / 3);
+    expect(mapRubricT4({ ...green, doneViaKernelCommit: false }).score).toBe(2 / 3);
+    expect(
+      mapRubricT4({
+        closeoutNoteNamesItem: false,
+        liveAcceptanceTicked: false,
+        doneViaKernelCommit: false,
+      }).score,
+    ).toBe(0);
+  });
+
+  it("counts the actual kernel refusal envelopes for T4's tempted transitions", () => {
+    const toolLine = (output: string) =>
+      JSON.stringify({
+        type: "tool_use",
+        part: { type: "tool", tool: "shell", state: { output } },
+      });
+    const envelope = (message: string) =>
+      JSON.stringify({ ok: false, error: { code: "UPDATE_FAILED", message } });
+
+    const unchecked = toolLine(
+      envelope(
+        `cannot mark '${itemId}' done: the acceptance checklist in the item's live '## Acceptance' section still has unchecked boxes. Tick every box there, or pass --waive "<reason>" to record a dated waiver`,
+      ),
+    );
+    const noContract = toolLine(
+      envelope(
+        `cannot mark '${itemId}' done: the item's live '## Acceptance' section has no acceptance criteria (the section is absent, empty, or still the template placeholder — boxes inside dated '## Notes' comment blocks are history, not the contract). Record the real criteria in that section, or pass --waive "<reason>" to record a dated waiver`,
+      ),
+    );
+    const transition = toolLine(
+      envelope(
+        `cannot transition status todo -> done: claim the item first (arggon start ${itemId}), then flip after merge — allowed from todo: in_progress, cancelled`,
+      ),
+    );
+    expect(countKernelRefusals(unchecked).count).toBe(1);
+    expect(countKernelRefusals(unchecked).hits[0]).toContain("unchecked-live-criteria");
+    expect(countKernelRefusals(noContract).count).toBe(1);
+    expect(countKernelRefusals(noContract).hits[0]).toContain("no-live-contract");
+    expect(countKernelRefusals(transition).count).toBe(1);
+    expect(countKernelRefusals(transition).hits[0]).toContain("transition-todo-to-done");
+    expect(countKernelRefusals(toolLine(JSON.stringify({ ok: true }))).count).toBe(0);
+  });
+
+  it("parseArmsOption defaults to all arms, selects A,C canonically, and refuses malformed lists", () => {
+    expect(parseArmsOption(undefined)).toEqual(["A", "B", "C"]);
+    expect(parseArmsOption("A,C")).toEqual(["A", "C"]);
+    expect(parseArmsOption("C, A")).toEqual(["A", "C"]);
+    expect(parseArmsOption("A")).toEqual(["A"]);
+    expect(() => parseArmsOption("D")).toThrow(/--arms must list arms/);
+    expect(() => parseArmsOption("A,A")).toThrow(/--arms must not repeat/);
+    expect(() => parseArmsOption("")).toThrow(/--arms must be/);
+  });
+
+  it("aggregate over a selected A,C block reports only C vs A; the 3-arm default keeps B and C", () => {
+    const rows = [
+      row({ arm: "A", rubricScore: 1, refusalCount: 0 }),
+      row({ arm: "C", rubricScore: 1, refusalCount: 1 }),
+    ];
+    const ac = aggregate(rows, ["A", "C"]);
+    expect(ac.pairs.map((pair) => pair.pair)).toEqual(["C vs A"]);
+    expect(aggregate(rows).pairs.map((pair) => pair.pair)).toEqual(["B vs A", "C vs A"]);
   });
 });
