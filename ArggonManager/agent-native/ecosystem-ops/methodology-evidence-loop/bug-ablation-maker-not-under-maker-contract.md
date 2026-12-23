@@ -18,6 +18,6 @@ Found at Gate C while settling an accuracy question. The paired-ablation harness
 
 ## Acceptance
 
-- [ ] A maker session runs under the `arggon-maker` contract: the dispatch selects the replica's maker agent (or the harness states and tests an equivalent way the contract reaches the session), proven by a model-free check that the session's agent is the maker agent and that its instructions carry the self-verification blocks
-- [ ] The stamped prompt and the contract agree: the prompt asks for what the contract asks, or for less, and neither contradicts the other
-- [ ] The harness spec states which contract a maker session runs under, and record 029's metrics section carries a dated note that the self-verification metric was not applicable in the pilots of 2026-12-21
+- [x] A maker session runs under the `arggon-maker` contract: the dispatch selects the replica's maker agent (or the harness states and tests an equivalent way the contract reaches the session), proven by a model-free check that the session's agent is the maker agent and that its instructions carry the self-verification blocks
+- [x] The stamped prompt and the contract agree: the prompt asks for what the contract asks, or for less, and neither contradicts the other
+- [x] The harness spec states which contract a maker session runs under, and record 029's metrics section carries a dated note that the self-verification metric was not applicable in the pilots of 2026-12-21
