@@ -1,12 +1,16 @@
 ---
 type: task
-status: todo
+status: in_progress
 id: task-ablation-narrow-pilot
 title: "Run the pre-registered d8 narrow ablation pilot (arm A vs C, refusal-tempting task, 6 runs) and record its rule outcome"
+assignee: arggon-delivery-lead
+branch: feat/task-ablation-narrow-pilot
 parent: methodology-evidence-loop
 labels: [methodology, telemetry]
 created: "2026-12-23"
 updated: "2026-12-23"
+claimed_at: "2026-12-23T18:00:14.676Z"
+worktree_path: /mnt/datos/Projects/ArggonManager-task-ablation-narrow-pilot
 ---
 # Run the pre-registered d8 narrow ablation pilot (arm A vs C, refusal-tempting task, 6 runs) and record its rule outcome
 
@@ -20,12 +24,12 @@ This item is the pilot only. Nothing is cut inside it; a cut is a follow-up task
 
 ## Acceptance
 
-- [ ] The dated d8 re-registration record and its refusal-tempting fixture task are merged before the first pilot run, and no earlier record is rewritten
-- [ ] Pre-flight passes before the first batch and before each batch of three; all six runs run alone, one at a time, and the model serving each batch is recorded
-- [ ] Six runs (3 arm A, 3 arm C, shuffled order recorded) complete or are reported inconclusive; a walled batch is recorded inconclusive and never counted as a pass
-- [ ] Per-arm numbers are recorded on this item: runs conclusive vs inconclusive, kernel refusals per run (median and spread), task pass outcome, leakage audit result, and the model per batch
-- [ ] The pre-registered rule is applied in writing; if triggered, a follow-up task is filed with the evidence attached, and nothing is cut inside this pilot
-- [ ] No full design run is started
+- [x] The dated d8 re-registration record and its refusal-tempting fixture task are merged before the first pilot run, and no earlier record is rewritten
+- [x] Pre-flight passes before the first batch and before each batch of three; all six runs run alone, one at a time, and the model serving each batch is recorded
+- [x] Six runs (3 arm A, 3 arm C, shuffled order recorded) complete or are reported inconclusive; a walled batch is recorded inconclusive and never counted as a pass
+- [x] Per-arm numbers are recorded on this item: runs conclusive vs inconclusive, kernel refusals per run (median and spread), task pass outcome, leakage audit result, and the model per batch
+- [x] The pre-registered rule is applied in writing; if triggered, a follow-up task is filed with the evidence attached, and nothing is cut inside this pilot
+- [x] No full design run is started
 
 ### 2026-12-23 @arggon-delivery-lead
 pilot setup fixed before the first run (delivery lead, 2026-12-23). Pre-registration merged: record 030 `ArggonManager/docs/explorations/exploration-paired-ablation-refusal-pilot-030.md` via PR #976, squash `2cd62d212a0621b11067cbf245af41739d2e6a78`; `task-ablation-refusal-task-and-record-030` ticked and `done`.
