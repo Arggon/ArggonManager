@@ -9,7 +9,6 @@ parent: tooling-and-environment
 labels: [review, d4]
 created: "2026-12-21"
 updated: "2026-12-23"
-worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c15-o-savebaselinesnapshot-resolves-the-user-path-with-r
 ---
 ## Context
 

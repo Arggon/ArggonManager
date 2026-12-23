@@ -8,9 +8,8 @@ branch: agent/revision-bound-approvals-bfb49eb17950
 parent: methodology-improvements
 labels: [cli, agents]
 created: "2026-11-04"
-updated: "2026-11-04"
+updated: "2026-12-23"
 issue: 872
-worktree_path: /home/arggon/.dsh/state/superagent/work/revision-bound-approvals-bfb49eb17950
 ---
 # Bind review verdicts to the reviewed revision and flag stale approvals
 

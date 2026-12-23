@@ -9,7 +9,6 @@ parent: methodology-evidence-loop
 labels: [review, methodology]
 created: "2026-12-23"
 updated: "2026-12-23"
-worktree_path: /mnt/datos/Projects/ArggonManager-task-reviewer-per-role-model
 ---
 ## Context
 
