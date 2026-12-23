@@ -604,6 +604,24 @@ describe("runGoal (rendered contract from a real item)", () => {
     expect(result.contract.endsWith("not from the template file.\n")).toBe(true);
   });
 
+  it("keeps the contract at the cap when the filled template reaches the budget", () => {
+    // bug-d4-c13-f1: the budget used to subtract 2 bytes while assembly adds 3
+    // ("\n\n" before the boundary block and "\n" after it), letting the clipped
+    // template push the contract one byte past MAX_GOAL_CONTRACT_BYTES.
+    const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Arggon" });
+    runUpdate({ cwd: dir, id, branch: "b".repeat(4_000), now: NOW });
+    // Survives the 8 KiB template clip unclipped; the long BRANCH slot then
+    // pushes the filled template past the budget so it clips to exactly it.
+    writeFileSync(
+      join(dir, ...GOAL_TEMPLATE_REL.split("/")),
+      `${"#".repeat(MAX_GOAL_TEMPLATE_BYTES - 16)}\n{{BRANCH}}\n`,
+      "utf8",
+    );
+    const result = runGoal({ cwd: dir, id });
+    expect(result.contract.endsWith("not from the template file.\n")).toBe(true);
+    expect(Buffer.byteLength(result.contract, "utf8")).toBe(MAX_GOAL_CONTRACT_BYTES);
+  });
+
   it("a non-owner read returns the contract (a read is not a write)", () => {
     const { dir, id } = treeWithTask("- [ ] one goal", { assignee: "Someone-else" });
     const result = runGoal({ cwd: dir, id });
@@ -720,6 +738,28 @@ describe("refusals: every documented code is asserted", () => {
     expect((outcome.envelope as unknown as Record<string, unknown>).error).toMatchObject({
       code: "GOAL_ITEM_CLOSED",
     });
+  });
+});
+
+describe("fillSlots injects checklist text literally (bug-d4-c13-o)", () => {
+  it("preserves $& and $' and does not re-expand later placeholders from checklist text", () => {
+    const { dir, id } = treeWithTask(
+      "- [ ] inject $& payload now\n- [ ] pay$'load suffix test\n- [ ] literal {{BRANCH}} marker",
+      { assignee: "Arggon" },
+    );
+    runUpdate({ cwd: dir, id, branch: "main-branch", now: NOW });
+    writeFileSync(
+      join(dir, ...GOAL_TEMPLATE_REL.split("/")),
+      "---\ndescription: mine\n---\nOBJ: {{GOAL_OBJECTIVE}}\nVER:\n{{GOAL_VERIFICATION}}\nBRANCH: {{BRANCH}}\n",
+      "utf8",
+    );
+    const result = runGoal({ cwd: dir, id });
+    expect(result.contract).toContain("OBJ: inject $& payload now");
+    expect(result.contract).toContain("1. inject $& payload now");
+    expect(result.contract).toContain("2. pay$'load suffix test");
+    expect(result.contract).toContain("3. literal {{BRANCH}} marker");
+    expect(result.contract).toContain("BRANCH: main-branch");
+    expect(result.contract).not.toContain("3. literal main-branch marker");
   });
 });
 

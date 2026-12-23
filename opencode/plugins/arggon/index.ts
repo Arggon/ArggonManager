@@ -5581,24 +5581,18 @@ async function nativeRelease(
       actions.push({ id, action: "pruned stale git worktree record" })
     }
     if (classified.branch !== null && git.branchExists(gitRoot, classified.branch)) {
-      try {
-        // Force, never the safe delete: an abandoned claim's branch is by
-        // definition not provably merged (that is prune's eligibility), and
-        // the release is already an explicit, refusal-gated discard. Reached
-        // for a stale record too: the branch comes from the dead git record
-        // (the worktree cannot be asked).
-        git.deleteBranchForce(gitRoot, classified.branch)
-        actions.push({ id, action: `deleted branch ${classified.branch}` })
-      } catch (error) {
-        const message = boundedNativeText(detail(error), MAX_NATIVE_DETAIL_CHARS)
-        failures.push(`${id}: ${message}`)
-        actions.push({
-          id,
-          action: "failed",
-          error: message,
-          leftoverBranch: classified.branch,
-        })
-      }
+      // Force, never the safe delete: an abandoned claim's branch is by
+      // definition not provably merged (that is prune's eligibility), and
+      // the release is already an explicit, refusal-gated discard. Reached
+      // for a stale record too: the branch comes from the dead git record
+      // (the worktree cannot be asked).
+      //
+      // CLI parity (d4 finding c11-f3): a failed branch delete reaches the
+      // outer per-candidate catch exactly like the CLI release, so BOTH
+      // surfaces report it on `released` + `failures` and leave the record,
+      // branch and commit untouched.
+      git.deleteBranchForce(gitRoot, classified.branch)
+      actions.push({ id, action: `deleted branch ${classified.branch}` })
     }
     if (stale || recordHome) {
       // The record outlives the removal here: cleared AFTER the worktree is
