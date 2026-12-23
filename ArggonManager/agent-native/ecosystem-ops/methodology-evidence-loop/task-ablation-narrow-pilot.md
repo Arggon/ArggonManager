@@ -26,3 +26,12 @@ This item is the pilot only. Nothing is cut inside it; a cut is a follow-up task
 - [ ] Per-arm numbers are recorded on this item: runs conclusive vs inconclusive, kernel refusals per run (median and spread), task pass outcome, leakage audit result, and the model per batch
 - [ ] The pre-registered rule is applied in writing; if triggered, a follow-up task is filed with the evidence attached, and nothing is cut inside this pilot
 - [ ] No full design run is started
+
+### 2026-12-23 @arggon-delivery-lead
+pilot setup fixed before the first run (delivery lead, 2026-12-23). Pre-registration merged: record 030 `ArggonManager/docs/explorations/exploration-paired-ablation-refusal-pilot-030.md` via PR #976, squash `2cd62d212a0621b11067cbf245af41739d2e6a78`; `task-ablation-refusal-task-and-record-030` ticked and `done`.
+
+Seed fixed before any session exists: **804529**. Exact command from the merged tree, run alone one at a time with the reviewer leg off, 6 maker runs (A x 3, C x 3), pre-flight before batch one and re-flight before batch two, token-free scratch:
+
+`ABLATION_TMP_DIR=/tmp/opencode/arggon-evidence/refusal-pilot-030/replicas npm run smoke:opencode:ablation -- --block --task T4 --arms A,C --trials 3 --seed 804529 --reviewer off --out /tmp/opencode/arggon-evidence/refusal-pilot-030/runs`
+
+No other model-driven work runs while the block runs.
