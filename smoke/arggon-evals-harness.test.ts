@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { readFrictionLog } from "@arggondev/lib";
 import {
   ARMS,
   CASES,
@@ -7,6 +12,7 @@ import {
   aggregate,
   parseArgs,
   parseVerdicts,
+  captureEvalFailures,
   planSessions,
   quotaReason,
   renderEvalsTable,
@@ -306,5 +312,62 @@ describe("evals harness: verdicts and the raw table", () => {
     expect(quotaReason(line, "")).toBeDefined();
     expect(quotaReason("all fine", "")).toBeUndefined();
     expect(quotaReason("", "provider.no-route: Model unavailable")).toBeDefined();
+  });
+});
+
+
+describe("evals harness: eval producer capture", () => {
+  it("spawns exactly the failing cases with the spec's argv", () => {
+    const calls: Array<{ file: string; args: string[]; opts: unknown }> = [];
+    const exec = (file: string, args: string[], opts: unknown) => {
+      calls.push({ file, args, opts });
+      return Buffer.from("");
+    };
+    const verdicts = { E1: "fail", E2: "pass", E3: "fail" };
+    const spawned = captureEvalFailures(verdicts, {
+      env: { ARGGON_STATE_DIR: "/tmp/state" },
+      cwd: "/tmp/fixture",
+      exec,
+      cli: "/tmp/dist/cli.js",
+      node: "/usr/bin/node",
+    });
+    expect(spawned).toEqual(["E1", "E3"]);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].args).toEqual([
+      "/tmp/dist/cli.js",
+      "friction",
+      "eval case E1 failed",
+      "--command",
+      "eval E1",
+      "--error",
+      "EVAL_FAILED",
+      "--harness",
+      "evals",
+      "--json",
+    ]);
+    expect(calls[1].args[2]).toBe("eval case E3 failed");
+  });
+
+  it("lands two records in the temp state dir with stable fields", () => {
+    const state = mkdtempSync(join(tmpdir(), "arggon-eval-prod-"));
+    try {
+      const verdicts = { E1: "fail", E2: "pass", E3: "fail" };
+      captureEvalFailures(verdicts, {
+        env: { ...process.env, ARGGON_STATE_DIR: state },
+        cwd: process.cwd(),
+        exec: execFileSync,
+        cli: join(process.cwd(), "dist", "cli.js"),
+      });
+      const read = readFrictionLog(join(state, "arggon", "friction.jsonl"));
+      expect(read.records).toHaveLength(2);
+      const shapes = read.records.map((r) => r.commandShape).sort();
+      expect(shapes).toEqual(["eval E1", "eval E3"]);
+      for (const r of read.records) {
+        expect(r.harness).toBe("evals");
+        expect(r.errorCode).toBe("EVAL_FAILED");
+      }
+    } finally {
+      rmSync(state, { recursive: true, force: true });
+    }
   });
 });

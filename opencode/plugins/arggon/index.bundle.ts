@@ -35,6 +35,9 @@ __arggonEdges.set("lib/src/create.ts\u0000./relations.js", "lib/src/relations.ts
 __arggonEdges.set("lib/src/create.ts\u0000./status.js", "lib/src/status.ts")
 __arggonEdges.set("lib/src/create.ts\u0000./tracker-commit.js", "lib/src/tracker-commit.ts")
 __arggonEdges.set("lib/src/friction-optout.ts\u0000./convention.js", "lib/src/convention.ts")
+__arggonEdges.set("lib/src/friction-producer.ts\u0000./friction-optout.js", "lib/src/friction-optout.ts")
+__arggonEdges.set("lib/src/friction-producer.ts\u0000./friction-session.js", "lib/src/friction-session.ts")
+__arggonEdges.set("lib/src/friction-producer.ts\u0000./friction.js", "lib/src/friction.ts")
 __arggonEdges.set("lib/src/friction-report.ts\u0000./friction.js", "lib/src/friction.ts")
 __arggonEdges.set("lib/src/friction.ts\u0000./worktree.js", "lib/src/worktree.ts")
 __arggonEdges.set("lib/src/get-open-prs.ts\u0000./detect-repo.js", "lib/src/detect-repo.ts")
@@ -59,8 +62,10 @@ __arggonEdges.set("lib/src/index.ts\u0000./create.js", "lib/src/create.ts")
 __arggonEdges.set("lib/src/index.ts\u0000./dates.js", "lib/src/dates.ts")
 __arggonEdges.set("lib/src/index.ts\u0000./filter.js", "lib/src/filter.ts")
 __arggonEdges.set("lib/src/index.ts\u0000./friction-optout.js", "lib/src/friction-optout.ts")
+__arggonEdges.set("lib/src/index.ts\u0000./friction-producer.js", "lib/src/friction-producer.ts")
 __arggonEdges.set("lib/src/index.ts\u0000./friction-publish.js", "lib/src/friction-publish.ts")
 __arggonEdges.set("lib/src/index.ts\u0000./friction-report.js", "lib/src/friction-report.ts")
+__arggonEdges.set("lib/src/index.ts\u0000./friction-session.js", "lib/src/friction-session.ts")
 __arggonEdges.set("lib/src/index.ts\u0000./friction-trigger.js", "lib/src/friction-trigger.ts")
 __arggonEdges.set("lib/src/index.ts\u0000./friction.js", "lib/src/friction.ts")
 __arggonEdges.set("lib/src/index.ts\u0000./frontmatter.js", "lib/src/frontmatter.ts")
@@ -120,8 +125,10 @@ __arggonEdges.set("lib/src/operations.ts\u0000./comment.js", "lib/src/comment.ts
 __arggonEdges.set("lib/src/operations.ts\u0000./contract.js", "lib/src/contract.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./convention.js", "lib/src/convention.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./create.js", "lib/src/create.ts")
+__arggonEdges.set("lib/src/operations.ts\u0000./friction-producer.js", "lib/src/friction-producer.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./friction-publish.js", "lib/src/friction-publish.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./friction-report.js", "lib/src/friction-report.ts")
+__arggonEdges.set("lib/src/operations.ts\u0000./friction-session.js", "lib/src/friction-session.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./friction.js", "lib/src/friction.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./handoff.js", "lib/src/handoff.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./import-issues.js", "lib/src/import-issues.ts")
@@ -131,6 +138,7 @@ __arggonEdges.set("lib/src/operations.ts\u0000./list.js", "lib/src/list.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./next.js", "lib/src/next.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./priority.js", "lib/src/priority.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./report.js", "lib/src/report.ts")
+__arggonEdges.set("lib/src/operations.ts\u0000./rules.js", "lib/src/rules.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./show.js", "lib/src/show.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./sync-command.js", "lib/src/sync-command.ts")
 __arggonEdges.set("lib/src/operations.ts\u0000./tracker-commit.js", "lib/src/tracker-commit.ts")
@@ -180,6 +188,7 @@ __arggonEdges.set("lib/src/update.ts\u0000./relations.js", "lib/src/relations.ts
 __arggonEdges.set("lib/src/update.ts\u0000./rules.js", "lib/src/rules.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./sanitize.js", "lib/src/sanitize.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./status.js", "lib/src/status.ts")
+__arggonEdges.set("lib/src/update.ts\u0000./sync-types.js", "lib/src/sync-types.ts")
 __arggonEdges.set("lib/src/update.ts\u0000./tracker-commit.js", "lib/src/tracker-commit.ts")
 __arggonEdges.set("lib/src/validate.ts\u0000./convention.js", "lib/src/convention.ts")
 __arggonEdges.set("lib/src/validate.ts\u0000./ids.js", "lib/src/ids.ts")
@@ -1059,6 +1068,12 @@ function classifyReleaseEntry(item, root, gitRunner, request) {
     };
     if (path === "") {
         entry.reason = "no worktree recorded on the item (nothing to release)";
+        return entry;
+    }
+    if (exports.CLEANUP_TERMINAL_STATUSES.has(item.status)) {
+        entry.reason =
+            `item is ${item.status} — terminal items are not released; their remedy is ` +
+                "`--prune` (arggon cleanup --prune), whose merge gate protects unmerged work";
         return entry;
     }
     if ((0, status_js_1.isClaimed)(item.type, item.status, item.assignee)) {
@@ -2462,6 +2477,53 @@ function readFrictionOptOut(dir, env) {
 }
 })
 
+__arggonModules.set("lib/src/friction-producer.ts", (exports, require, module) => {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.resetFrictionDedup = resetFrictionDedup;
+exports.produceFrictionRecord = produceFrictionRecord;
+const node_os_1 = require("node:os");
+const friction_js_1 = require("./friction.js");
+const friction_optout_js_1 = require("./friction-optout.js");
+const friction_session_js_1 = require("./friction-session.js");
+const dedupState = new Map();
+function resetFrictionDedup() {
+    dedupState.clear();
+}
+function isDedupKind(record) {
+    if (record.kind === "refusal")
+        return true;
+    return record.harness === "evals" && record.errorCode === "EVAL_FAILED";
+}
+function produceFrictionRecord(input, opts) {
+    try {
+        const env = opts.env ?? process.env;
+        const home = opts.home ?? (0, node_os_1.homedir)();
+        if ((0, friction_optout_js_1.readFrictionOptOut)(opts.cwd, env).optedOut) {
+            return { written: false, reason: "opted-out" };
+        }
+        const record = (0, friction_js_1.buildFrictionRecord)(input, opts);
+        const sessionKey = (0, friction_session_js_1.currentFrictionContext)().session;
+        if (isDedupKind(record)) {
+            let seen = dedupState.get(sessionKey);
+            if (seen === undefined) {
+                seen = new Set();
+                dedupState.set(sessionKey, seen);
+            }
+            if (seen.has(record.fingerprint)) {
+                return { written: false, reason: "dedup" };
+            }
+            seen.add(record.fingerprint);
+        }
+        const appended = (0, friction_js_1.appendFrictionRecord)(record, (0, friction_js_1.frictionLogPath)(env, home));
+        return { written: true, path: appended.path, dropped: appended.dropped };
+    }
+    catch {
+        return { written: false, reason: "error" };
+    }
+}
+})
+
 __arggonModules.set("lib/src/friction-publish.ts", (exports, require, module) => {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -2669,6 +2731,14 @@ function summarizeFrictionLog(read, dropped, optedOut = false) {
     const rows = [...byFingerprint.values()].map((acc) => {
         const newest = acc.last;
         const reporterIds = [...acc.reporterIds].sort();
+        const kind = (newest.kind === "refusal" ? "refusal" : "capture");
+        const isEvalFailure = newest.harness === "evals" && newest.errorCode === "EVAL_FAILED";
+        let evalCase;
+        if (isEvalFailure) {
+            const m = /^eval\s+(\S+)$/.exec(newest.commandShape.trim());
+            if (m)
+                evalCase = m[1];
+        }
         return {
             fingerprint: acc.fingerprint,
             count: acc.count,
@@ -2681,6 +2751,11 @@ function summarizeFrictionLog(read, dropped, optedOut = false) {
             ...(newest.errorCode !== undefined ? { errorCode: newest.errorCode } : {}),
             harness: newest.harness,
             majorVersion: newest.majorVersion,
+            kind,
+            ...(newest.refusalClass !== undefined && kind === "refusal"
+                ? { refusalClass: newest.refusalClass }
+                : {}),
+            ...(evalCase !== undefined ? { evalCase } : {}),
             arggonVersion: newest.arggonVersion,
             os: newest.os,
             arch: newest.arch,
@@ -2755,6 +2830,7 @@ function renderFrictionReport(report) {
     for (const row of shown) {
         out.push(`── ${row.fingerprint}  count ${row.count}  reporters ${row.reporters} ──`);
         out.push(`   command: ${row.commandShape}`);
+        out.push(`   kind:    ${row.kind}${row.refusalClass ? ` (${row.refusalClass})` : ""}${row.evalCase ? ` evalCase=${row.evalCase}` : ""}`);
         out.push(`   error:   ${row.errorCode ?? "(none)"}`);
         out.push(`   harness: ${row.harness}   major: ${row.majorVersion}`);
         out.push(`   first→last: ${row.firstSeen} → ${row.lastSeen}`);
@@ -2770,6 +2846,21 @@ function renderFrictionReport(report) {
         out.push(`… and ${more} more classes`);
     }
     return `${out.join("\n")}\n`;
+}
+})
+
+__arggonModules.set("lib/src/friction-session.ts", (exports, require, module) => {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.runFrictionContext = runFrictionContext;
+exports.currentFrictionContext = currentFrictionContext;
+const node_async_hooks_1 = require("node:async_hooks");
+const storage = new node_async_hooks_1.AsyncLocalStorage();
+function runFrictionContext(ctx, fn) {
+    return storage.run(ctx, fn);
+}
+function currentFrictionContext() {
+    return storage.getStore() ?? { session: `process:${process.pid}`, version: "unknown" };
 }
 })
 
@@ -2979,12 +3070,16 @@ function frictionFingerprintMaterial(components) {
     return components.map((component) => `${component.length}:${component}`).join("");
 }
 function frictionFingerprint(args) {
-    return sha256Hex(frictionFingerprintMaterial([
+    const components = [
         args.commandShape,
         args.errorCode ?? ABSENT,
         args.harness,
         args.majorVersion,
-    ])).slice(0, exports.FRICTION_FINGERPRINT_CHARS);
+    ];
+    if (args.kind === "refusal") {
+        components.push("refusal", args.refusalClass ?? "uncategorized");
+    }
+    return sha256Hex(frictionFingerprintMaterial(components)).slice(0, exports.FRICTION_FINGERPRINT_CHARS);
 }
 function frictionReporterId(machineSalt, repoAbsPath) {
     return sha256Hex(machineSalt + repoAbsPath).slice(0, exports.FRICTION_REPORTER_ID_CHARS);
@@ -3162,6 +3257,8 @@ function buildFrictionRecord(input, opts) {
             errorCode,
             harness,
             majorVersion,
+            kind: input.kind,
+            refusalClass: input.refusalClass,
         }),
         reporterId: frictionReporterId(machineSalt, opts.repoAbsPath ?? resolveRepoAbsPath(opts.cwd)),
         commandShape: commandShapeCapped,
@@ -3174,6 +3271,8 @@ function buildFrictionRecord(input, opts) {
         node: capField(process.version, exports.FRICTION_ENV_FACT_CAP),
         narrative,
         ...(evidence !== undefined ? { evidence } : {}),
+        ...(input.kind !== undefined ? { kind: input.kind } : {}),
+        ...(input.refusalClass !== undefined ? { refusalClass: input.refusalClass } : {}),
     };
 }
 function appendFrictionRecord(record, logPath) {
@@ -4155,13 +4254,13 @@ function runImportIssues(opts) {
 __arggonModules.set("lib/src/index.ts", (exports, require, module) => {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.slugify = exports.itemId = exports.isItemType = exports.innerSlug = exports.firstDuplicateId = exports.assertValidId = exports.assertLabels = exports.assertBranchName = exports.MAX_ID_LENGTH = exports.ITEM_TYPES = exports.BRANCH_PATTERN = exports.expectedParentType = exports.assertParentEdge = exports.PARENT_TYPE = exports.unclaim = exports.isClaimed = exports.isClaimable = exports.canTransition = exports.assertStatus = exports.assertCreatableStatus = exports.assertClaimAndBlocked = exports.assertAssignee = exports.TRANSITIONS = exports.STATUSES = exports.CREATE_STATUSES = exports.CLAIMABLE_TYPES = exports.ASSIGNEE_PATTERN = exports.assertUpdateRules = exports.toContractWorkItem = exports.stringifyFrontmatter = exports.stringField = exports.stringArrayField = exports.parseFrontmatter = exports.numberField = exports.walkTasksTree = exports.tryLoadItem = exports.softTryLoadItem = exports.loadItems = exports.liveContextRegion = exports.liveAcceptanceUnchecked = exports.liveAcceptanceRows = exports.liveAcceptanceRegion = exports.liveAcceptanceCriteria = exports.itemsById = exports.acceptanceUnchecked = exports.acceptanceRows = exports.acceptanceGate = exports.acceptanceCriteria = exports.acceptanceComplete = exports.acceptanceBody = void 0;
-exports.priorityCounts = exports.openDependencyIds = exports.matchesSubstringFilter = exports.itemsForStatus = exports.isReadyTodo = exports.hasOpenDependencies = exports.groupItemsBy = exports.buildStatusIndex = exports.applyViewLens = exports.applyViewFilter = exports.runPriorityMigrate = exports.priorityRank = exports.isPriority = exports.assertPriority = exports.PRIORITY_LABEL_PATTERN = exports.PRIORITIES = exports.withItemLock = exports.lockFilePathFor = exports.formatDateTime = exports.formatDate = exports.runNext = exports.openDependencies = exports.isReady = exports.downstreamWeight = exports.unquoteFilterValue = exports.splitFilterTokens = exports.parseFilter = exports.matchesPredicate = exports.buildBlockedByIndex = exports.buildAncestorIndex = exports.FILTER_FIELDS = exports.resolveBranchName = exports.readConventionVersion = exports.readConventionConfig = exports.parseConventionConfig = exports.DEFAULT_BRANCH_PATTERNS = exports.CONVENTION_VERSION_DEFAULT = exports.CONVENTION_VERSION = exports.trackerNonItemDirs = exports.trackerAt = exports.repoRootFromTasks = exports.newItemPath = exports.findTrackerLocation = exports.findTasksDir = exports.docsDirForRoot = exports.conventionPathForRoot = exports.conventionPathForLayout = exports.TRACKER_DIR_NAME = exports.LEGACY_TRACKER_DIR_NAME = exports.CONVENTION_FILE_NAME = void 0;
-exports.resolveRepoAbsPath = exports.redactFrictionText = exports.readOrCreateMachineSalt = exports.readFrictionLog = exports.readFrictionDropped = exports.normalizeCommandShape = exports.frictionStateDir = exports.frictionStateBase = exports.frictionSaltPath = exports.frictionReporterId = exports.frictionMajorVersion = exports.frictionLogPath = exports.frictionFingerprintMaterial = exports.frictionFingerprint = exports.frictionDroppedPath = exports.clearFrictionLog = exports.buildFrictionRecord = exports.appendFrictionRecord = exports.FrictionError = exports.FRICTION_STATE_SUBDIR = exports.FRICTION_SECRET_PLACEHOLDER = exports.FRICTION_SALT_FILE_NAME = exports.FRICTION_REPORTER_ID_CHARS = exports.FRICTION_REDACTION_MAX_SUBSTITUTIONS = exports.FRICTION_REDACTED_FIELD = exports.FRICTION_PATH_PLACEHOLDER = exports.FRICTION_NARRATIVE_CAP = exports.FRICTION_MAX_LINES = exports.FRICTION_LOG_FILE_NAME = exports.FRICTION_HARNESS_CAP = exports.FRICTION_FORMAT_VERSION = exports.FRICTION_FINGERPRINT_CHARS = exports.FRICTION_EVIDENCE_CAP = exports.FRICTION_ENV_FACT_CAP = exports.FRICTION_DROPPED_FILE_NAME = exports.FRICTION_DEFAULT_HARNESS = exports.FRICTION_COMMAND_SHAPE_CAP = exports.successEnvelope = exports.failEnvelope = exports.compactWorkItem = exports.JSON_SCHEMA_VERSION = exports.visibleItems = exports.treeEntries = exports.statusCounts = exports.sortByUpdated = exports.sortByPriority = exports.sortByNextRank = exports.sortById = exports.readyTodoCount = exports.priorityTier = void 0;
-exports.stripInlineCodeSpans = exports.regionHasScaffoldMarker = exports.placeholderSections = exports.bodyHasScaffoldPlaceholder = exports.runValidate = exports.parseOlderThan = exports.parseSince = exports.parseLog = exports.isoWeekKey = exports.runTrend = exports.RISK_LABEL_PREFIX = exports.MAX_RISK_LEAVES = exports.MAX_HYGIENE_OPEN_CONTAINERS = exports.MAX_HYGIENE_OFFENDERS = exports.runReport = exports.riskAudit = exports.isRiskLabel = exports.containerHygiene = exports.completedOf = exports.aggregateReport = exports.showBoundedParts = exports.runShow = exports.runList = exports.runCreate = exports.commitPayload = exports.readFrictionTrigger = exports.isManagedAgentDest = exports.carriesFrictionTrigger = exports.isFrictionPublishTier = exports.buildFrictionPublishUrl = exports.buildFrictionPublishTitle = exports.buildFrictionPublishDoc = exports.buildFrictionPublishBody = exports.FRICTION_PUBLISH_URL_BASE = exports.FRICTION_PUBLISH_TITLE_PREFIX = exports.FRICTION_PUBLISH_TITLE_MAX_CHARS = exports.FRICTION_PUBLISH_TIERS = exports.FRICTION_PUBLISH_NARRATIVE_CAP = exports.FRICTION_PUBLISH_MAX_URL_CHARS = exports.FRICTION_PUBLISH_MAX_CLASSES = exports.FRICTION_PUBLISH_LABEL = exports.FRICTION_PUBLISH_FENCE_INFO = exports.resolveFrictionOptOut = exports.readFrictionOptOut = exports.FRICTION_OPT_OUT_ENV = exports.summarizeFrictionLog = exports.renderFrictionReport = exports.readFrictionReport = exports.frictionFenceFor = exports.FRICTION_REPORT_MAX_ROWS = void 0;
-exports.packageBuildScript = exports.localWorkspacePackages = exports.linkedWorkspacePackages = exports.linkNodeModulesDetailed = exports.linkNodeModules = exports.isStartOwnedWorktreeEnv = exports.isStartOwnedNodeModulesInstall = exports.inspectGateBinResolution = exports.inspectDeclaredDependencies = exports.freshWorktreeInstallRefusal = exports.detectWorktreeForeignWrites = exports.buildLocalWorkspaces = exports.worktreeUntrackedRefusal = exports.worktreeTrackedRefusal = exports.worktreeReleaseRefusal = exports.parseRemovalBlockingPaths = exports.parseRemovalBlockers = exports.findMergedPr = exports.defaultCleanupGit = exports.classifyReleaseEntry = exports.classifyCleanupEntry = exports.CLEANUP_TERMINAL_STATUSES = exports.parseDecisionBriefs = exports.itemsWithUnansweredBrief = exports.classifyDecisionBrief = exports.DECISION_BRIEF_STATES = exports.parseAcceptances = exports.containersMissingAcceptance = exports.classifyAcceptance = exports.ACCEPTANCE_STATES = exports.ACCEPTANCE_CONTAINER_TYPES = exports.parseVerdicts = exports.latestVerdict = exports.classifyVerdicts = exports.readRankedFrom = exports.RANKED_FROM_NOTE = exports.formatRankedFrom = exports.revisionMatches = exports.resolveReviewFreshness = exports.readCompareChangedFiles = exports.isTrackerPath = exports.findBranchClaims = exports.runSync = exports.runHandoff = exports.HANDOFF_SESSION_CAP = exports.HANDOFF_FIELD_CAP = exports.runComment = exports.parseCsvList = exports.maybeCommitUpdate = exports.runUpdate = void 0;
-exports.sanitizeHumanError = exports.MAX_HUMAN_VALUE_CHARS = exports.MAX_HUMAN_ERROR_CHARS = exports.writeFileAtomic = exports.validateOperation = exports.updateOperation = exports.syncOperation = exports.showOperation = exports.reportOperation = exports.priorityOperation = exports.nextOperation = exports.listOperation = exports.importIssuesOperation = exports.handoffOperation = exports.frictionReportOperation = exports.frictionOperation = exports.frictionClearOperation = exports.createOperation = exports.commentOperation = exports.resolveImportType = exports.normalizeGhLabels = exports.mapIssueState = exports.importedBody = exports.ghIssueListJson = exports.runImportIssues = exports.WORKTREE_NODE_MODULES_ENTRY = exports.WORKTREE_ENV_KEYS = exports.WORKTREE_ENV_FILE = exports.MAX_PREP_STEPS = exports.MAX_GATE_BINS = exports.MAX_MISSING_DEPENDENCIES = exports.MAX_CLAIM_TAKEOVERS = exports.worktreeStateBase = exports.worktreeComposeProject = exports.worktreeTakeoverWarning = exports.worktreeForeignWriteWarning = exports.worktreeCacheBase = exports.unlinkWorktreeEnv = exports.unlinkWorktreeClaimStamp = exports.unlinkNodeModulesLink = exports.strictWorktreeWriteFailure = exports.strictGateBinViolations = exports.strictGateBinFailure = exports.readWorktreeClaimStamp = exports.prepareWorktreeEnv = exports.prepareWorktreeDependencies = exports.pointWorkspaceAtLocal = exports.parseTrackedModifications = exports.packageEntryPaths = exports.packageEntryExists = void 0;
-exports.successJson = exports.jsonEnabled = exports.failJson = exports.emitJson = exports.bindJsonProgram = exports.ghPrListJson = exports.formatValidateHuman = exports.formatTrendTable = exports.formatTrendMarkdown = exports.formatReportTable = exports.formatReportRisk = exports.formatReportMarkdown = exports.formatReportHygiene = exports.renderShowText = exports.DEFAULT_TAIL_COMMENTS = exports.resolveCurrentLogin = exports.formatListTable = exports.updateCommitMessage = exports.trackerGitLockKey = exports.trackerCommitMessage = exports.resolveCommonGitDir = exports.resolveAutoCommit = exports.readAutoCommitConfig = exports.formatCommitLine = exports.commitTrackerMutation = exports.updateGeneratedSection = exports.serializeGeneratedSection = exports.readGeneratedState = exports.readGeneratedProjectName = exports.parseGeneratedProjectName = exports.sanitizeHumanValue = exports.sanitizeHumanTextUncapped = exports.sanitizeHumanText = void 0;
+exports.isItemType = exports.innerSlug = exports.firstDuplicateId = exports.assertValidId = exports.assertLabels = exports.assertBranchName = exports.MAX_ID_LENGTH = exports.ITEM_TYPES = exports.BRANCH_PATTERN = exports.expectedParentType = exports.assertParentEdge = exports.PARENT_TYPE = exports.unclaim = exports.isClaimed = exports.isClaimable = exports.canTransition = exports.assertStatus = exports.assertCreatableStatus = exports.assertClaimAndBlocked = exports.assertAssignee = exports.TRANSITIONS = exports.STATUSES = exports.CREATE_STATUSES = exports.CLAIMABLE_TYPES = exports.ASSIGNEE_PATTERN = exports.isRefusalError = exports.assertUpdateRules = exports.RefusalError = exports.toContractWorkItem = exports.stringifyFrontmatter = exports.stringField = exports.stringArrayField = exports.parseFrontmatter = exports.numberField = exports.walkTasksTree = exports.tryLoadItem = exports.softTryLoadItem = exports.loadItems = exports.liveContextRegion = exports.liveAcceptanceUnchecked = exports.liveAcceptanceRows = exports.liveAcceptanceRegion = exports.liveAcceptanceCriteria = exports.itemsById = exports.acceptanceUnchecked = exports.acceptanceRows = exports.acceptanceGate = exports.acceptanceCriteria = exports.acceptanceComplete = exports.acceptanceBody = void 0;
+exports.matchesSubstringFilter = exports.itemsForStatus = exports.isReadyTodo = exports.hasOpenDependencies = exports.groupItemsBy = exports.buildStatusIndex = exports.applyViewLens = exports.applyViewFilter = exports.runPriorityMigrate = exports.priorityRank = exports.isPriority = exports.assertPriority = exports.PRIORITY_LABEL_PATTERN = exports.PRIORITIES = exports.withItemLock = exports.lockFilePathFor = exports.formatDateTime = exports.formatDate = exports.runNext = exports.openDependencies = exports.isReady = exports.downstreamWeight = exports.unquoteFilterValue = exports.splitFilterTokens = exports.parseFilter = exports.matchesPredicate = exports.buildBlockedByIndex = exports.buildAncestorIndex = exports.FILTER_FIELDS = exports.resolveBranchName = exports.readConventionVersion = exports.readConventionConfig = exports.parseConventionConfig = exports.DEFAULT_BRANCH_PATTERNS = exports.CONVENTION_VERSION_DEFAULT = exports.CONVENTION_VERSION = exports.trackerNonItemDirs = exports.trackerAt = exports.repoRootFromTasks = exports.newItemPath = exports.findTrackerLocation = exports.findTasksDir = exports.docsDirForRoot = exports.conventionPathForRoot = exports.conventionPathForLayout = exports.TRACKER_DIR_NAME = exports.LEGACY_TRACKER_DIR_NAME = exports.CONVENTION_FILE_NAME = exports.slugify = exports.itemId = void 0;
+exports.readOrCreateMachineSalt = exports.readFrictionLog = exports.readFrictionDropped = exports.normalizeCommandShape = exports.frictionStateDir = exports.frictionStateBase = exports.frictionSaltPath = exports.frictionReporterId = exports.frictionMajorVersion = exports.frictionLogPath = exports.frictionFingerprintMaterial = exports.frictionFingerprint = exports.frictionDroppedPath = exports.clearFrictionLog = exports.buildFrictionRecord = exports.appendFrictionRecord = exports.FrictionError = exports.FRICTION_STATE_SUBDIR = exports.FRICTION_SECRET_PLACEHOLDER = exports.FRICTION_SALT_FILE_NAME = exports.FRICTION_REPORTER_ID_CHARS = exports.FRICTION_REDACTION_MAX_SUBSTITUTIONS = exports.FRICTION_REDACTED_FIELD = exports.FRICTION_PATH_PLACEHOLDER = exports.FRICTION_NARRATIVE_CAP = exports.FRICTION_MAX_LINES = exports.FRICTION_LOG_FILE_NAME = exports.FRICTION_HARNESS_CAP = exports.FRICTION_FORMAT_VERSION = exports.FRICTION_FINGERPRINT_CHARS = exports.FRICTION_EVIDENCE_CAP = exports.FRICTION_ENV_FACT_CAP = exports.FRICTION_DROPPED_FILE_NAME = exports.FRICTION_DEFAULT_HARNESS = exports.FRICTION_COMMAND_SHAPE_CAP = exports.successEnvelope = exports.failEnvelope = exports.compactWorkItem = exports.JSON_SCHEMA_VERSION = exports.visibleItems = exports.treeEntries = exports.statusCounts = exports.sortByUpdated = exports.sortByPriority = exports.sortByNextRank = exports.sortById = exports.readyTodoCount = exports.priorityTier = exports.priorityCounts = exports.openDependencyIds = void 0;
+exports.parseSince = exports.parseLog = exports.isoWeekKey = exports.runTrend = exports.RISK_LABEL_PREFIX = exports.MAX_RISK_LEAVES = exports.MAX_HYGIENE_OPEN_CONTAINERS = exports.MAX_HYGIENE_OFFENDERS = exports.runReport = exports.riskAudit = exports.isRiskLabel = exports.containerHygiene = exports.completedOf = exports.aggregateReport = exports.showBoundedParts = exports.runShow = exports.runList = exports.runCreate = exports.commitPayload = exports.readFrictionTrigger = exports.isManagedAgentDest = exports.carriesFrictionTrigger = exports.isFrictionPublishTier = exports.buildFrictionPublishUrl = exports.buildFrictionPublishTitle = exports.buildFrictionPublishDoc = exports.buildFrictionPublishBody = exports.FRICTION_PUBLISH_URL_BASE = exports.FRICTION_PUBLISH_TITLE_PREFIX = exports.FRICTION_PUBLISH_TITLE_MAX_CHARS = exports.FRICTION_PUBLISH_TIERS = exports.FRICTION_PUBLISH_NARRATIVE_CAP = exports.FRICTION_PUBLISH_MAX_URL_CHARS = exports.FRICTION_PUBLISH_MAX_CLASSES = exports.FRICTION_PUBLISH_LABEL = exports.FRICTION_PUBLISH_FENCE_INFO = exports.resetFrictionDedup = exports.produceFrictionRecord = exports.runFrictionContext = exports.currentFrictionContext = exports.resolveFrictionOptOut = exports.readFrictionOptOut = exports.FRICTION_OPT_OUT_ENV = exports.summarizeFrictionLog = exports.renderFrictionReport = exports.readFrictionReport = exports.frictionFenceFor = exports.FRICTION_REPORT_MAX_ROWS = exports.resolveRepoAbsPath = exports.redactFrictionText = void 0;
+exports.isStartOwnedNodeModulesInstall = exports.inspectGateBinResolution = exports.inspectDeclaredDependencies = exports.freshWorktreeInstallRefusal = exports.detectWorktreeForeignWrites = exports.buildLocalWorkspaces = exports.worktreeUntrackedRefusal = exports.worktreeTrackedRefusal = exports.worktreeReleaseRefusal = exports.parseRemovalBlockingPaths = exports.parseRemovalBlockers = exports.findMergedPr = exports.defaultCleanupGit = exports.classifyReleaseEntry = exports.classifyCleanupEntry = exports.CLEANUP_TERMINAL_STATUSES = exports.parseDecisionBriefs = exports.itemsWithUnansweredBrief = exports.classifyDecisionBrief = exports.DECISION_BRIEF_STATES = exports.parseAcceptances = exports.containersMissingAcceptance = exports.classifyAcceptance = exports.ACCEPTANCE_STATES = exports.ACCEPTANCE_CONTAINER_TYPES = exports.parseVerdicts = exports.latestVerdict = exports.classifyVerdicts = exports.readRankedFrom = exports.RANKED_FROM_NOTE = exports.formatRankedFrom = exports.revisionMatches = exports.resolveReviewFreshness = exports.readCompareChangedFiles = exports.isTrackerPath = exports.findBranchClaims = exports.runSync = exports.runHandoff = exports.HANDOFF_SESSION_CAP = exports.HANDOFF_FIELD_CAP = exports.runComment = exports.parseCsvList = exports.maybeCommitUpdate = exports.runUpdate = exports.stripInlineCodeSpans = exports.regionHasScaffoldMarker = exports.placeholderSections = exports.bodyHasScaffoldPlaceholder = exports.runValidate = exports.parseOlderThan = void 0;
+exports.syncOperation = exports.showOperation = exports.reportOperation = exports.priorityOperation = exports.nextOperation = exports.listOperation = exports.importIssuesOperation = exports.handoffOperation = exports.frictionReportOperation = exports.frictionOperation = exports.frictionClearOperation = exports.createOperation = exports.commentOperation = exports.resolveImportType = exports.normalizeGhLabels = exports.mapIssueState = exports.importedBody = exports.ghIssueListJson = exports.runImportIssues = exports.WORKTREE_NODE_MODULES_ENTRY = exports.WORKTREE_ENV_KEYS = exports.WORKTREE_ENV_FILE = exports.MAX_PREP_STEPS = exports.MAX_GATE_BINS = exports.MAX_MISSING_DEPENDENCIES = exports.MAX_CLAIM_TAKEOVERS = exports.worktreeStateBase = exports.worktreeComposeProject = exports.worktreeTakeoverWarning = exports.worktreeForeignWriteWarning = exports.worktreeCacheBase = exports.unlinkWorktreeEnv = exports.unlinkWorktreeClaimStamp = exports.unlinkNodeModulesLink = exports.strictWorktreeWriteFailure = exports.strictGateBinViolations = exports.strictGateBinFailure = exports.readWorktreeClaimStamp = exports.prepareWorktreeEnv = exports.prepareWorktreeDependencies = exports.pointWorkspaceAtLocal = exports.parseTrackedModifications = exports.packageEntryPaths = exports.packageEntryExists = exports.packageBuildScript = exports.localWorkspacePackages = exports.linkedWorkspacePackages = exports.linkNodeModulesDetailed = exports.linkNodeModules = exports.isStartOwnedWorktreeEnv = void 0;
+exports.successJson = exports.jsonEnabled = exports.failJson = exports.emitJson = exports.bindJsonProgram = exports.ghPrListJson = exports.formatValidateHuman = exports.formatTrendTable = exports.formatTrendMarkdown = exports.formatReportTable = exports.formatReportRisk = exports.formatReportMarkdown = exports.formatReportHygiene = exports.renderShowText = exports.DEFAULT_TAIL_COMMENTS = exports.resolveCurrentLogin = exports.formatListTable = exports.updateCommitMessage = exports.trackerGitLockKey = exports.trackerCommitMessage = exports.resolveCommonGitDir = exports.resolveAutoCommit = exports.readAutoCommitConfig = exports.formatCommitLine = exports.commitTrackerMutation = exports.updateGeneratedSection = exports.serializeGeneratedSection = exports.readGeneratedState = exports.readGeneratedProjectName = exports.parseGeneratedProjectName = exports.sanitizeHumanValue = exports.sanitizeHumanTextUncapped = exports.sanitizeHumanText = exports.sanitizeHumanError = exports.MAX_HUMAN_VALUE_CHARS = exports.MAX_HUMAN_ERROR_CHARS = exports.writeFileAtomic = exports.validateOperation = exports.updateOperation = void 0;
 var items_js_1 = require("./items.js");
 Object.defineProperty(exports, "acceptanceBody", { enumerable: true, get: function () { return items_js_1.acceptanceBody; } });
 Object.defineProperty(exports, "acceptanceComplete", { enumerable: true, get: function () { return items_js_1.acceptanceComplete; } });
@@ -4188,7 +4287,9 @@ Object.defineProperty(exports, "stringifyFrontmatter", { enumerable: true, get: 
 var contract_js_1 = require("./contract.js");
 Object.defineProperty(exports, "toContractWorkItem", { enumerable: true, get: function () { return contract_js_1.toContractWorkItem; } });
 var rules_js_1 = require("./rules.js");
+Object.defineProperty(exports, "RefusalError", { enumerable: true, get: function () { return rules_js_1.RefusalError; } });
 Object.defineProperty(exports, "assertUpdateRules", { enumerable: true, get: function () { return rules_js_1.assertUpdateRules; } });
+Object.defineProperty(exports, "isRefusalError", { enumerable: true, get: function () { return rules_js_1.isRefusalError; } });
 var status_js_1 = require("./status.js");
 Object.defineProperty(exports, "ASSIGNEE_PATTERN", { enumerable: true, get: function () { return status_js_1.ASSIGNEE_PATTERN; } });
 Object.defineProperty(exports, "CLAIMABLE_TYPES", { enumerable: true, get: function () { return status_js_1.CLAIMABLE_TYPES; } });
@@ -4339,6 +4440,12 @@ var friction_optout_js_1 = require("./friction-optout.js");
 Object.defineProperty(exports, "FRICTION_OPT_OUT_ENV", { enumerable: true, get: function () { return friction_optout_js_1.FRICTION_OPT_OUT_ENV; } });
 Object.defineProperty(exports, "readFrictionOptOut", { enumerable: true, get: function () { return friction_optout_js_1.readFrictionOptOut; } });
 Object.defineProperty(exports, "resolveFrictionOptOut", { enumerable: true, get: function () { return friction_optout_js_1.resolveFrictionOptOut; } });
+var friction_session_js_1 = require("./friction-session.js");
+Object.defineProperty(exports, "currentFrictionContext", { enumerable: true, get: function () { return friction_session_js_1.currentFrictionContext; } });
+Object.defineProperty(exports, "runFrictionContext", { enumerable: true, get: function () { return friction_session_js_1.runFrictionContext; } });
+var friction_producer_js_1 = require("./friction-producer.js");
+Object.defineProperty(exports, "produceFrictionRecord", { enumerable: true, get: function () { return friction_producer_js_1.produceFrictionRecord; } });
+Object.defineProperty(exports, "resetFrictionDedup", { enumerable: true, get: function () { return friction_producer_js_1.resetFrictionDedup; } });
 var friction_publish_js_1 = require("./friction-publish.js");
 Object.defineProperty(exports, "FRICTION_PUBLISH_FENCE_INFO", { enumerable: true, get: function () { return friction_publish_js_1.FRICTION_PUBLISH_FENCE_INFO; } });
 Object.defineProperty(exports, "FRICTION_PUBLISH_LABEL", { enumerable: true, get: function () { return friction_publish_js_1.FRICTION_PUBLISH_LABEL; } });
@@ -5480,6 +5587,9 @@ const node_os_1 = require("node:os");
 const acceptance_js_1 = require("./acceptance.js");
 const brief_js_1 = require("./brief.js");
 const convention_js_1 = require("./convention.js");
+const rules_js_1 = require("./rules.js");
+const friction_session_js_1 = require("./friction-session.js");
+const friction_producer_js_1 = require("./friction-producer.js");
 const contract_js_1 = require("./contract.js");
 const create_js_1 = require("./create.js");
 const comment_js_1 = require("./comment.js");
@@ -5509,6 +5619,14 @@ function succeed(command, payload, conventionVersion) {
 }
 function fail(command, cwd, code, err) {
     const error = err instanceof Error ? err : new Error(String(err));
+    const ctx = (0, friction_session_js_1.currentFrictionContext)();
+    (0, friction_producer_js_1.produceFrictionRecord)({
+        observation: "kernel refused",
+        command,
+        error: code,
+        kind: "refusal",
+        refusalClass: (0, rules_js_1.isRefusalError)(error) ? error.refusalClass : "uncategorized",
+    }, { cwd, version: ctx.version });
     return {
         ok: false,
         envelope: (0, json_js_1.failEnvelope)({
@@ -6539,6 +6657,8 @@ function readCompareChangedFiles(owner, repo, base, head, execGh = node_child_pr
 __arggonModules.set("lib/src/rules.ts", (exports, require, module) => {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.RefusalError = void 0;
+exports.isRefusalError = isRefusalError;
 exports.assertUpdateRules = assertUpdateRules;
 const status_js_1 = require("./status.js");
 function transitionRemedy(from, to, id) {
@@ -6559,30 +6679,42 @@ function transitionRemedy(from, to, id) {
     }
     return "move through an allowed state first";
 }
+class RefusalError extends Error {
+    refusalClass;
+    constructor(refusalClass, message) {
+        super(message);
+        this.name = "RefusalError";
+        this.refusalClass = refusalClass;
+    }
+}
+exports.RefusalError = RefusalError;
+function isRefusalError(err) {
+    return err instanceof RefusalError;
+}
 function assertUpdateRules(intent, caller) {
     if (caller === "agent" && intent.force) {
-        throw new Error("agents must not steal a claim; --force is a human-only escape hatch (ArggonManager/docs/agents.md)");
+        throw new RefusalError("agent-force", "agents must not steal a claim; --force is a human-only escape hatch (ArggonManager/docs/agents.md)");
     }
     if (caller === "agent" && intent.steal) {
-        throw new Error("agents must not steal a claim; --steal is a human-only supervised escape hatch (ArggonManager/docs/agents.md)");
+        throw new RefusalError("agent-steal", "agents must not steal a claim; --steal is a human-only supervised escape hatch (ArggonManager/docs/agents.md)");
     }
     if (intent.requestedStatus !== undefined &&
         intent.requestedStatus !== intent.currentStatus &&
         !(0, status_js_1.canTransition)(intent.currentStatus, intent.requestedStatus)) {
         const allowed = status_js_1.TRANSITIONS[intent.currentStatus];
-        throw new Error(`cannot transition status ${intent.currentStatus} -> ${intent.requestedStatus}: ${transitionRemedy(intent.currentStatus, intent.requestedStatus, intent.id)} — allowed from ${intent.currentStatus}: ${allowed.join(", ")}`);
+        throw new RefusalError(`transition-${intent.currentStatus}-to-${intent.requestedStatus}`, `cannot transition status ${intent.currentStatus} -> ${intent.requestedStatus}: ${transitionRemedy(intent.currentStatus, intent.requestedStatus, intent.id)} — allowed from ${intent.currentStatus}: ${allowed.join(", ")}`);
     }
     if (caller === "agent" &&
         intent.requestedStatus === "todo" &&
         (intent.currentStatus === "done" || intent.currentStatus === "cancelled")) {
-        throw new Error(`agents must not reopen ${intent.currentStatus} items (ArggonManager/docs/agents.md); ask a human to reopen '${intent.id}'`);
+        throw new RefusalError(intent.currentStatus === "done" ? "reopen-done" : "reopen-cancelled", `agents must not reopen ${intent.currentStatus} items (ArggonManager/docs/agents.md); ask a human to reopen '${intent.id}'`);
     }
     if ((0, status_js_1.isClaimed)(intent.type, intent.currentStatus, intent.currentAssignee) &&
         intent.requestedAssignee !== undefined &&
         intent.requestedAssignee !== intent.currentAssignee &&
         !intent.force &&
         !intent.steal) {
-        throw new Error(`claim conflict: '${intent.id}' is claimed by '${intent.currentAssignee}' (status in_progress). ` +
+        throw new RefusalError("claim-conflict", `claim conflict: '${intent.id}' is claimed by '${intent.currentAssignee}' (status in_progress). ` +
             `Unclaim first (\`arggon update ${intent.id} --status todo\`), coordinate, or pass --force.`);
     }
 }
@@ -7610,7 +7742,7 @@ function parseLog(out) {
 __arggonModules.set("lib/src/update.ts", (exports, require, module) => {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.prOpenForBranch = prOpenForBranch;
+exports.prOpenForItem = prOpenForItem;
 exports.parseCsvList = parseCsvList;
 exports.runUpdate = runUpdate;
 exports.maybeCommitUpdate = maybeCommitUpdate;
@@ -7632,16 +7764,19 @@ const issue_roundtrip_js_1 = require("./issue-roundtrip.js");
 const convention_js_1 = require("./convention.js");
 const sanitize_js_1 = require("./sanitize.js");
 const get_open_prs_js_1 = require("./get-open-prs.js");
+const sync_types_js_1 = require("./sync-types.js");
 const GATE_ALLOWS = { gated: false };
-function prOpenForBranch(branch, cwd, execGh) {
+function prOpenForItem(item, cwd, execGh) {
     try {
         const prs = (0, get_open_prs_js_1.getOpenPRs)(null, cwd, execGh);
-        const match = prs.find((pr) => pr.headRefName === branch);
+        const match = item.branch
+            ? prs.find((pr) => pr.headRefName === item.branch)
+            : prs.find((pr) => (0, sync_types_js_1.branchReferencesItem)(pr.headRefName, item.id));
         if (!match)
             return null;
         return {
             open: true,
-            reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${branch}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
+            reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${match.headRefName}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
         };
     }
     catch {
@@ -7886,8 +8021,8 @@ function runUpdate(opts) {
         else if (gated) {
             throw new Error(`cannot mark '${id}' done: the acceptance checklist in the item's live '## Acceptance' section still has unchecked boxes. Tick every box there, or pass --waive "<reason>" to record a dated waiver`);
         }
-        const prGuard = flippingToDone && gatedLeaf && item.branch && opts.execGh !== undefined
-            ? prOpenForBranch(item.branch, opts.cwd, opts.execGh)
+        const prGuard = flippingToDone && gatedLeaf && opts.execGh !== undefined
+            ? prOpenForItem(item, opts.cwd, opts.execGh)
             : null;
         if (prGuard?.open) {
             throw new Error(`cannot mark '${id}' done: ${prGuard.reason} Merge the PR (or close it), then flip done; never leave a reviewed PR unmerged without a named blocker on its item.`);
@@ -13801,7 +13936,14 @@ function argonToolDefinitions(kernel, options) {
                 }));
             }
             const callOptions = resolved.cwd === options.cwd ? options : { ...options, cwd: resolved.cwd };
-            const outcome = await spec.run(kernel, input ?? {}, callOptions, tool);
+            const sessionID = typeof tool?.sessionID === "string" ? tool.sessionID : undefined;
+            const frictionCtx = {
+                session: sessionID ?? `native:${process.pid}`,
+                version: "unknown",
+            };
+            const outcome = await (typeof kernel.runFrictionContext === "function"
+                ? kernel.runFrictionContext(frictionCtx, () => spec.run(kernel, input ?? {}, callOptions, tool))
+                : spec.run(kernel, input ?? {}, callOptions, tool));
             const envelope = outcome.envelope;
             if (!outcome.ok)
                 throw new ArgonToolError(envelope);

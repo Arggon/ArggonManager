@@ -46,15 +46,30 @@ function transitionRemedy(from: Status, to: Status, id: string): string {
   return "move through an allowed state first";
 }
 
+export class RefusalError extends Error {
+  readonly refusalClass: string;
+  constructor(refusalClass: string, message: string) {
+    super(message);
+    this.name = "RefusalError";
+    this.refusalClass = refusalClass;
+  }
+}
+
+export function isRefusalError(err: unknown): err is RefusalError {
+  return err instanceof RefusalError;
+}
+
 export function assertUpdateRules(intent: UpdateIntent, caller: CallerKind): void {
   if (caller === "agent" && intent.force) {
-    throw new Error(
+    throw new RefusalError(
+      "agent-force",
       "agents must not steal a claim; --force is a human-only escape hatch (ArggonManager/docs/agents.md)",
     );
   }
 
   if (caller === "agent" && intent.steal) {
-    throw new Error(
+    throw new RefusalError(
+      "agent-steal",
       "agents must not steal a claim; --steal is a human-only supervised escape hatch (ArggonManager/docs/agents.md)",
     );
   }
@@ -65,7 +80,8 @@ export function assertUpdateRules(intent: UpdateIntent, caller: CallerKind): voi
     !canTransition(intent.currentStatus, intent.requestedStatus)
   ) {
     const allowed = TRANSITIONS[intent.currentStatus];
-    throw new Error(
+    throw new RefusalError(
+      `transition-${intent.currentStatus}-to-${intent.requestedStatus}`,
       `cannot transition status ${intent.currentStatus} -> ${intent.requestedStatus}: ${transitionRemedy(intent.currentStatus, intent.requestedStatus, intent.id)} — allowed from ${intent.currentStatus}: ${allowed.join(", ")}`,
     );
   }
@@ -75,7 +91,8 @@ export function assertUpdateRules(intent: UpdateIntent, caller: CallerKind): voi
     intent.requestedStatus === "todo" &&
     (intent.currentStatus === "done" || intent.currentStatus === "cancelled")
   ) {
-    throw new Error(
+    throw new RefusalError(
+      intent.currentStatus === "done" ? "reopen-done" : "reopen-cancelled",
       `agents must not reopen ${intent.currentStatus} items (ArggonManager/docs/agents.md); ask a human to reopen '${intent.id}'`,
     );
   }
@@ -89,7 +106,8 @@ export function assertUpdateRules(intent: UpdateIntent, caller: CallerKind): voi
     !intent.force &&
     !intent.steal
   ) {
-    throw new Error(
+    throw new RefusalError(
+      "claim-conflict",
       `claim conflict: '${intent.id}' is claimed by '${intent.currentAssignee}' (status in_progress). ` +
         `Unclaim first (\`arggon update ${intent.id} --status todo\`), coordinate, or pass --force.`,
     );

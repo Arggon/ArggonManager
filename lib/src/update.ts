@@ -36,6 +36,7 @@ import { closeLinkedIssue, type IssueRoundtripResult } from "./issue-roundtrip.j
 import { readConventionConfig } from "./convention.js";
 import { sanitizeHumanError } from "./sanitize.js";
 import { getOpenPRs } from "./get-open-prs.js";
+import { branchReferencesItem } from "./sync-types.js";
 
 /**
  * The gate's "no opinion" verdict, for the transitions it does not gate (any
@@ -46,35 +47,40 @@ import { getOpenPRs } from "./get-open-prs.js";
 const GATE_ALLOWS: AcceptanceGateVerdict = { gated: false };
 
 /**
- * Merge-ownership close-out guard (bug-auto-merge-armed-not-merged).
+ * Merge-ownership close-out guard (bug-auto-merge-armed-not-merged,
+ * bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch).
  *
- * When a leaf is about to flip to `done` and its `branch` is set, refuse the
- * flip if an open GitHub PR still targets that branch — the flip and the merge
- * must not be two unlinked steps (the item could otherwise read `done` with
- * the change unmerged). Degrades gracefully: when `execGh` is not injected, or
- * `gh` is unavailable / unauthenticated / the repo is undetectable, PR state
- * cannot be determined, so the flip is not blocked by this guard — the
- * acceptance-checklist gate still applies. Mirrors the issue-round-trip
- * tolerance (gh failures degrade to a skip, never fail the flip).
+ * When a leaf is about to flip to `done`, refuse the flip if an open GitHub PR
+ * still targets its branch — or, when no branch is recorded, if an open PR's
+ * head branch names the item id (`branchReferencesItem`) — the flip and the
+ * merge must not be two unlinked steps (the item could otherwise read `done`
+ * with the change unmerged). Degrades gracefully: when `execGh` is not
+ * injected, or `gh` is unavailable / unauthenticated / the repo is
+ * undetectable, PR state cannot be determined, so the flip is not blocked by
+ * this guard — the acceptance-checklist gate still applies. Mirrors the
+ * issue-round-trip tolerance (gh failures degrade to a skip, never fail the
+ * flip).
  */
 export type PrOpenForBranchResult = {
-  /** True when an open PR's head branch matches `branch`. */
+  /** True when an open PR matches the item's branch or, branchless, its id. */
   open: boolean;
   /** Human-readable reason when `open` is true. */
   reason: string;
 };
-export function prOpenForBranch(
-  branch: string,
+export function prOpenForItem(
+  item: Pick<WorkItem, "id" | "branch">,
   cwd: string,
   execGh: typeof import("node:child_process").execFileSync,
 ): PrOpenForBranchResult | null {
   try {
     const prs = getOpenPRs(null, cwd, execGh);
-    const match = prs.find((pr) => pr.headRefName === branch);
+    const match = item.branch
+      ? prs.find((pr) => pr.headRefName === item.branch)
+      : prs.find((pr) => branchReferencesItem(pr.headRefName, item.id));
     if (!match) return null;
     return {
       open: true,
-      reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${branch}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
+      reason: `an open PR (#${match.number}, ${match.title}) still targets branch '${match.headRefName}' — verify MERGED before flipping done (merge verification, engineering.md §Orchestration)`,
     };
   } catch {
     // gh not found, not authenticated, or repo undetectable: cannot determine
@@ -621,14 +627,16 @@ export function runUpdate(opts: UpdateOptions): UpdateResult {
       );
     }
 
-    // Merge-ownership close-out (bug-auto-merge-armed-not-merged): refuse
+    // Merge-ownership close-out (bug-auto-merge-armed-not-merged,
+    // bug-d4-c07-f4-the-pr-guard-is-skipped-entirely-when-item-branch): refuse
     // flipping a leaf to `done` while an open PR still targets its branch —
-    // arming auto-merge is not ensuring merge, and the flip and the merge are
-    // not two unlinked steps. Degrades gracefully when PR state cannot be
-    // determined (no execGh, gh unavailable/unauthenticated).
+    // or, when no branch is recorded, while an open PR's head branch names the
+    // item id. Arming auto-merge is not ensuring merge, and the flip and the
+    // merge are not two unlinked steps. Degrades gracefully when PR state
+    // cannot be determined (no execGh, gh unavailable/unauthenticated).
     const prGuard =
-      flippingToDone && gatedLeaf && item.branch && opts.execGh !== undefined
-        ? prOpenForBranch(item.branch, opts.cwd, opts.execGh)
+      flippingToDone && gatedLeaf && opts.execGh !== undefined
+        ? prOpenForItem(item, opts.cwd, opts.execGh)
         : null;
     if (prGuard?.open) {
       throw new Error(

@@ -95,6 +95,10 @@ function enableRoundtrip(dir: string, enabled: boolean): void {
   writeFileSync(path, `${raw}${raw.endsWith("\n") || raw === "" ? "" : "\n"}${section}`);
 }
 
+function issueCalls(execGh: ReturnType<typeof vi.fn>) {
+  return execGh.mock.calls.filter(([, args]) => Array.isArray(args) && args[0] === "issue");
+}
+
 describe("issue round-trip on done flips", () => {
   it("closes the linked issue via gh when enabled and the item flips to done", () => {
     const dir = mkdtempSync(join(tmpdir(), "arggon-roundtrip-"));
@@ -109,8 +113,9 @@ describe("issue round-trip on done flips", () => {
       now: LATER,
       execGh: execGh as unknown as typeof execFileSync,
     });
-    expect(execGh).toHaveBeenCalledTimes(1);
-    const [file, args] = execGh.mock.calls[0] as unknown as [string, string[]];
+    const closeCalls = issueCalls(execGh);
+    expect(closeCalls).toHaveLength(1);
+    const [file, args] = closeCalls[0] as unknown as [string, string[]];
     expect(file).toBe("gh");
     expect(args.slice(0, 4)).toEqual(["issue", "close", "12", "--repo"]);
     expect(args[4]).toBe("octocat/hello-world");
@@ -132,7 +137,7 @@ describe("issue round-trip on done flips", () => {
       now: LATER,
       execGh: execGh as unknown as typeof execFileSync,
     });
-    expect(execGh).not.toHaveBeenCalled();
+    expect(issueCalls(execGh)).toHaveLength(0);
     expect(result.issueRoundtrip).toBeUndefined();
     expect(result.item.status).toBe("done");
   });
@@ -286,7 +291,7 @@ describe("issue round-trip on done flips", () => {
       now: LATER,
       execGh: execGh as unknown as typeof execFileSync,
     });
-    expect(execGh).not.toHaveBeenCalled();
+    expect(issueCalls(execGh)).toHaveLength(0);
     expect(result.issueRoundtrip).toBeUndefined();
   });
 

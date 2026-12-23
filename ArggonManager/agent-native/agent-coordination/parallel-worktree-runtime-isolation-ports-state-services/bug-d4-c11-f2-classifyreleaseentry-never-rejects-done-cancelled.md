@@ -1,12 +1,15 @@
 ---
 type: bug
-status: todo
+status: done
 id: bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled
 title: "`classifyReleaseEntry` never rejects done/cancelled items, so `cleanup --release` can force-delete an unmerged branch of a done item (d4 review finding c11-f2)"
+assignee: arggon-delivery-lead
+branch: fix/bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled
 parent: parallel-worktree-runtime-isolation-ports-state-services
 labels: [review, d4, risk-destructive]
 created: "2026-12-21"
-updated: "2026-12-21"
+updated: "2026-12-23"
+worktree_path: /mnt/datos/Projects/ArggonManager-bug-d4-c11-f2-classifyreleaseentry-never-rejects-done-cancelled
 ---
 ## Context
 
@@ -26,8 +29,8 @@ does NOT prove: that any real run hit this; only that the classifier permits it
 
 ## Acceptance
 
-- [ ] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
-- [ ] The pull request names this item and the d4 finding `c11-f2` in its body
+- [x] The defect is fixed on `main`, proven by a test that fails on the old behavior and passes on the new
+- [x] The pull request names this item and the d4 finding `c11-f2` in its body
 
 ### 2026-12-21 @arggon-delivery-lead
 second adjudication (delivery lead, Stage 4, 2026-12-21): confirmed again. The first adjudication in this item's body stands unchanged; this one was settled beside it, by a fresh execution on merged `main` at `19cad36ac`, by a worker on its agent definition's model (`build`: `zai-coding-plan/glm-5.3-flash#high`; the session's model column was not read individually). Its evidence, verbatim:
